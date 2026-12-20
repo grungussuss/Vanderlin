@@ -64,6 +64,98 @@ export const NoWarningParameter = new Juke.Parameter({
   alias: 'I',
 });
 
+const dmBuildStateDirectory = 'tmp';
+const dmBuildStateFile = `${dmBuildStateDirectory}/dm-build-state`;
+const dmBuildDesiredStateFile = `${dmBuildStateDirectory}/dm-build-desired-state`;
+
+const dmInputPatterns = [
+  '_maps/map_files/generic/**',
+  'maps/**/*.dm',
+  'code/**',
+  'html/**',
+  'icons/**',
+  'interface/**',
+  'sound/**',
+  'tgui/public/tgui.html',
+  `${DME_NAME}.dme`,
+  NamedVersionFile,
+];
+
+const dmFingerprint = (get: (parameter: Juke.Parameter) => any) => {
+  const defines = [
+    ...new Set(['CBT', ...get(DefineParameter)].filter(Boolean)),
+  ].sort();
+  return JSON.stringify({
+    defines,
+    dmVersion: get(DmVersionParameter),
+    warningsAsErrors: get(WarningParameter).includes('error'),
+    ignoredWarnings: [...get(NoWarningParameter)].sort(),
+  });
+};
+
+const readDmBuildState = (path: string) => {
+  try {
+    return fs.readFileSync(path, 'utf-8');
+  } catch (err) {
+    if (
+      err &&
+      typeof err === 'object' &&
+      'code' in err &&
+      err.code === 'ENOENT'
+    ) {
+      return null;
+    }
+    throw err;
+  }
+};
+
+const dmSourcesAreNewerThanOutputs = () => {
+  const outputTimes = [`${DME_NAME}.dmb`, `${DME_NAME}.rsc`]
+    .map((path) => {
+      try {
+        return fs.statSync(path).mtimeMs;
+      } catch {
+        return null;
+      }
+    })
+    .filter((mtime): mtime is number => mtime !== null);
+  if (outputTimes.length !== 2) {
+    return true;
+  }
+
+  const oldestOutputTime = Math.min(...outputTimes);
+  return dmInputPatterns.some((pattern) =>
+    Juke.glob(pattern).some((path) => {
+      try {
+        const stat = fs.statSync(path);
+        return stat.isFile() && stat.mtimeMs > oldestOutputTime;
+      } catch {
+        return false;
+      }
+    }),
+  );
+};
+
+const recordSuccessfulDmBuild = (fingerprint: string) => {
+  fs.mkdirSync(dmBuildStateDirectory, { recursive: true });
+  fs.writeFileSync(dmBuildStateFile, fingerprint);
+
+  const outputTimes = [`${DME_NAME}.dmb`, `${DME_NAME}.rsc`]
+    .map((path) => {
+      try {
+        return fs.statSync(path).mtimeMs;
+      } catch {
+        return null;
+      }
+    })
+    .filter((mtime): mtime is number => mtime !== null);
+  const stateTime =
+    outputTimes.length > 0 ? Math.min(...outputTimes) - 2000 : Date.now() - 2000;
+  const stateDate = new Date(stateTime);
+  fs.utimesSync(dmBuildStateFile, stateDate, stateDate);
+  fs.rmSync(dmBuildDesiredStateFile, { force: true });
+};
+
 export const DmMapsIncludeTarget = new Juke.Target({
   executes: async () => {
     const folders = [
@@ -89,19 +181,18 @@ export const DmTarget = new Juke.Target({
   dependsOn: ({ get }) => [
     get(DefineParameter).includes('ALL_TEMPLATES') && DmMapsIncludeTarget
   ],
-  inputs: [
-    '_maps/map_files/generic/**',
-    'maps/**/*.dm',
-    'code/**',
-    'html/**',
-    'icons/**',
-    'interface/**',
-    'sound/**',
-    'tgui/public/tgui.html',
-    `${DME_NAME}.dme`,
-    NamedVersionFile,
-  ],
-  outputs: () => [],
+  inputs: [...dmInputPatterns, dmBuildStateFile, dmBuildDesiredStateFile],
+  outputs: [`${DME_NAME}.dmb`, `${DME_NAME}.rsc`],
+  onlyWhen: ({ get }) => {
+    const fingerprint = dmFingerprint(get);
+    if (readDmBuildState(dmBuildStateFile) !== fingerprint) {
+      fs.mkdirSync(dmBuildStateDirectory, { recursive: true });
+      fs.writeFileSync(dmBuildDesiredStateFile, fingerprint);
+      return true;
+    }
+    fs.rmSync(dmBuildDesiredStateFile, { force: true });
+    return dmSourcesAreNewerThanOutputs();
+  },
   executes: async ({ get }) => {
     await DreamMaker(`${DME_NAME}.dme`, {
       defines: ['CBT', ...get(DefineParameter)],
@@ -109,6 +200,7 @@ export const DmTarget = new Juke.Target({
       ignoreWarningCodes: get(NoWarningParameter),
       namedDmVersion: get(DmVersionParameter),
     });
+    recordSuccessfulDmBuild(dmFingerprint(get));
   },
 });
 

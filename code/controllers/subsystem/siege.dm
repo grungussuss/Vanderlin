@@ -137,7 +137,10 @@ SUBSYSTEM_DEF(siege)
 		lines += "Siege timers paused by an administrator"
 	if(preparing)
 		lines += "Siege preparations | Assault in [DisplayTimeText(max(0, assault_start - siege_time()), 1)]"
-		lines += "Gatehouse (3 tiles) > Town Center (5 tiles) > Throne Room (3 tiles)"
+		var/list/route = list()
+		for(var/obj/structure/siege_banner/banner in points)
+			route += "[banner.name] ([banner.capture_radius] tiles)"
+		lines += jointext(route, " > ")
 	else
 		var/obj/structure/siege_banner/banner = points[active_index]
 		lines += "Siege | [DisplayTimeText(max(0, assault_start + duration - siege_time()), 1)] remaining"

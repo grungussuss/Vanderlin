@@ -35,8 +35,6 @@
 			job.spawn_positions = saved["spawn"]
 			job.total_positions = saved["total"]
 			job.scales = saved["scales"]
-			job.allowed_sexes = saved["sexes"]
-			job.f_title = saved["female_title"]
 			job.factions = saved["factions"]
 			if(job.type == /datum/job/advclass/pilgrim/physicker)
 				GLOB.serf_positions -= job.title
@@ -59,7 +57,7 @@
 		pre_siege_jobs[job] = list(
 			"enabled" = job.enabled, "flags" = job.job_flags, "factions" = job.factions,
 			"spawn" = job.spawn_positions, "total" = job.total_positions,
-			"scales" = job.scales, "sexes" = job.allowed_sexes, "female_title" = job.f_title,
+			"scales" = job.scales,
 		)
 		job.enabled = !!count
 		job.scales = FALSE
@@ -78,9 +76,6 @@
 			job.factions = list(FACTION_TOWN)
 			job.job_flags |= JOB_EQUIP_RANK
 			GLOB.serf_positions |= job.title
-		if(job.type == /datum/job/consort)
-			job.allowed_sexes = list(FEMALE)
-			job.f_title = "Monarch's Wife"
 
 /datum/job/siege
 	abstract_type = /datum/job/siege

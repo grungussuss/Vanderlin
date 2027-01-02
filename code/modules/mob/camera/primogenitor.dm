@@ -108,7 +108,7 @@
 	containment_anti_containment()
 
 	var/atom/hand = containment.fire_projectile(/obj/projectile/locomotion_hand, A)
-	locomotion_hand_outgoing = containment.Beam(hand, icon_state = "curse0", maxdistance = 9, time = 10 SECONDS)
+	locomotion_hand_outgoing = containment.Beam(hand, icon_state = "curse0", max_distance = 9, time = 10 SECONDS)
 	RegisterSignal(hand, COMSIG_PROJECTILE_SELF_ON_HIT, PROC_REF(on_locomotion_hand_hit))
 
 /mob/camera/primogenitor/proc/on_locomotion_hand_hit(atom/source, firer, target, Angle)
@@ -119,7 +119,7 @@
 	UnregisterSignal(source, list(COMSIG_PROJECTILE_SELF_ON_HIT))
 	QDEL_NULL(locomotion_hand_outgoing)
 	QDEL_NULL(locomotion_hand_pulling)
-	locomotion_hand_pulling = containment.Beam(get_turf(target), icon_state = "curse0", maxdistance = 9, time = 10 SECONDS)
+	locomotion_hand_pulling = containment.Beam(get_turf(target), icon_state = "curse0", max_distance = 9, time = 10 SECONDS)
 
 	containment.throw_at(target = target, range = 9, speed = 1.4, spin = FALSE, callback = CALLBACK(src, PROC_REF(post_land)))
 

@@ -426,36 +426,6 @@ GLOBAL_VAR_INIT(mobids, 1)
 
 	DEFAULT_QUEUE_OR_CALL_VERB(VERB_CALLBACK(src, PROC_REF(run_examinate), examinify))
 
-/// Check the subject's tile, preserving night vision and familiarity with one's own belongings.
-/mob/proc/obscured_by_darkness(atom/subject)
-	if(!isliving(src) || subject == src || lighting_alpha < LIGHTING_PLANE_ALPHA_VISIBLE)
-		return FALSE
-	if(!isliving(subject) && !isitem(subject) && !isstructure(subject) && !ismachinery(subject))
-		return FALSE
-	if(contains(subject))
-		return FALSE
-	var/turf/location = get_turf(subject)
-	if(!location)
-		return FALSE
-	// Sky exposure still contributes to lumcount even when the sunlight overlay is black.
-	return location.get_lumcount(include_sunlight = SSoutdoor_effects.picked_color != "#000000") < 0.05
-
-/mob/living/proc/identify_by_touch(atom/subject)
-	if(incapacitated() || !Adjacent(subject) || !CanReach(subject))
-		to_chat(src, span_warning("It's too dark to see. I need to be within reach to identify it by touch."))
-		return
-
-	var/perception = GET_MOB_ATTRIBUTE_VALUE(src, STAT_PERCEPTION)
-	if(isnull(perception))
-		perception = 10
-	var/delay = clamp(3 SECONDS - (perception - 10) * 0.3 SECONDS, 1 SECONDS, 6 SECONDS)
-	to_chat(src, span_notice("It's too dark to see. I reach out to feel what's there..."))
-	if(!do_after(src, delay, subject, display_over_user = TRUE))
-		return
-	if(QDELETED(subject) || incapacitated() || !Adjacent(subject) || !CanReach(subject))
-		return
-	to_chat(src, span_notice("By touch, I recognize [subject]."))
-
 /mob/proc/run_examinate(atom/examinify, force_examinate_more = FALSE)
 	if(QDELETED(examinify)) // since this can run async we might have had the atom get qdeleted already
 		return
@@ -473,11 +443,6 @@ GLOBAL_VAR_INIT(mobids, 1)
 		return
 	else if(flags & COMPONENT_EXAMINATE_BLIND)
 		to_chat(src, span_warning("Something is there but I can't see it!"))
-		return
-
-	if(obscured_by_darkness(examinify))
-		var/mob/living/examiner = src
-		examiner.identify_by_touch(examinify)
 		return
 
 	var/turf/our_turf = get_turf(src)

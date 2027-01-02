@@ -562,9 +562,6 @@ DISABLE_HUMAN_MOOD
 ## Enable night shifts ##
 ENABLE_NIGHT_SHIFTS
 
-## Comment out to disable decorative halos around light sources.
-ENABLE_LIGHT_BLOOM
-
 ## Enable randomized shift start times##
 #RANDOMIZE_SHIFT_TIME
 

@@ -1,8 +1,6 @@
 #define CANDLE_LUMINOSITY	3
 /obj/item/candle
 	name = "candle"
-	bloom_size = 14
-	bloom_offset_y = 6
 	desc = ""
 	icon = 'icons/obj/candle.dmi'
 	icon_state = "candle1"

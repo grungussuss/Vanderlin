@@ -1,6 +1,5 @@
 /obj/machinery/light/fueledstreet
 	name = "street lamp"
-	bloom_size = 0
 	icon = 'icons/roguetown/misc/tallstructure.dmi'
 	icon_state = "slamp1"
 	var/state_suffix = "1"

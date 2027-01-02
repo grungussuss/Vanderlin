@@ -1,7 +1,5 @@
 /obj/machinery/light/fueled/firebowl
 	name = "brazier"
-	bloom_size = 28
-	bloom_offset_y = 3
 	desc = "A bowl safely housing an open flame."
 	icon = 'icons/roguetown/misc/lighting.dmi'
 	icon_state = "stonefire1"
@@ -136,7 +134,6 @@
 
 /obj/machinery/light/fueled/wallfire/candle
 	name = "candles"
-	bloom_size = 14
 	desc = "A wick encased in wax, a simple way to bring light."
 	icon_state = "wallcandle1"
 	base_state = "wallcandle"
@@ -257,7 +254,6 @@
 /*	.............   Candle lamp   ................ */
 /obj/machinery/light/fueled/wallfire/candle/lamp // cant get them to start unlit but they work as is
 	name = "candle lamp"
-	bloom_size = 0
 	desc = "A small lamp containing a candle"
 	icon_state = "candle"
 	base_state = "candle"
@@ -268,8 +264,6 @@
 
 /obj/machinery/light/fueled/torchholder
 	name = "sconce"
-	bloom_size = 24
-	bloom_offset_y = 10
 	desc = "A decorative wall mount for holding lit torches"
 	icon_state = "torchwall1"
 	base_state = "torchwall"
@@ -292,16 +286,6 @@
 
 /obj/machinery/light/fueled/torchholder/l
 	dir = EAST
-
-/obj/machinery/light/fueled/torchholder/position_bloom(atom/movable/light_bloom/halo)
-	..()
-	switch(dir)
-		if(NORTH)
-			halo.pixel_y -= 12
-		if(EAST)
-			halo.pixel_x -= 5
-		if(WEST)
-			halo.pixel_x += 5
 
 /obj/machinery/light/fueled/torchholder/update_icon_state()
 	. = ..()
@@ -454,7 +438,6 @@
 
 /obj/machinery/light/fueled/hearth
 	name = "hearth"
-	bloom_size = 28
 	icon_state = "hearth1"
 	base_state = "hearth"
 	density = TRUE

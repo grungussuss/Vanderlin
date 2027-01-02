@@ -41,7 +41,7 @@ SUBSYSTEM_DEF(ticker)
 	var/timeLeft						//pregame timer
 	var/start_at
 	var/timeDelayAdd = 120
-	var/gametime_offset = 20 HOURS // Night lighting test. Normal start is 6 HOURS + 1.
+	var/gametime_offset = 6 HOURS + 1		//Deciseconds to add to world.time for station time.
 	var/station_time_rate_multiplier = 45	//factor of station time progressal vs real time.
 
 	var/totalPlayers = 0					//used for pregame stats on statpanel

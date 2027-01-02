@@ -5,11 +5,6 @@
 
 /atom
 	var/light_power = 1 // Intensity of the light.
-	/// Halo diameter in pixels. Null scales with light range, zero disables bloom.
-	var/bloom_size
-	/// Offset from the sprite's tile center in pixels, positive right and up.
-	var/bloom_offset_x = 0
-	var/bloom_offset_y = 0
 	///Range of the maximum brightness of light in tiles. Zero means no light.
 	var/light_inner_range = 0
 	///Range where light begins to taper into darkness in tiles.
@@ -74,31 +69,3 @@
 	alpha = 0
 	vis_flags = NONE
 	blocks_emissive = NONE
-
-/// A small, non-interactive glow independent of the light mask's range offset.
-/atom/movable/light_bloom
-	name = ""
-	icon = 'icons/effects/light_overlays/light_64.dmi'
-	icon_state = "light2"
-	plane = GAME_PLANE_UPPER
-	blend_mode = BLEND_ADD
-	appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM
-	mouse_opacity = MOUSE_OPACITY_TRANSPARENT
-	blocks_emissive = NONE
-	pixel_x = -16
-	pixel_y = -16
-
-/atom/movable/light_bloom/proc/configure(atom/emitter, radius, power)
-	if(radius <= 0 || power <= 0 || emitter.bloom_size == 0)
-		alpha = 0
-		return
-	var/diameter = emitter.bloom_size || clamp(10 + 2 * radius, 12, 30)
-	color = emitter.light_color
-	alpha = clamp(round((8 + 5 * radius) * sqrt(power)), 1, 72)
-	transform = matrix().Scale(diameter / 64)
-	emitter.position_bloom(src)
-
-/// Override for sprites whose flame moves between directions or icon states.
-/atom/proc/position_bloom(atom/movable/light_bloom/halo)
-	halo.pixel_x = initial(halo.pixel_x) + bloom_offset_x
-	halo.pixel_y = initial(halo.pixel_y) + bloom_offset_y

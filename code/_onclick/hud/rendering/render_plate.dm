@@ -62,49 +62,6 @@
 	name = "game post-processing rendering plate"
 	plane = RENDER_PLANE_GAME_POST_PROCESSING
 	render_relay_plane = RENDER_PLANE_MASTER
-	var/area/tint_area
-	var/mob/tint_viewer
-
-/atom/movable/screen/plane_master/rendering_plate/game_world_post_processing/Initialize()
-	. = ..()
-	// Tint the lit world using its luminance. Black stays black and the tint fades out at 35% luma.
-	var/list/shadow_tint = list(
-		1.15 * LUMA_R, 0.55 * LUMA_R, 2.1 * LUMA_R, -0.3 * LUMA_R,
-		1.15 * LUMA_G, 0.55 * LUMA_G, 2.1 * LUMA_G, -0.3 * LUMA_G,
-		1.15 * LUMA_B, 0.55 * LUMA_B, 2.1 * LUMA_B, -0.3 * LUMA_B,
-		0, 0, 0, 0.105,
-		0, 0, 0, 0)
-	add_filter("purple_shadows", 1, layering_filter(render_source = RENDER_PLANE_GAME_RENDER_TARGET, color = shadow_tint))
-	add_filter("tile_visibility", 2, alpha_mask_filter(render_source = VISIBILITY_FADE_TARGET))
-
-/atom/movable/screen/plane_master/rendering_plate/game_world_post_processing/backdrop(mob/mymob)
-	. = ..()
-	if(tint_viewer != mymob)
-		if(tint_viewer)
-			UnregisterSignal(tint_viewer, COMSIG_ENTER_AREA)
-		tint_viewer = mymob
-		RegisterSignal(mymob, COMSIG_ENTER_AREA, PROC_REF(change_tint_area))
-	change_tint_area(mymob, get_area(mymob))
-
-/atom/movable/screen/plane_master/rendering_plate/game_world_post_processing/proc/change_tint_area(mob/viewer, area/destination)
-	SIGNAL_HANDLER
-	if(tint_area == destination)
-		return
-	if(tint_area)
-		UnregisterSignal(tint_area, COMSIG_AREA_LIGHT_TINT)
-	tint_area = destination
-	if(tint_area)
-		RegisterSignal(tint_area, COMSIG_AREA_LIGHT_TINT, PROC_REF(fade_area_tint))
-	fade_area_tint(tint_area)
-
-/atom/movable/screen/plane_master/rendering_plate/game_world_post_processing/proc/fade_area_tint(area/source)
-	SIGNAL_HANDLER
-	animate(src, color = source?.ambient_light_tint || "#ffffff", time = 1.5 SECONDS, easing = SINE_EASING)
-
-/atom/movable/screen/plane_master/rendering_plate/game_world_post_processing/Destroy()
-	tint_viewer = null
-	tint_area = null
-	return ..()
 
 ///render plate for OOC stuff like ghosts, hud-screen effects, etc
 /atom/movable/screen/plane_master/rendering_plate/non_game

@@ -97,11 +97,6 @@
 #define WEATHER_OVERLAY_PLANE -80
 #define WEATHER_RENDER_TARGET "*WEATHER_RENDER_TARGET"
 
-#define VISIBLE_TILES_PLANE -16
-#define VISIBLE_TILES_TARGET "*visible_tiles"
-#define VISIBILITY_FADE_PLANE -15
-#define VISIBILITY_FADE_TARGET "*visibility_fade"
-
 #define OPENSPACE_PLANE -14 //! Openspace plane below all turfs
 #define OPENSPACE_BACKDROP_PLANE -13 //! Black square just over openspace plane to guaranteed cover all in openspace turf
 

@@ -5,8 +5,8 @@
 */
 
 #define POINTY_EARS list(\
-	"Elf",\
-	"Half-Elf"\
+	SPEC_ID_ELF,\
+	SPEC_ID_HALF_ELF\
 )
 
 /datum/map_adjustment/rosewood
@@ -19,3 +19,26 @@
 	)
 
 #undef POINTY_EARS
+
+	ages_adjust = list(
+		/datum/job/forestguard = list(AGE_MIDDLEAGED, AGE_OLD, AGE_IMMORTAL)
+	)
+
+	blacklist = list(
+		// Inquisition
+		/datum/job/inquisitor,
+		/datum/job/absolver,
+		/datum/job/adept,
+		/datum/job/orthodoxist,
+		// RACES_PLAYER_GRENZ
+		/datum/job/advclass/combat/swordmaster,
+		/datum/job/advclass/mercenary/grenzelhoftzwei,
+		/datum/job/advclass/mercenary/grenzelhofthalb,
+		/datum/job/advclass/mercenary/grenzelhoftgun,
+		/datum/job/advclass/pilgrim/rare/grenzelhoft,
+		/datum/job/advclass/pilgrim/rare/preacher,
+	)
+
+	migrant_blacklist = list(
+		/datum/migrant_wave/grenzelhoft_visit,
+	)

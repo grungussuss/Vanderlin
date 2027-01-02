@@ -13,7 +13,7 @@
 	if(isnull(user.client))
 		return null
 
-	var/datum/browser/modal/input_list/input = new(user, message, title, items, default, timeout)
+	var/datum/browser/modal/input_list/input = new(user, message, html_tag("center", title), items, default, timeout)
 	input.open()
 	input.wait()
 	if(input)
@@ -151,7 +151,7 @@
 				[item]
 			</label>"}
 
-	..(user, ckey("[user]-[message]-[title]-[world.time]-[rand(1,10000)]"), title, 350, 300, src, TRUE, timeout)
+	..(user, ckey("[user]-[message]-[title]-[world.time]-[rand(1,10000)]"), title, 350, 350, src, TRUE, timeout)
 	set_content({"
 	<form style="width: 100%; height: 100%;" action="byond://">
 		<input type="hidden" name="src" value="[REF(src)]">
@@ -161,7 +161,7 @@
 		</div>
 
 		[NULLABLE(length(choices) > 9) && \
-		"<input style='margin: 0.25em 0; z-index: 5' id='searchbar' type='text' placeholder='CULL...' autofocus/>"]
+		"<input style='margin: 0.25em 0; z-index: 5' id='searchbar' type='text' placeholder='Find...' autofocus/>"]
 		<div style="display: flex; margin-top: auto; justify-content: space-between; text-align: center;">
 			<button type="submit" name="submit" value="[TRUE]">[CHOICE_CONFIRM]</button>
 			<button type="submit" name="cancel" value="[TRUE]" formnovalidate>[CHOICE_CANCEL]</button>
@@ -185,7 +185,7 @@
 /*-----------------------*/
 
 /datum/browser/modal/listpicker
-	var/valueslist = list()
+	var/list/valueslist = list()
 
 /datum/browser/modal/listpicker/New(User,Message,Title,Button1="Ok",Button2,Button3,StealFocus = 1, Timeout = FALSE,list/values,inputtype="checkbox", width, height, slidecolor)
 	if (!User)
@@ -198,11 +198,13 @@
 			if(!i["allowed_edit"])
 				div_slider = "locked"
 			output += {"<li>
+						<div style='width: 100%'>
 						<label class="switch">
 							<input type="[inputtype]" value="1" name="[i["name"]]"[i["checked"] ? " checked" : ""][i["allowed_edit"] ? "" : " onclick='return false' onkeydown='return false'"]>
 								<div class="slider [div_slider ? "[div_slider]" : ""]"></div>
-									<span>[i["name"]]</span>
 						</label>
+						<span>[i["name"]]</span>
+						</div>
 						</li>"}
 	else
 		for (var/i in values)

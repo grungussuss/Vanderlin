@@ -31,15 +31,15 @@
 		return pick(targets)
 
 /mob/living/carbon/has_hand_for_held_index(i, extra_checks)
-	if(i)
-		var/obj/item/bodypart/L = hand_bodyparts[i]
-		if(L && !L.bodypart_disabled)
-			if(extra_checks)
-				if(!L.fingers || HAS_TRAIT(L, TRAIT_FINGERLESS))
-					return FALSE
-			return L
+	if(!i || length(hand_bodyparts) < i)
+		return FALSE
+	var/obj/item/bodypart/hand_instance = hand_bodyparts[i]
+	if(hand_instance && !hand_instance.bodypart_disabled)
+		if(extra_checks)
+			if(!hand_instance.fingers || HAS_TRAIT(hand_instance, TRAIT_FINGERLESS))
+				return FALSE
+		return hand_instance
 	return FALSE
-
 
 /mob/proc/has_left_hand(check_disabled = TRUE)
 	return TRUE
@@ -63,10 +63,14 @@
 				return TRUE
 	return FALSE
 
-/mob/living/proc/get_missing_limbs()
-	return list()
+/// Get the bodypart for whatever hand we have active, Only relevant for carbons
+/mob/proc/get_active_hand()
+	return FALSE
 
-/mob/living/carbon/get_missing_limbs()
+/mob/living/carbon/get_active_hand()
+	return LAZYACCESS(hand_bodyparts, active_hand_index)
+
+/mob/living/carbon/proc/get_missing_limbs()
 	RETURN_TYPE(/list)
 	var/list/full = list(
 		BODY_ZONE_HEAD,
@@ -122,23 +126,11 @@
 			L.change_bodypart_status(BODYPART_ROBOTIC)
 	. = L
 
-/mob/living/carbon/monkey/newBodyPart(zone, robotic, fixed_icon)
-	var/obj/item/bodypart/L
-	switch(zone)
-		if(BODY_ZONE_L_ARM)
-			L = new /obj/item/bodypart/l_arm/monkey()
-		if(BODY_ZONE_R_ARM)
-			L = new /obj/item/bodypart/r_arm/monkey()
-		if(BODY_ZONE_HEAD)
-			L = new /obj/item/bodypart/head/monkey()
-		if(BODY_ZONE_L_LEG)
-			L = new /obj/item/bodypart/l_leg/monkey()
-		if(BODY_ZONE_R_LEG)
-			L = new /obj/item/bodypart/r_leg/monkey()
-		if(BODY_ZONE_CHEST)
-			L = new /obj/item/bodypart/chest/monkey()
-	if(L)
-		L.update_limb(fixed_icon, src)
-		if(robotic)
-			L.change_bodypart_status(BODYPART_ROBOTIC)
-	. = L
+/mob/proc/update_limb_efficiencies()
+	return
+
+/mob/living/carbon/update_limb_efficiencies()
+	if(status_flags & BUILDING_ORGANS)
+		return
+	for(var/obj/item/bodypart/limb as anything in bodyparts)
+		limb.update_limb_efficiency()

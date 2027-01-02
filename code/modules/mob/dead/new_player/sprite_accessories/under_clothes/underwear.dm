@@ -4,46 +4,58 @@
 
 /datum/sprite_accessory/underwear/regm
 	name = "Undies"
-	icon_state = "male_reg"
+	icon_state = "male"
 	gender = MALE
-	specuse = list("human", "aasimar", "tiefling", "halforc")
+	specuse = RACES_UNDERWEAR_MALE
 
 /datum/sprite_accessory/underwear/regme
 	name = "Undiese"
-	icon_state = "maleelf_reg"
+	icon_state = "male_elf"
 	gender = MALE
-	specuse = list("elf")
+	specuse = list(SPEC_ID_ELF, SPEC_ID_DROW, SPEC_ID_SNOW_ELF, SPEC_ID_HALF_SNOW_ELF)
 
 /datum/sprite_accessory/underwear/regmd
 	name = "Undiesd"
-	icon_state = "maledwarf_reg"
+	icon_state = "male_dwarf"
 	gender = MALE
-	specuse = list("dwarf")
+	specuse = list(SPEC_ID_DWARF, SPEC_ID_DWARF_ORC)
+
+/datum/sprite_accessory/underwear/male_half
+	name = "Undies Half"
+	icon_state = "male_half"
+	gender = MALE
+	specuse = list(SPEC_ID_HALFLING)
 
 /datum/sprite_accessory/underwear/female_bikini
 	name = "Femundies"
-	icon_state = "female_bikini"
+	icon_state = "female"
 	gender = FEMALE
-	specuse = ALL_RACES_LIST
+	specuse = RACES_UNDERWEAR_FEMALE
+
+/datum/sprite_accessory/underwear/female_dwarf
+	name = "FemUndiesD"
+	icon_state = "female_dwarf"
+	gender = FEMALE
+	specuse = list(SPEC_ID_DWARF, SPEC_ID_HALFLING)
 
 /datum/sprite_accessory/underwear/female_leotard
 	name = "Femleotard"
 	icon_state = "female_leotard"
 	gender = FEMALE
-	specuse = ALL_RACES_LIST
+	specuse = RACES_UNDERWEAR_FEMALE
 	roundstart = FALSE
 
 //For use on Younglings
 /datum/sprite_accessory/underwear/child
 	name = "Youngling"
-	icon_state = "child"
+	icon_state = "male_child"
 	gender = MALE
 	specuse = ALL_RACES_LIST
 	roundstart = FALSE
 
 /datum/sprite_accessory/underwear/child_f
 	name = "FemYoungling"
-	icon_state = "child_f"
+	icon_state = "female_child"
 	gender = FEMALE
 	specuse = ALL_RACES_LIST
 	roundstart = FALSE

@@ -1,69 +1,74 @@
-/datum/advclass/combat/barbarian
-	name = "Barbarian"
-	tutorial = "Wildmen and warriors all, Barbarians forego the intricacies of modern warfare in favour of raw strength and brutal cunning. Few of them can truly adjust to the civilized, docile lands of lords and ladies."
-	allowed_sexes = list(MALE, FEMALE)
-	allowed_races = list(
-		"Humen",
-		"Half-Elf",
-		"Dwarf",
-		"Half-Orc"
+/datum/attribute_holder/sheet/job/barbarian
+	raw_attribute_list = list(
+		STAT_STRENGTH = 3,
+		STAT_ENDURANCE = 2,
+		STAT_CONSTITUTION = 2,
+		STAT_INTELLIGENCE = -2,
+		/datum/attribute/skill/combat/axesmaces = 10,
+		/datum/attribute/skill/combat/wrestling = 20,
+		/datum/attribute/skill/combat/unarmed = 30,
+		/datum/attribute/skill/combat/swords = 10,
+		/datum/attribute/skill/combat/bows = 20,
+		/datum/attribute/skill/craft/crafting = 10,
+		/datum/attribute/skill/craft/tanning = 10,
+		/datum/attribute/skill/misc/swimming = 30,
+		/datum/attribute/skill/misc/climbing = 30,
+		/datum/attribute/skill/misc/riding = 20,
+		/datum/attribute/skill/misc/sewing = 20,
+		/datum/attribute/skill/craft/cooking = 10,
+		/datum/attribute/skill/misc/athletics = 30,
 	)
-	outfit = /datum/outfit/job/adventurer/barbarian
-	min_pq = 0
-	category_tags = list(CTAG_ADVENTURER)
+
+/datum/job/advclass/combat/barbarian
+	title = "Barbarian"
+	tutorial = "Wildmen and warriors all, Barbarians forego the intricacies of modern warfare in favour of raw strength and brutal cunning. Few of them can truly adjust to the civilized, docile lands of lords and ladies."
+	outfit = /datum/outfit/adventurer/barbarian
+	category_tags = list(CTAG_ADVENTURER, CTAG_VAMP_ADVENTURE)
 	cmode_music = 'sound/music/cmode/adventurer/CombatOutlander2.ogg'
 
-/datum/outfit/job/adventurer/barbarian
-	allowed_patrons = list(/datum/patron/divine/ravox, /datum/patron/divine/abyssor, /datum/patron/divine/necra, /datum/patron/divine/dendor, /datum/patron/godless, /datum/patron/inhumen/graggar)
+	attribute_sheet = /datum/attribute_holder/sheet/job/barbarian
 
-/datum/outfit/job/adventurer/barbarian/pre_equip(mob/living/carbon/human/H)
-	..()
-	H.adjust_skillrank(/datum/skill/combat/axesmaces, 1, TRUE)
-	H.adjust_skillrank(/datum/skill/combat/wrestling, 3, TRUE)
-	H.adjust_skillrank(/datum/skill/combat/unarmed, 3, TRUE)
-	H.adjust_skillrank(/datum/skill/combat/swords, 1, TRUE)
-	H.adjust_skillrank(/datum/skill/combat/bows, 2, TRUE)  //funger reference
-	H.adjust_skillrank(/datum/skill/craft/crafting, 1, TRUE)
-	H.adjust_skillrank(/datum/skill/craft/tanning, 1, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/swimming, 3, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/climbing, 3, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/riding, 2, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/sewing, 2, TRUE)
-	H.adjust_skillrank(/datum/skill/craft/cooking, 1, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/athletics, 4, TRUE)
-	H.mind?.AddSpell(new /obj/effect/proc_holder/spell/self/barbrage)
-	belt = /obj/item/storage/belt/leather
+	traits = list(
+		TRAIT_STEELHEARTED,
+		TRAIT_DEADNOSE,
+		TRAIT_CRITICAL_RESISTANCE,
+		TRAIT_NOPAINSTUN,
+		TRAIT_DUALWIELDER,
+	)
+
+	voicepack_m = /datum/voicepack/male/warrior
+
+	spells = list(
+		/datum/action/cooldown/spell/undirected/barbrage
+	)
+/datum/job/advclass/combat/barbarian/on_roundstart(mob/living/carbon/human/spawned, client/player_client)
+	. = ..()
+
+	var/static/list/selectable = list( \
+		"Claymore" = /obj/item/weapon/sword/long/greatsword/claymore/iron, \
+		"Greataxe" = /obj/item/weapon/greataxe, \
+		"Goedendag" = /obj/item/weapon/mace/goden, \
+		"Dual Axes" = list(/obj/item/weapon/axe/iron, /obj/item/weapon/axe/iron), \
+		"WHO NEEDS A WEAPON?" = /obj/item/clothing/gloves/bandages/pugilist, \
+	)
+	var/choice = spawned.select_equippable(player_client, selectable, message = "CHOOSE YOUR WEAPON", title = "SPILL SOME BLOOD!")
+	switch(choice)
+		if("Claymore")
+			spawned.clamped_adjust_skill_level(/datum/attribute/skill/combat/swords, 20, 30)
+		if("Greataxe", "Goedendag", "Dual Axes")
+			spawned.clamped_adjust_skill_level(/datum/attribute/skill/combat/axesmaces, 20, 30)
+		if("WHO NEEDS A WEAPON?")
+			spawned.clamped_adjust_skill_level(/datum/attribute/skill/combat/unarmed, 5, 35)
+			spawned.clamped_adjust_skill_level(/datum/attribute/skill/combat/wrestling, 10, 30)
+			spawned.add_spell(/datum/action/innate/clench_fists, TRUE)
+			ADD_TRAIT(spawned, TRAIT_CLOSECOMBAT, JOB_TRAIT)
+
+/datum/outfit/adventurer/barbarian
+	name = "Barbarian (Adventurer)"
+	head = /obj/item/clothing/head/helmet/horned
+	backl = /obj/item/storage/backpack/satchel
+	cloak = /obj/item/clothing/cloak/raincloak/furcloak/colored/brown
+	belt = /obj/item/storage/belt/leather/adventurer
 	shoes = /obj/item/clothing/shoes/boots/leather
 	wrists = /obj/item/clothing/wrists/bracers/leather
-	if(prob(50))
-		backr = /obj/item/storage/backpack/satchel
-	H.change_stat(STATKEY_STR, 3)
-	H.change_stat(STATKEY_END, 2)
-	H.change_stat(STATKEY_CON, 2)
-	H.change_stat(STATKEY_INT, -2)
-	var/armortype = pickweight(list("Cloak" = 5, "Hide" = 3, "Helmet" = 2))
-	var/weapontype = pickweight(list("Sword" = 4, "Club" = 3, "Axe" = 2)) //clubs and axes share a weapon type
-	switch(armortype)
-		if("Cloak")
-			cloak = /obj/item/clothing/cloak/raincloak/furcloak/brown
-		if("Hide")
-			armor = /obj/item/clothing/armor/leather/hide
-		if("Helmet")
-			head = /obj/item/clothing/head/helmet/horned
-	switch(weapontype)
-		if("Sword")
-			beltr = /obj/item/weapon/sword/iron
-			H.adjust_skillrank(/datum/skill/combat/swords, 2, TRUE)
-		if("Club")
-			beltr = /obj/item/weapon/mace/woodclub
-			H.adjust_skillrank(/datum/skill/combat/axesmaces, 2, TRUE)
-		if("Axe")
-			beltr = /obj/item/weapon/axe/iron
-			H.adjust_skillrank(/datum/skill/combat/axesmaces, 2, TRUE)
-	ADD_TRAIT(H, TRAIT_STEELHEARTED, TRAIT_GENERIC)
-	ADD_TRAIT(H, TRAIT_NOSTINK, TRAIT_GENERIC)
-	ADD_TRAIT(H, TRAIT_CRITICAL_RESISTANCE, TRAIT_GENERIC)
-	ADD_TRAIT(H, TRAIT_NOPAINSTUN, TRAIT_GENERIC)
-	if(H.dna?.species)
-		H.dna.species.soundpack_m = new /datum/voicepack/male/warrior()
 

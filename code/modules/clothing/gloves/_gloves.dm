@@ -1,47 +1,53 @@
 /obj/item/clothing/gloves
+	abstract_type = /obj/item/clothing/gloves
 	name = "gloves"
-	gender = PLURAL //Carn: for grammarically correct text-parsing
-	w_class = WEIGHT_CLASS_SMALL
+	icon = 'icons/roguetown/clothing/gloves.dmi'
 
 	sleeved = 'icons/roguetown/clothing/onmob/gloves.dmi'
-	icon = 'icons/roguetown/clothing/gloves.dmi'
 	mob_overlay_icon = 'icons/roguetown/clothing/onmob/gloves.dmi'
 	bloody_icon_state = "bloodyhands"
 	sleevetype = "shirt"
 
-	break_sound = 'sound/foley/cloth_rip.ogg'
-	drop_sound = 'sound/foley/dropsound/cloth_drop.ogg'
-	equip_sound = 'sound/foley/equip/cloak_equip.ogg'
-	pickup_sound = 'sound/foley/equip/cloak_take_off.ogg'
+	pickup_sound = 'sound/items/gloves/glove_pick_up.ogg'
+	break_sound = /datum/sound_effect/cloth_rip
+	drop_sound = 'sound/items/gloves/glove_drop.ogg'
+	equip_sound = 'sound/items/gloves/glove_equip.ogg'
+
+	gender = PLURAL
+	w_class = WEIGHT_CLASS_SMALL
 
 	siemens_coefficient = 1
 	max_heat_protection_temperature = 361
 
 	body_parts_covered = HANDS
 	slot_flags = ITEM_SLOT_GLOVES
-	body_parts_covered = HANDS
 	resistance_flags = FIRE_PROOF
 
 	attack_verb = list("challenged")
-	max_integrity = INTEGRITY_WORST
+	max_integrity = INTEGRITY_OLD_WORST
 
 	strip_delay = 2 SECONDS
 	equip_delay_other = 4 SECONDS
 
-	sewrepair = TRUE
+	dyeable = TRUE
 	anvilrepair = null
-	smeltresult = /obj/item/ash
-	sewrepair = TRUE
+	smeltresult = /obj/item/fertilizer/ash
+	sewrepair = /datum/attribute/skill/misc/sewing/mending
+	dyeable = TRUE
 	fiber_salvage = FALSE
 	salvage_amount = 1
+	salvage_result = /obj/item/natural/cloth
 
 	grid_width = 64
 	grid_height = 32
-	item_weight = 4
+	item_weight = 300 GRAMS
+
+	flags_inv = HIDEHANDS|HIDERING
 
 	var/transfer_prints = FALSE
+	var/unarmed_bonus = 1
 
-/obj/item/clothing/gloves/ComponentInitialize()
+/obj/item/clothing/gloves/Initialize(mapload, ...)
 	. = ..()
 	RegisterSignal(src, COMSIG_COMPONENT_CLEAN_ACT, PROC_REF(clean_blood))
 
@@ -53,9 +59,6 @@
 /obj/item/clothing/gloves/suicide_act(mob/living/carbon/user)
 	user.visible_message("<span class='suicide'>\the [src] are forcing [user]'s hands around [user.p_their()] neck! It looks like the gloves are possessed!</span>")
 	return OXYLOSS
-
-/obj/item/clothing/gloves/worn_overlays(isinhands = FALSE)
-	. = list()
 
 /obj/item/clothing/gloves/update_clothes_damaged_state(damaging = TRUE)
 	..()

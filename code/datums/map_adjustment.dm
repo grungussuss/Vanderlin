@@ -17,6 +17,14 @@
 	var/list/slot_adjust
 	/// Jobs that have species adjustments /datum/job = list("humen")
 	var/list/species_adjust
+	/// Jobs that have gender adjustments /datum/job = list(MALE, FEMALE)
+	var/list/sexes_adjust
+	/// Jobs that have age adjustments /datum/job = list(AGE_CHILD, AGE_ADULT, AGE_MIDDLEAGED, AGE_OLD, AGE_IMMORTAL)
+	var/list/ages_adjust
+	/// Migrant waves that are banned from spawning.
+	/// This doesn't handle downgraded waves so if can_roll is true on one, it needs to be added.
+	/// /datum/migrant_wave = list(/datum/migrant_wave/crusade)
+	var/list/migrant_blacklist
 
 /// called on map config is loaded.
 /// You need to change things manually here.
@@ -25,15 +33,25 @@
 
 /// called upon job datum creation. Override this proc to change.
 /datum/map_adjustment/proc/job_change()
-	for(var/job as anything in blacklist)
+	for(var/job in blacklist)
 		change_job_position(job, 0)
 		var/datum/job/J = SSjob.GetJobType(job)
 		J?.job_flags &= ~(JOB_NEW_PLAYER_JOINABLE)
-	for(var/job as anything in slot_adjust)
+	for(var/job in slot_adjust)
 		change_job_position(job, slot_adjust[job])
-	for(var/job as anything in species_adjust)
+	for(var/job in species_adjust)
 		var/datum/job/J = SSjob.GetJobType(job)
 		J?.allowed_races = species_adjust[job]
+	for(var/job in sexes_adjust)
+		var/datum/job/J = SSjob.GetJobType(job)
+		J?.allowed_sexes = sexes_adjust[job]
+	for(var/job in ages_adjust)
+		var/datum/job/J = SSjob.GetJobType(job)
+		J?.allowed_ages = ages_adjust[job]
+	// Now migrants
+	for(var/migrant in migrant_blacklist)
+		var/datum/migrant_wave/W = MIGRANT_WAVE(migrant)
+		W?.can_roll = FALSE
 
 /**
  * job_type`</datum/job/J>`: Type of the job that's being adjusted \

@@ -2,6 +2,8 @@
 	layer = OBJ_LAYER
 	var/last_move = null
 	var/last_move_time = 0
+	/// A list containing arguments for Moved().
+	VAR_PRIVATE/tmp/list/active_movement
 	var/anchored = FALSE
 	var/move_resist = MOVE_RESIST_DEFAULT
 	var/move_force = MOVE_FORCE_DEFAULT
@@ -9,11 +11,12 @@
 	var/datum/thrownthing/throwing = null
 	var/throw_speed = 1 //How many tiles to move per ds when being thrown. Float values are fully supported
 	var/throw_range = 7
-	var/mob/pulledby = null
+	var/mob/living/pulledby = null
 	var/initial_language_holder = /datum/language_holder
 	var/datum/language_holder/language_holder
 	var/verb_say = "says"
 	var/verb_ask = "asks"
+	var/verb_sing = "sings"
 	var/verb_exclaim = "exclaims"
 	var/verb_yell = "yells"
 	var/speech_span
@@ -22,26 +25,37 @@
 	var/inertia_moving = 0
 	var/inertia_next_move = 0
 	var/inertia_move_delay = 5
-	var/pass_flags = 0
+	/// Things we can pass through while moving. If any of this matches the thing we're trying to pass's [pass_flags_self], then we can pass through.
+	var/pass_flags = NONE
+	/// If false makes CanPass call CanPassThrough on this type instead of using default behaviour
+	var/generic_canpass = TRUE
 	var/moving_diagonally = 0 //0: not doing a diagonal move. 1 and 2: doing the first/second step of the diagonal move
+	/// attempt to resume grab after moving instead of before.
+	var/atom/movable/moving_from_pull
 	var/lastcardinal = 0
 	var/lastcardpress = 0
-	var/atom/movable/moving_from_pull		//attempt to resume grab after moving instead of before.
 	var/list/acted_explosions	//for explosion dodging
 	glide_size = 6
 	appearance_flags = TILE_BOUND|PIXEL_SCALE
 	var/datum/forced_movement/force_moving = null	//handled soley by forced_movement.dm
 	///Holds information about any movement loops currently running/waiting to run on the movable. Lazy, will be null if nothing's going on
 	var/datum/movement_packet/move_packet
-	/// Incase you have multiple types, you automatically use the most useful one. IE: Skating on ice, flippers on water, flying over chasm/space, etc.
+	/**
+	  * In case you have multiple types, you automatically use the most useful one.
+	  * IE: Skating on ice, flippers on water, flying over chasm/space, etc.
+	  * I reccomend you use the movetype_handler system and not modify this directly, especially for living mobs.
+	  */
 	var/movement_type = GROUND
 	var/atom/movable/pulling
-	var/atom_flags = NONE
 	var/grab_state = 0
 	var/throwforce = 0
 	var/datum/component/orbiter/orbiting
-	/// Either FALSE, [EMISSIVE_BLOCK_GENERIC], or [EMISSIVE_BLOCK_UNIQUE]
-	var/blocks_emissive = FALSE
+
+	///is the mob currently ascending or descending through z levels?
+	var/currently_z_moving
+
+	/// Either [EMISSIVE_BLOCK_NONE], [EMISSIVE_BLOCK_GENERIC], or [EMISSIVE_BLOCK_UNIQUE]
+	var/blocks_emissive = EMISSIVE_BLOCK_NONE
 	///Internal holder for emissive blocker object, do not use directly use blocks_emissive
 	var/atom/movable/emissive_blocker/em_block
 	/**
@@ -55,26 +69,124 @@
 	var/list/client_mobs_in_contents
 	var/spatial_grid_key
 
-/atom/movable/Initialize(mapload)
-	. = ..()
-	switch(blocks_emissive)
-		if(EMISSIVE_BLOCK_GENERIC)
-			update_emissive_block()
-		if(EMISSIVE_BLOCK_UNIQUE)
-			render_target = ref(src)
-			em_block = new(src, render_target)
-			vis_contents += em_block
+	/// Whether a user will face atoms on entering them with a mouse. Despite being a mob variable, it is here for performance reasons
+	var/face_mouse = FALSE
 
-/atom/movable/Destroy()
+/mutable_appearance/emissive_blocker
+
+/mutable_appearance/emissive_blocker/New()
+	. = ..()
+	// Need to do this here because it's overridden by the parent call
+	// This is a microop which is the sole reason why this child exists, because its static this is a really cheap way to set color without setting or checking it every time we create an atom
+	color = EM_BLOCK_COLOR
+
+/atom/movable/Initialize(mapload)
+	var/atom/movable/stupid_type = type
+	if(IS_ABSTRACT(stupid_type))
+		stack_trace("Abstract type ([type]) initialised at [AREACOORD(src)]!")
+
+	. = ..()
+
+#if EMISSIVE_BLOCK_GENERIC != 0
+	#error EMISSIVE_BLOCK_GENERIC is expected to be 0 to facilitate a weird optimization hack where we rely on it being the most common.
+	#error Read the comment in code/game/atoms_movable.dm for details.
+#endif
+
+	if(blocks_emissive)
+		if(blocks_emissive == EMISSIVE_BLOCK_UNIQUE)
+			render_target = ref(src)
+			em_block = new(null, src)
+			overlays += em_block
+			if(managed_overlays)
+				if(islist(managed_overlays))
+					managed_overlays += em_block
+				else
+					managed_overlays = list(managed_overlays, em_block)
+			else
+				managed_overlays = em_block
+	else
+		var/static/mutable_appearance/emissive_blocker/blocker = new()
+		blocker.icon = icon
+		blocker.icon_state = icon_state
+		blocker.dir = dir
+		blocker.appearance_flags = appearance_flags | EMISSIVE_APPEARANCE_FLAGS
+		blocker.plane = EMISSIVE_PLANE
+		// Ok so this is really cursed, but I want to set with this blocker cheaply while
+		// Still allowing it to be removed from the overlays list later
+		// So I'm gonna flatten it, then insert the flattened overlay into overlays AND the managed overlays list, directly
+		// I'm sorry
+		var/mutable_appearance/flat = blocker.appearance
+		overlays += flat
+		if(managed_overlays)
+			if(islist(managed_overlays))
+				managed_overlays += flat
+			else
+				managed_overlays = list(managed_overlays, flat)
+		else
+			managed_overlays = flat
+
+	if(opacity)
+		AddElement(/datum/element/light_blocking)
+
+/atom/movable/Destroy(force)
+	QDEL_NULL(language_holder)
 	QDEL_NULL(em_block)
+
+	if(mana_pool)
+		QDEL_NULL(mana_pool)
+
+	unbuckle_all_mobs(force = TRUE)
+
+	if(loc)
+		//Restore air flow if we were blocking it (movables with ATMOS_PASS_PROC will need to do this manually if necessary)
+		if(((CanAtmosPass == ATMOS_PASS_DENSITY && density) || CanAtmosPass == ATMOS_PASS_NO) && isturf(loc))
+			CanAtmosPass = ATMOS_PASS_YES
+			air_update_turf(TRUE)
+
+	invisibility = INVISIBILITY_ABSTRACT
+
+	if(loc)
+		loc.handle_atom_del(src)
+
+	if(opacity)
+		RemoveElement(/datum/element/light_blocking)
+
+	if(pulledby)
+		pulledby.stop_pulling()
+
+	if(pulling)
+		stop_pulling()
+
+	if(orbiting)
+		orbiting.end_orbit(src)
+		orbiting = null
+
+	if(move_packet)
+		if(!QDELETED(move_packet))
+			qdel(move_packet)
+		move_packet = null
+
 	if(spatial_grid_key)
 		SSspatial_grid.force_remove_from_grid(src)
 
-	LAZYCLEARLIST(client_mobs_in_contents)
+	LAZYNULL(client_mobs_in_contents)
 
-	LAZYCLEARLIST(important_recursive_contents)//has to be before moveToNullspace() so that we can exit our spatial_grid cell if we're in it
-	return ..()
+	. = ..()
 
+	for(var/movable_content in contents)
+		qdel(movable_content)
+
+	moveToNullspace()
+
+	//This absolutely must be after moveToNullspace()
+	//We rely on Entered and Exited to manage this list, and the copy of this list that is on any /atom/movable "Containers"
+	//If we clear this before the nullspace move, a ref to this object will be hung in any of its movable containers
+	LAZYNULL(important_recursive_contents)
+
+	vis_locs = null
+
+	if(length(vis_contents))
+		vis_contents.Cut()
 
 /atom/movable/Exited(atom/movable/gone, direction)
 	. = ..()
@@ -84,7 +196,9 @@
 	var/list/nested_locs = get_nested_locs(src) + src
 	for(var/channel in gone.important_recursive_contents)
 		for(var/atom/movable/location as anything in nested_locs)
+			LAZYINITLIST(location.important_recursive_contents)
 			var/list/recursive_contents = location.important_recursive_contents // blue hedgehog velocity
+			LAZYINITLIST(recursive_contents[channel])
 			recursive_contents[channel] -= gone.important_recursive_contents[channel]
 			switch(channel)
 				if(RECURSIVE_CONTENTS_CLIENT_MOBS, RECURSIVE_CONTENTS_HEARING_SENSITIVE)
@@ -114,8 +228,9 @@
 
 ///allows this movable to hear and adds itself to the important_recursive_contents list of itself and every movable loc its in
 /atom/movable/proc/become_hearing_sensitive(trait_source = TRAIT_GENERIC)
+	var/already_hearing_sensitive = HAS_TRAIT(src, TRAIT_HEARING_SENSITIVE)
 	ADD_TRAIT(src, TRAIT_HEARING_SENSITIVE, trait_source)
-	if(!HAS_TRAIT(src, TRAIT_HEARING_SENSITIVE))
+	if(already_hearing_sensitive || !HAS_TRAIT(src, TRAIT_HEARING_SENSITIVE))
 		return
 
 	for(var/atom/movable/location as anything in get_nested_locs(src) + src)
@@ -154,7 +269,7 @@
 
 /atom/movable/proc/on_hearing_sensitive_trait_loss()
 	SIGNAL_HANDLER
-	UnregisterSignal(src, COMSIG_ATOM_REMOVE_TRAIT)
+	UnregisterSignal(src, COMSIG_REMOVE_TRAIT)
 	for(var/atom/movable/location as anything in get_nested_locs(src) + src)
 		LAZYREMOVE(location.important_recursive_contents[RECURSIVE_CONTENTS_HEARING_SENSITIVE], src)
 
@@ -179,114 +294,213 @@
 	SSspatial_grid.remove_grid_membership(src, our_turf, SPATIAL_GRID_CONTENTS_TYPE_CLIENTS)
 
 	for(var/atom/movable/movable_loc as anything in get_nested_locs(src) + src)
+		LAZYINITLIST(movable_loc.important_recursive_contents)
 		var/list/recursive_contents = movable_loc.important_recursive_contents // blue hedgehog velocity
+		LAZYINITLIST(recursive_contents[RECURSIVE_CONTENTS_CLIENT_MOBS])
 		recursive_contents[RECURSIVE_CONTENTS_CLIENT_MOBS] -= src
 		if(!length(recursive_contents[RECURSIVE_CONTENTS_CLIENT_MOBS]))
 			SSspatial_grid.remove_grid_awareness(movable_loc, SPATIAL_GRID_CONTENTS_TYPE_CLIENTS)
 		ASSOC_UNSETEMPTY(recursive_contents, RECURSIVE_CONTENTS_CLIENT_MOBS)
 		UNSETEMPTY(movable_loc.important_recursive_contents)
 
-
 /atom/movable/proc/update_emissive_block()
-	if(blocks_emissive != EMISSIVE_BLOCK_GENERIC)
-		return
-	if(length(managed_vis_overlays))
-		for(var/a in managed_vis_overlays)
-			var/obj/effect/overlay/vis/vs
-			if(vs.plane == EMISSIVE_BLOCKER_PLANE)
-				SSvis_overlays.remove_vis_overlay(src, list(vs))
-				break
-	SSvis_overlays.add_vis_overlay(src, icon, icon_state, EMISSIVE_BLOCKER_LAYER, EMISSIVE_BLOCKER_PLANE, dir)
+	// This one is incredible.
+	// `if (x) else { /* code */ }` is surprisingly fast, and it's faster than a switch, which is seemingly not a jump table.
+	// From what I can tell, a switch case checks every single branch individually, although sane, is slow in a hot proc like this.
+	// So, we make the most common `blocks_emissive` value, EMISSIVE_BLOCK_GENERIC, 0, getting to the fast else branch quickly.
+	// If it fails, then we can check over every value it can be (here, EMISSIVE_BLOCK_UNIQUE is the only one that matters).
+	// This saves several hundred milliseconds of init time.
+	if(blocks_emissive)
+		if(blocks_emissive == EMISSIVE_BLOCK_UNIQUE)
+			if(!em_block && !QDELETED(src))
+				render_target = ref(src)
+				em_block = new(null, src)
+			return em_block
+		// Implied else if (blocks_emissive == EMISSIVE_BLOCK_NONE) -> return
+	// EMISSIVE_BLOCK_GENERIC == 0
+	else
+		return fast_emissive_blocker(src)
 
-/atom/movable/proc/can_safely_descend(turf/target)
+/atom/movable/update_overlays()
+	var/list/overlays = ..()
+	var/emissive_block = update_emissive_block()
+	if(emissive_block)
+		// Emissive block should always go at the beginning of the list
+		overlays.Insert(1, emissive_block)
+	return overlays
+
+/**
+ * When the falling atom stops moving and impacts the turf.
+ * To reach here from /turf/proc/zImpact, intercept_zImpact() flags must not have included FALL_INTERCEPTED.
+*/
+/atom/movable/proc/onZImpact(turf/impacted_turf, levels, impact_flags = NONE)
+	SHOULD_CALL_PARENT(TRUE)
+	if(!(impact_flags & ZIMPACT_NO_MESSAGE))
+		visible_message(
+			span_danger("[src] crashes into [impacted_turf]!"),
+			span_userdanger("You crash into [impacted_turf]!"),
+		)
+	if(!(impact_flags & ZIMPACT_NO_SPIN))
+		INVOKE_ASYNC(src, PROC_REF(do_spin_animation), 0.2 SECONDS, 1)
+
+	SEND_SIGNAL(src, COMSIG_ATOM_ON_Z_IMPACT, impacted_turf, levels)
 	return TRUE
 
-/atom/movable/proc/can_zFall(turf/source, levels = 1, turf/target, direction)
-	if(!direction)
-		direction = DOWN
-	if(!source)
-		source = get_turf(src)
-		if(!source)
-			return FALSE
+/*
+ * Attempts to move using zMove if direction is UP or DOWN, step if not
+ *
+ * Args:
+ * direction: The direction to go
+ * z_move_flags: bitflags used for checks in zMove and can_z_move
+*/
+/atom/movable/proc/try_step_multiz(direction, z_move_flags = ZMOVE_FLIGHT_FLAGS)
+	if(direction == UP || direction == DOWN)
+		return zMove(direction, null, z_move_flags)
+	return step(src, direction)
+
+/*
+ * The core multi-z movement proc. Used to move a movable through z levels.
+ * If target is null, it'll be determined by the can_z_move proc, which can potentially return null if
+ * conditions aren't met (see z_move_flags defines in __DEFINES/movement.dm for info) or if dir isn't set.
+ * Bear in mind you don't need to set both target and dir when calling this proc, but at least one or two.
+ * This will set the currently_z_moving to CURRENTLY_Z_MOVING_GENERIC if unset, and then clear it after
+ * Forcemove().
+ *
+ *
+ * Args:
+ * * dir: the direction to go, UP or DOWN, only relevant if target is null.
+ * * target: The target turf to move the src to. Set by can_z_move() if null.
+ * * z_move_flags: bitflags used for various checks in both this proc and can_z_move(). See __DEFINES/movement.dm.
+ */
+/atom/movable/proc/zMove(dir, turf/target, z_move_flags = ZMOVE_FLIGHT_FLAGS)
 	if(!target)
-		target = get_step_multiz(source, direction)
+		target = can_z_move(dir, get_turf(src), null, z_move_flags)
 		if(!target)
+			set_currently_z_moving(FALSE, TRUE)
 			return FALSE
 
-	if((movement_type & FLYING) && HAS_TRAIT(src, TRAIT_HOLLOWBONES))
-		var/turf/below = GET_TURF_BELOW(source)
-		if(isopenspace(below))
-			return TRUE
+	var/list/moving_movs = get_z_move_affected(z_move_flags)
 
-	return !(movement_type & FLYING) && has_gravity(source) && !throwing
-
-/atom/movable/proc/onZImpact(turf/T, levels)
-	var/atom/highest = T
-	for(var/i in T.contents)
-		var/atom/A = i
-		if(!A.density)
-			continue
-		if(isobj(A) || ismob(A))
-			if(A.layer > highest.layer)
-				highest = A
-//	INVOKE_ASYNC(src, PROC_REF(SpinAnimation), 5, 2)
-	throw_impact(highest)
+	for(var/atom/movable/movable as anything in moving_movs)
+		movable.currently_z_moving = currently_z_moving || CURRENTLY_Z_MOVING_GENERIC
+		movable.forceMove(target)
+		movable.set_currently_z_moving(FALSE, TRUE)
+	// This is run after ALL movables have been moved, so pulls don't get broken unless they are actually out of range.
+	if(z_move_flags & ZMOVE_CHECK_PULLS)
+		for(var/atom/movable/moved_mov as anything in moving_movs)
+			if(z_move_flags & ZMOVE_CHECK_PULLEDBY && moved_mov.pulledby && (moved_mov.z != moved_mov.pulledby.z || get_dist(moved_mov, moved_mov.pulledby) > 1))
+				moved_mov.pulledby.stop_pulling()
+			if(z_move_flags & ZMOVE_CHECK_PULLING)
+				moved_mov.check_pulling(TRUE)
 	return TRUE
 
-//For physical constraints to travelling up/down.
-/atom/movable/proc/can_zTravel(turf/destination, direction, override_source)
-	var/turf/T = get_turf(src)
-	if(override_source)
-		T = override_source
-	if(!T)
-		return FALSE
+/// Returns a list of movables that should also be affected when src moves through zlevels, and src.
+/atom/movable/proc/get_z_move_affected(z_move_flags)
+	. = list(src)
+	if(buckled_mobs)
+		. |= buckled_mobs
+	if(!(z_move_flags & ZMOVE_INCLUDE_PULLED))
+		return
+	for(var/mob/living/buckled as anything in buckled_mobs)
+		if(buckled.pulling)
+			. |= buckled.pulling
+	if(pulling)
+		. |= pulling
+		if (pulling.buckled_mobs)
+			. |= pulling.buckled_mobs
+
+		//makes conga lines work with ladders and flying up and down; checks if the guy you are pulling is pulling someone,
+		//then uses recursion to run the same function again
+		if (pulling.pulling)
+			. |= pulling.pulling.get_z_move_affected(z_move_flags)
+
+/**
+ * Checks if the destination turf is elegible for z movement from the start turf to a given direction and returns it if so.
+ * Args:
+ * * direction: the direction to go, UP or DOWN, only relevant if target is null.
+ * * start: Each destination has a starting point on the other end. This is it. Most of the times the location of the source.
+ * * z_move_flags: bitflags used for various checks. See __DEFINES/movement.dm.
+ * * rider: A living mob in control of the movable. Only non-null when a mob is riding a vehicle through z-levels.
+ */
+/atom/movable/proc/can_z_move(direction, turf/start, turf/destination, z_move_flags = ZMOVE_FLIGHT_FLAGS, mob/living/rider)
+	if(!start)
+		start = get_turf(src)
+		if(!start)
+			return FALSE
 	if(!direction)
 		if(!destination)
 			return FALSE
-		direction = get_dir(T, destination)
+		direction = get_dir_multiz(start, destination)
 	if(direction != UP && direction != DOWN)
 		return FALSE
 	if(!destination)
-		destination = get_step_multiz(T, direction)
+		destination = get_step_multiz(start, direction)
 		if(!destination)
+			if(z_move_flags & ZMOVE_FEEDBACK)
+				to_chat(rider || src, span_warning("There's nowhere to go in that direction!"))
 			return FALSE
-	if(T.zPassOut(src, direction, destination) && destination.zPassIn(src, direction, T))
-		return TRUE
+	if(HAS_TRAIT(src, TRAIT_I_AM_INVISIBLE_ON_A_BOAT)) // VANDERLIN CHANGE
+		return FALSE
+	if(SEND_SIGNAL(src, COMSIG_CAN_Z_MOVE, start, destination) & COMPONENT_CANT_Z_MOVE)
+		return FALSE
+	if(z_move_flags & ZMOVE_FALL_CHECKS && (throwing || (movement_type & MOVETYPES_NOT_TOUCHING_GROUND)))
+		return FALSE
+	if(z_move_flags & ZMOVE_WATER_CHECKS && !iswaterturf(destination))
+		return FALSE
+	// if(z_move_flags & ZMOVE_CAN_FLY_CHECKS && !(movement_type & (FLYING|FLOATING)))
+	if(z_move_flags & ZMOVE_CAN_FLY_CHECKS && !(movement_type & FLYING)) // EXPERIMENTAL: Floating doesn't let you fly up and down
+		if(z_move_flags & ZMOVE_FEEDBACK)
+			if(rider)
+				to_chat(rider, span_warning("[src] [p_are()] incapable of flight."))
+			else
+				to_chat(src, span_warning("I'm incapable of flight."))
+		return FALSE
+	if((!(z_move_flags & ZMOVE_IGNORE_OBSTACLES) && !(start.zPassOut(direction) && destination.zPassIn(direction))) || (!(z_move_flags & ZMOVE_ALLOW_ANCHORED) && anchored))
+		if(z_move_flags & ZMOVE_FEEDBACK)
+			to_chat(rider || src, span_warning("I can't move there!"))
+		return FALSE
+	return destination //used by some child types checks and zMove()
 
 /atom/movable/vv_edit_var(var_name, var_value)
-	var/static/list/banned_edits = list("step_x", "step_y", "step_size", "bounds")
-	var/static/list/careful_edits = list("bound_x", "bound_y", "bound_width", "bound_height")
-	if(var_name in banned_edits)
+	var/static/list/banned_edits = list("step_x" = TRUE, "step_y" = TRUE, "step_size" = TRUE, "bounds" = TRUE)
+	var/static/list/careful_edits = list("bound_x" = TRUE, "bound_y" = TRUE, "bound_width" = TRUE, "bound_height" = TRUE)
+	if(banned_edits[var_name])
 		return FALSE	//PLEASE no.
-	if((var_name in careful_edits) && (var_value % world.icon_size) != 0)
+	if((careful_edits[var_name]) && (var_value % world.icon_size) != 0)
 		return FALSE
 	switch(var_name)
-		if("x")
-			var/turf/T = locate(var_value, y, z)
-			if(T)
-				forceMove(T)
+		if(NAMEOF(src, x))
+			var/turf/turf = locate(var_value, y, z)
+			if(turf)
+				forceMove(turf)
 				return TRUE
 			return FALSE
-		if("y")
-			var/turf/T = locate(x, var_value, z)
-			if(T)
-				forceMove(T)
+		if(NAMEOF(src, y))
+			var/turf/turf = locate(x, var_value, z)
+			if(turf)
+				forceMove(turf)
 				return TRUE
 			return FALSE
-		if("z")
-			var/turf/T = locate(x, y, var_value)
-			if(T)
-				forceMove(T)
+		if(NAMEOF(src, z))
+			var/turf/turf = locate(x, y, var_value)
+			if(turf)
+				admin_teleport(turf)
 				return TRUE
 			return FALSE
-		if("loc")
-			if(istype(var_value, /atom))
-				forceMove(var_value)
-				return TRUE
-			else if(isnull(var_value))
-				moveToNullspace()
+		if(NAMEOF(src, loc))
+			if(isatom(var_value) || isnull(var_value))
+				admin_teleport(var_value)
 				return TRUE
 			return FALSE
+		if(NAMEOF(src, anchored))
+			set_anchored(var_value)
+			. = TRUE
+		if(NAMEOF(src, pulledby))
+			set_pulledby(var_value)
+			. = TRUE
+		if(NAMEOF(src, glide_size))
+			set_glide_size(var_value)
+			. = TRUE
 	return ..()
 
 /atom/movable/proc/start_pulling(atom/movable/AM, state, force = move_force, suppress_message = FALSE, obj/item/item_override)
@@ -331,16 +545,17 @@
 	. = pulledby
 	pulledby = new_pulledby
 
-/atom/movable/proc/stop_pulling(forced = TRUE)
-	if(pulling)
-		if(pulling != src)
-			pulling.set_pulledby(null)
-			var/mob/living/ex_pulled = pulling
-			pulling = null
-			SEND_SIGNAL(ex_pulled, COMSIG_ATOM_NO_LONGER_PULLED, src)
+/atom/movable/proc/stop_pulling(pulling_broke_free = FALSE)
 	setGrabState(GRAB_PASSIVE)
+	if(!pulling)
+		return
+	pulling.set_pulledby(null)
+	var/atom/movable/old_pulling = pulling
+	pulling = null
+	SEND_SIGNAL(old_pulling, COMSIG_ATOM_NO_LONGER_PULLED, src)
+	SEND_SIGNAL(src, COMSIG_ATOM_NO_LONGER_PULLING, old_pulling)
 
-/atom/movable/proc/Move_Pulled(atom/A)
+/atom/movable/proc/Move_Pulled(atom/movable/atom_location)
 	if(!pulling)
 		return FALSE
 	if(pulling.anchored || pulling.move_resist > move_force || !pulling.Adjacent(src))
@@ -351,45 +566,43 @@
 		if(L.buckled && L.buckled.buckle_prevents_pull) //if they're buckled to something that disallows pulling, prevent it
 			stop_pulling()
 			return FALSE
-	if(A == loc && pulling.density)
+	if(atom_location == loc && pulling.density)
 		return FALSE
-	var/move_dir = get_dir(pulling.loc, A)
-	if(!Process_Spacemove(move_dir))
+	if(isgroundlessturf(atom_location)) // so you can't move someone into an openspace
 		return FALSE
+	var/move_dir = get_dir(pulling.loc, atom_location)
 	var/turf/pre_turf = get_turf(pulling)
 	pulling.Move(get_step(pulling.loc, move_dir), move_dir, glide_size)
 	var/turf/post_turf = get_turf(pulling)
 	if(pre_turf.snow && !post_turf.snow)
 		SEND_SIGNAL(pre_turf.snow, COMSIG_MOB_OVERLAY_FORCE_REMOVE, pulling)
-		if(ismob(src))
-			var/mob/source = src
-			source.update_vision_cone()
 	return TRUE
 
-/mob/living/Move_Pulled(atom/A)
-	. = ..()
-	if(!. || !isliving(A))
-		return
-	var/mob/living/L = A
-	set_pull_offsets(L, grab_state)
+/atom/movable/proc/after_being_moved_by_pull(atom/movable/puller)
+	return
 
-/atom/movable/proc/check_pulling()
+/mob/living/Move_Pulled(atom/movable/atom_location)
+	. = ..()
+	if(!. || !isliving(pulling))
+		return
+	set_pull_offsets(pulling, grab_state)
+
+/**
+ * Checks if the pulling and pulledby should be stopped because they're out of reach.
+ * If z_allowed is TRUE, the z level of the pulling will be ignored.This is to allow things to be dragged up and down stairs.
+ */
+/atom/movable/proc/check_pulling(only_pulling = FALSE, z_allowed = FALSE)
 	if(pulling)
-		var/atom/movable/pullee = pulling
-		if(pullee && get_dist(src, pullee) > 1)
+		if(get_dist(src, pulling) > 1 || (z != pulling.z && !z_allowed))
 			stop_pulling()
-			return
-		if(!isturf(loc))
+		else if(!isturf(loc))
 			stop_pulling()
-			return
-		if(pullee && !isturf(pullee.loc) && pullee.loc != loc) //to be removed once all code that changes an object's loc uses forceMove().
-			log_game("DEBUG:[src]'s pull on [pullee] wasn't broken despite [pullee] being in [pullee.loc]. Pull stopped manually.")
+		else if(pulling && !isturf(pulling.loc) && pulling.loc != loc) //to be removed once all code that changes an object's loc uses forceMove().
+			log_game("DEBUG:[src]'s pull on [pulling] wasn't broken despite [pulling] being in [pulling.loc]. Pull stopped manually.")
 			stop_pulling()
-			return
-		if(pulling.anchored || pulling.move_resist > move_force)
+		else if(pulling.anchored || pulling.move_resist > move_force)
 			stop_pulling()
-			return
-	if(pulledby && moving_diagonally != FIRST_DIAG_STEP && get_dist(src, pulledby) > 1)		//separated from our puller and not in the middle of a diagonal move.
+	if(!only_pulling && pulledby && moving_diagonally != FIRST_DIAG_STEP && (get_dist(src, pulledby) > 1 || (z != pulledby.z && !z_allowed))) //separated from our puller and not in the middle of a diagonal move.
 		pulledby.stop_pulling()
 
 /atom/movable/proc/set_glide_size(target = 0)
@@ -397,175 +610,307 @@
 	glide_size = target
 	for(var/atom/movable/AM in buckled_mobs)
 		AM.set_glide_size(target)
+
 ////////////////////////////////////////
 // Here's where we rewrite how byond handles movement except slightly different
 // To be removed on step_ conversion
 // All this work to prevent a second bump
-/atom/movable/Move(atom/newloc, direct=0, glide_size_override = 0)
+/atom/movable/proc/CardinalMove(atom/newloc, direction, glide_size_override = 0, update_dir = TRUE)
 	. = FALSE
+
 	if(!newloc || newloc == loc)
 		return
 
-	if(!direct)
-		direct = get_dir(src, newloc)
-	if(!(atom_flags & NO_DIR_CHANGE) && !throwing)
-		setDir(direct)
+	// A mid-movement... movement... occured, resolve that first.
+	RESOLVE_ACTIVE_MOVEMENT
 
-	if(!loc.Exit(src, newloc))
+	if(!direction)
+		direction = get_dir(src, newloc)
+
+	if(!face_mouse && !throwing && dir != direction && update_dir)
+		setDir(direction)
+
+	var/is_multi_tile_object = is_multi_tile_object(src)
+
+	var/list/old_locs
+	if(is_multi_tile_object && isturf(loc))
+		old_locs = locs // locs is a special list, this is effectively the same as .Copy() but with less steps
+		for(var/atom/exiting_loc as anything in old_locs)
+			if(!exiting_loc.Exit(src, direction))
+				return
+	else if(!loc.Exit(src, direction))
 		return
 
-	if(!newloc.Enter(src, src.loc))
-		return
-
-	if (SEND_SIGNAL(src, COMSIG_MOVABLE_PRE_MOVE, newloc) & COMPONENT_MOVABLE_BLOCK_PRE_MOVE)
-		return
+	var/list/new_locs
+	if(is_multi_tile_object && isturf(newloc))
+		var/dx = newloc.x
+		var/dy = newloc.y
+		var/dz = newloc.z
+		new_locs = block(
+			dx, dy, dz,
+			dx + ceil(bound_width / 32), dy + ceil(bound_height / 32), dz
+		) // If this is a multi-tile object then we need to predict the new locs and check if they allow our entrance.
+		for(var/atom/entering_loc as anything in new_locs)
+			if(!entering_loc.Enter(src))
+				return
+			if(SEND_SIGNAL(src, COMSIG_MOVABLE_PRE_MOVE, entering_loc) & COMPONENT_MOVABLE_BLOCK_PRE_MOVE)
+				return
+	else // Else just try to enter the single destination.
+		if(!newloc.Enter(src))
+			return
+		if(SEND_SIGNAL(src, COMSIG_MOVABLE_PRE_MOVE, newloc) & COMPONENT_MOVABLE_BLOCK_PRE_MOVE)
+			return
 
 	// Past this is the point of no return
 	var/atom/oldloc = loc
 	var/area/oldarea = get_area(oldloc)
 	var/area/newarea = get_area(newloc)
-	loc = newloc
-	. = TRUE
-	if(oldloc)
-		oldloc.Exited(src, newloc)
-	if(oldarea)
-		if(oldarea != newarea)
-			oldarea.Exited(src, newloc)
 
-	for(var/i in oldloc)
-		if(i == src) // Multi tile objects
+	SET_ACTIVE_MOVEMENT(oldloc, direction, FALSE, old_locs)
+	loc = newloc
+
+	. = TRUE
+
+	if(old_locs) // This condition will only be true if it is a multi-tile object.
+		for(var/atom/exited_loc as anything in (old_locs - new_locs))
+			exited_loc.Exited(src, direction)
+	else // Else there's just one loc to be exited.
+		oldloc.Exited(src, direction)
+	if(oldarea != newarea)
+		oldarea.Exited(src, direction)
+
+	for(var/atom/movable/thing as anything in oldloc)
+		if(thing == src)
 			continue
-		var/atom/movable/thing = i
 		thing.Uncrossed(src)
 
-	newloc.Entered(src, oldloc)
+	if(new_locs) // Same here, only if multi-tile.
+		for(var/atom/entered_loc as anything in (new_locs - old_locs))
+			entered_loc.Entered(src, oldloc, old_locs)
+	else
+		newloc.Entered(src, oldloc, old_locs)
 	if(oldarea != newarea)
-		newarea.Entered(src, oldloc)
+		newarea.Entered(src, oldarea)
 
-	for(var/i in loc)
-		if(i == src) // Multi tile objects
+	for(var/atom/movable/thing as anything in newloc)
+		if(thing == src)
 			continue
-		var/atom/movable/thing = i
 		thing.Crossed(src)
+
+	RESOLVE_ACTIVE_MOVEMENT
 
 ////////////////////////////////////////
 
-/atom/movable/Move(atom/newloc, direct, glide_size_override = 0)
+/atom/movable/Move(atom/newloc, direction, glide_size_override = 0, update_dir = TRUE)
 	var/atom/movable/pullee = pulling
-	var/turf/T = loc
+	var/turf/current_turf = loc
+
 	if(!moving_from_pull)
-		check_pulling()
+		check_pulling(z_allowed = TRUE)
+
 	if(!loc || !newloc)
 		return FALSE
-	var/atom/oldloc = loc
-	var/direction_to_move = direct
 
 	//Early override for some cases like diagonal movement
-	if(glide_size_override)
+	if(glide_size_override && glide_size != glide_size_override)
 		set_glide_size(glide_size_override)
 
+	var/atom/oldloc = loc
+	var/direction_to_move = direction
+
 	if(loc != newloc)
-		if (!(direct & (direct - 1))) //Cardinal move
-			lastcardinal = direct
-			. = ..()
+		if (!(direction & (direction - 1))) //Cardinal move
+			lastcardinal = direction
+			. = CardinalMove(newloc, direction, glide_size_override, update_dir)
 		else //Diagonal move, split it into cardinal moves
-			if (direct & NORTH)
-				if (direct & EAST)
-					if(lastcardinal == NORTH)
-						direction_to_move = EAST
-						if(!step(src, EAST))
-							direction_to_move = NORTH
-							. = step(src, NORTH)
-					else if(lastcardinal == EAST)
-						direction_to_move = NORTH
-						if(!step(src, NORTH))
+			if(HAS_TRAIT(src, TRAIT_BLOCKED_DIAGONAL))
+				if (direction & NORTH)
+					if (direction & EAST)
+						if(lastcardinal == NORTH)
 							direction_to_move = EAST
-							. = step(src, EAST)
-					else
-						direction_to_move = pick(NORTH,EAST)
-						. = step(src, direction_to_move)
-				else if (direct & WEST)
-					if(lastcardinal == NORTH)
-						direction_to_move = WEST
-						if(!step(src, WEST))
+							if(!step(src, EAST))
+								direction_to_move = NORTH
+								. = step(src, NORTH)
+						else if(lastcardinal == EAST)
 							direction_to_move = NORTH
-							. = step(src, NORTH)
-					else if(lastcardinal == WEST)
-						direction_to_move = NORTH
-						if(!step(src, NORTH))
+							if(!step(src, NORTH))
+								direction_to_move = EAST
+								. = step(src, EAST)
+						else
+							direction_to_move = pick(NORTH, EAST)
+							. = step(src, direction_to_move)
+					else if (direction & WEST)
+						if(lastcardinal == NORTH)
 							direction_to_move = WEST
-							. = step(src, WEST)
-					else
-						direction_to_move = pick(NORTH,WEST)
-						. = step(src, direction_to_move)
-			else if (direct & SOUTH)
-				if (direct & EAST)
-					if(lastcardinal == SOUTH)
-						direction_to_move = EAST
-						if(!step(src, EAST))
-							direction_to_move = SOUTH
-							. = step(src, SOUTH)
-					else if(lastcardinal == EAST)
-						direction_to_move = SOUTH
-						if(!step(src, SOUTH))
+							if(!step(src, WEST))
+								direction_to_move = NORTH
+								. = step(src, NORTH)
+						else if(lastcardinal == WEST)
+							direction_to_move = NORTH
+							if(!step(src, NORTH))
+								direction_to_move = WEST
+								. = step(src, WEST)
+						else
+							direction_to_move = pick(NORTH, WEST)
+							. = step(src, direction_to_move)
+				else if (direction & SOUTH)
+					if (direction & EAST)
+						if(lastcardinal == SOUTH)
 							direction_to_move = EAST
-							. = step(src, EAST)
-					else
-						direction_to_move = pick(SOUTH,EAST)
-						. = step(src, direction_to_move)
-				else if (direct & WEST)
-					if(lastcardinal == SOUTH)
-						direction_to_move = WEST
-						if(!step(src, WEST))
+							if(!step(src, EAST))
+								direction_to_move = SOUTH
+								. = step(src, SOUTH)
+						else if(lastcardinal == EAST)
 							direction_to_move = SOUTH
-							. = step(src, SOUTH)
-					else if(lastcardinal == WEST)
-						direction_to_move = SOUTH
-						if(!step(src, SOUTH))
+							if(!step(src, SOUTH))
+								direction_to_move = EAST
+								. = step(src, EAST)
+						else
+							direction_to_move = pick(SOUTH, EAST)
+							. = step(src, direction_to_move)
+					else if (direction & WEST)
+						if(lastcardinal == SOUTH)
 							direction_to_move = WEST
+							if(!step(src, WEST))
+								direction_to_move = SOUTH
+								. = step(src, SOUTH)
+						else if(lastcardinal == WEST)
+							direction_to_move = SOUTH
+							if(!step(src, SOUTH))
+								direction_to_move = WEST
+								. = step(src, WEST)
+						else
+							direction_to_move = pick(SOUTH, WEST)
+							. = step(src, direction_to_move)
+			else
+				moving_diagonally = FIRST_DIAG_STEP
+				var/first_step_dir
+				// The `&& moving_diagonally` checks are so that a forceMove taking
+				// place due to a Crossed, Bumped, etc. call will interrupt
+				// the second half of the diagonal movement, or the second attempt
+				// at a first half if step() fails because we hit something.
+				if (direction & NORTH)
+					if (direction & EAST)
+						if (step(src, NORTH) && moving_diagonally)
+							first_step_dir = NORTH
+							moving_diagonally = SECOND_DIAG_STEP
+							. = step(src, EAST)
+						else if (moving_diagonally && step(src, EAST))
+							first_step_dir = EAST
+							moving_diagonally = SECOND_DIAG_STEP
+							. = step(src, NORTH)
+					else if (direction & WEST)
+						if (step(src, NORTH) && moving_diagonally)
+							first_step_dir = NORTH
+							moving_diagonally = SECOND_DIAG_STEP
 							. = step(src, WEST)
-					else
-						direction_to_move = pick(SOUTH,WEST)
-						. = step(src, direction_to_move)
+						else if (moving_diagonally && step(src, WEST))
+							first_step_dir = WEST
+							moving_diagonally = SECOND_DIAG_STEP
+							. = step(src, NORTH)
+				else if (direction & SOUTH)
+					if (direction & EAST)
+						if (step(src, SOUTH) && moving_diagonally)
+							first_step_dir = SOUTH
+							moving_diagonally = SECOND_DIAG_STEP
+							. = step(src, EAST)
+						else if (moving_diagonally && step(src, EAST))
+							first_step_dir = EAST
+							moving_diagonally = SECOND_DIAG_STEP
+							. = step(src, SOUTH)
+					else if (direction & WEST)
+						if (step(src, SOUTH) && moving_diagonally)
+							first_step_dir = SOUTH
+							moving_diagonally = SECOND_DIAG_STEP
+							. = step(src, WEST)
+						else if (moving_diagonally && step(src, WEST))
+							first_step_dir = WEST
+							moving_diagonally = SECOND_DIAG_STEP
+							. = step(src, SOUTH)
+				if(moving_diagonally == SECOND_DIAG_STEP)
+					if(!. && update_dir)
+						setDir(first_step_dir)
+				moving_diagonally = 0
+				return
 
 	if(!loc || (loc == oldloc && oldloc != newloc))
 		last_move = 0
+		set_currently_z_moving(FALSE, TRUE)
 		return
 
-	if(.)
-		Moved(oldloc, direct)
 	if(. && pulling && pulling == pullee && pulling != moving_from_pull) //we were pulling a thing and didn't lose it during our move.
 		if(pulling.anchored)
 			stop_pulling()
 		else
-			var/pull_dir = get_dir(src, pulling)
-			//puller and pullee more than one tile away or in diagonal position
-			if(get_dist(src, pulling) > 1 || (moving_diagonally != SECOND_DIAG_STEP && ((pull_dir - 1) & pull_dir)))
-				pulling.moving_from_pull = src
-				pulling.Move(T, get_dir(pulling, T), glide_size) //the pullee tries to reach our previous position
-				pulling.moving_from_pull = null
-			check_pulling()
+			//puller and pullee more than one tile away or in diagonal position and whatever the pullee is pulling isn't already moving from a pull as it'll most likely result in an infinite loop a la ouroborus.
+			if(!pulling.pulling?.moving_from_pull)
+				var/pull_dir = get_dir(pulling, src)
+				var/target_turf = current_turf
+
+				// Pulling things down/up stairs. zMove() has flags for check_pulling and stop_pulling calls.
+				// You may wonder why we're not just forcemoving the pulling movable and regrabbing it.
+				// The answer is simple. forcemoving and regrabbing is ugly and breaks conga lines.
+				if(pulling.z != z)
+					target_turf = get_step(pulling, get_dir(pulling, current_turf))
+
+				if(target_turf != current_turf || (moving_diagonally != SECOND_DIAG_STEP && ISDIAGONALDIR(pull_dir)) || get_dist(src, pulling) > 1)
+					pulling.move_from_pull(src, target_turf, glide_size)
+			if (pulledby)
+				if (pulledby.currently_z_moving)
+					check_pulling(z_allowed = TRUE)
+				//don't call check_pulling() here at all if there is a pulledby that is not currently z moving
+				//because it breaks stair conga lines, for some fucking reason.
+				//it's fine because the pull will be checked when this whole proc is called by the mob doing the pulling anyways
+			else
+				check_pulling()
 
 	//glide_size strangely enough can change mid movement animation and update correctly while the animation is playing
 	//This means that if you don't override it late like this, it will just be set back by the movement update that's called when you move turfs.
-	if(glide_size_override)
+	if(glide_size_override && glide_size != glide_size_override)
 		set_glide_size(glide_size_override)
 
-	last_move = direct
-	if(!(atom_flags & NO_DIR_CHANGE) && !throwing)
+	last_move = direction_to_move
+
+	if(!face_mouse && !throwing && dir != direction_to_move && update_dir)
 		setDir(direction_to_move)
-	if(. && has_buckled_mobs() && !handle_buckled_mob_movement(loc,direct, glide_size_override)) //movement failed due to buckled mob(s)
-		return FALSE
-	return TRUE
+	if(. && has_buckled_mobs() && !handle_buckled_mob_movement(loc, direction_to_move, glide_size_override)) //movement failed due to buckled mob(s)
+		. = FALSE
 
-//Called after a successful Move(). By this point, we've already moved
-/atom/movable/proc/Moved(atom/OldLoc, Dir, Forced = FALSE)
-	SEND_SIGNAL(src, COMSIG_MOVABLE_MOVED, OldLoc, Dir, Forced)
-	if (!inertia_moving)
-		inertia_next_move = world.time + inertia_move_delay
-		newtonian_move(Dir)
+	if(. && pulledby && moving_diagonally != FIRST_DIAG_STEP) // EXPERIMENTAL: Fix grabs not breaking when pulling is moved by something else
+		pulledby.check_pulling(only_pulling = TRUE, z_allowed = TRUE)
 
-	var/turf/old_turf = get_turf(OldLoc)
+	if(currently_z_moving)
+		if(. && loc == newloc)
+			var/turf/pitfall = get_turf(src)
+			pitfall.zFall(src, falling_from_move = TRUE)
+		else
+			set_currently_z_moving(FALSE, TRUE)
+
+/// Called when src is being moved to a target turf because another movable (puller) is moving around.
+/atom/movable/proc/move_from_pull(atom/movable/puller, turf/target_turf, glide_size_override)
+	moving_from_pull = puller
+	Move(target_turf, get_dir(src, target_turf), glide_size_override)
+	moving_from_pull = null
+
+/**
+ * Called after a successful Move(). By this point, we've already moved.
+ * Arguments:
+ * * old_loc is the location prior to the move. Can be null to indicate nullspace.
+ * * movement_dir is the direction the movement took place. Can be NONE if it was some sort of teleport.
+ * * The forced flag indicates whether this was a forced move, which skips many checks of regular movement.
+ * * The old_locs is an optional argument, in case the moved movable was present in multiple locations before the movement.
+ **/
+/atom/movable/proc/Moved(atom/old_loc, movement_dir, forced = FALSE, list/old_locs)
+	SHOULD_CALL_PARENT(TRUE)
+
+	SEND_SIGNAL(src, COMSIG_MOVABLE_MOVED, old_loc, movement_dir, forced, old_locs)
+
+	if(old_loc)
+		SEND_SIGNAL(old_loc, COMSIG_ATOM_ABSTRACT_EXITED, src, movement_dir)
+	if(loc)
+		SEND_SIGNAL(loc, COMSIG_ATOM_ABSTRACT_ENTERED, src, old_loc, old_locs)
+
+	var/turf/old_turf = get_turf(old_loc)
 	var/turf/new_turf = get_turf(src)
 
 	if(HAS_SPATIAL_GRID_CONTENTS(src))
@@ -582,35 +927,10 @@
 		else if(new_turf && !old_turf)
 			SSspatial_grid.enter_cell(src, new_turf)
 
+	for(var/datum/light_source/L in light_sources) // Cycle through the light sources on this atom and tell them to update.
+		L.source_atom?.update_light()
+
 	return TRUE
-
-/atom/movable/Destroy(force)
-	QDEL_NULL(language_holder)
-
-	unbuckle_all_mobs(force = TRUE)
-
-	. = ..()
-	if(loc)
-		//Restore air flow if we were blocking it (movables with ATMOS_PASS_PROC will need to do this manually if necessary)
-		if(((CanAtmosPass == ATMOS_PASS_DENSITY && density) || CanAtmosPass == ATMOS_PASS_NO) && isturf(loc))
-			CanAtmosPass = ATMOS_PASS_YES
-			air_update_turf(TRUE)
-		loc.handle_atom_del(src)
-	for(var/atom/movable/AM in contents)
-		qdel(AM)
-	moveToNullspace()
-	invisibility = INVISIBILITY_ABSTRACT
-	if(pulledby)
-		pulledby.stop_pulling()
-
-	if(move_packet)
-		if(!QDELETED(move_packet))
-			qdel(move_packet)
-		move_packet = null
-
-	if(orbiting)
-		orbiting.end_orbit(src)
-		orbiting = null
 
 // Make sure you know what you're doing if you call this, this is intended to only be called by byond directly.
 // You probably want CanPass()
@@ -625,7 +945,7 @@
 
 /**
  * `Uncross()` is a default BYOND proc that is called when something is *going*
- * to exit this atom's turf. It is prefered over `Uncrossed` when you want to
+ * to exit this atom's turf. It is preferred over `Uncrossed` when you want to
  * deny that movement, such as in the case of border objects, objects that allow
  * you to walk through them in any direction except the one they block
  * (think side windows).
@@ -656,14 +976,36 @@
 	SEND_SIGNAL(src, COMSIG_MOVABLE_BUMP, A)
 	. = ..()
 	if(!QDELETED(throwing))
-		throwing.hit_atom(A)
+		throwing.finalize(hit = TRUE, target = A)
 		. = TRUE
 		if(QDELETED(A))
 			return
 	A.Bumped(src)
 
+///Sets the anchored var and returns if it was successfully changed or not.
+/atom/movable/proc/set_anchored(anchorvalue)
+	SHOULD_CALL_PARENT(TRUE)
+	if(anchored == anchorvalue)
+		return
+	. = anchored
+	anchored = anchorvalue
+	if(anchored && pulledby)
+		pulledby.stop_pulling()
+	SEND_SIGNAL(src, COMSIG_MOVABLE_SET_ANCHORED, anchorvalue)
+
+/// Sets the currently_z_moving variable to a new value. Used to allow some zMovement sources to have precedence over others.
+/atom/movable/proc/set_currently_z_moving(new_z_moving_value, forced = FALSE)
+	if(forced)
+		currently_z_moving = new_z_moving_value
+		return TRUE
+	var/old_z_moving_value = currently_z_moving
+	currently_z_moving = max(currently_z_moving, new_z_moving_value)
+	return currently_z_moving > old_z_moving_value
+
 /atom/movable/proc/forceMove(atom/destination)
 	. = FALSE
+	if(QDELING(src))
+		CRASH("Illegal forceMove() on qdeling [type]")
 	if(destination)
 		. = doMove(destination)
 	else
@@ -674,10 +1016,17 @@
 
 /atom/movable/proc/doMove(atom/destination)
 	. = FALSE
+	RESOLVE_ACTIVE_MOVEMENT
+
+	var/atom/oldloc = loc
+
+	SET_ACTIVE_MOVEMENT(oldloc, NONE, TRUE, null)
+
 	if(destination)
-		if(pulledby)
+		///zMove already handles whether a pull from another movable should be broken.
+		if(pulledby && !currently_z_moving)
 			pulledby.stop_pulling()
-		var/atom/oldloc = loc
+
 		var/same_loc = oldloc == destination
 		var/area/old_area = get_area(oldloc)
 		var/area/destarea = get_area(destination)
@@ -686,6 +1035,11 @@
 		moving_diagonally = 0
 
 		if(!same_loc)
+			if(loc == oldloc)
+				// when attempting to move an atom A into an atom B which already contains A, BYOND seems
+				// to silently refuse to move A to the new loc. This can really break stuff (see #77067)
+				stack_trace("Attempt to move [src] to [destination] was rejected by BYOND, possibly due to cyclic contents")
+				return FALSE
 			if(oldloc)
 				oldloc.Exited(src, destination)
 				if(old_area && old_area != destarea)
@@ -697,7 +1051,7 @@
 			var/old_z = (oldturf ? oldturf.z : null)
 			var/dest_z = (destturf ? destturf.z : null)
 			if (old_z != dest_z)
-				onTransitZ(old_z, dest_z)
+				onTransitZ(oldturf, destturf)
 			destination.Entered(src, oldloc)
 			if(destarea && old_area != destarea)
 				destarea.Entered(src, oldloc)
@@ -707,65 +1061,24 @@
 					continue
 				AM.Crossed(src, oldloc)
 
-		Moved(oldloc, NONE, TRUE)
 		. = TRUE
 
 	//If no destination, move the atom into nullspace (don't do this unless you know what you're doing)
 	else
 		. = TRUE
-		if (loc)
-			var/atom/oldloc = loc
+		loc = null
+		if(oldloc)
 			var/area/old_area = get_area(oldloc)
 			oldloc.Exited(src, null)
 			if(old_area)
 				old_area.Exited(src, null)
-		loc = null
 
-/atom/movable/proc/onTransitZ(old_z,new_z)
-	SEND_SIGNAL(src, COMSIG_MOVABLE_Z_CHANGED, old_z, new_z)
-	for (var/item in src) // Notify contents of Z-transition. This can be overridden IF we know the items contents do not care.
-		var/atom/movable/AM = item
-		AM.onTransitZ(old_z,new_z)
+	RESOLVE_ACTIVE_MOVEMENT
 
-///Proc to modify the movement_type and hook behavior associated with it changing.
-/atom/movable/proc/setMovetype(newval)
-	if(movement_type == newval)
-		return
-	. = movement_type
-	movement_type = newval
-
-//Called whenever an object moves and by mobs when they attempt to move themselves through space
-//And when an object or action applies a force on src, see newtonian_move() below
-//Return 0 to have src start/keep drifting in a no-grav area and 1 to stop/not start drifting
-//Mobs should return 1 if they should be able to move of their own volition, see client/Move() in mob_movement.dm
-//movement_dir == 0 when stopping or any dir when trying to move
-/atom/movable/proc/Process_Spacemove(movement_dir = 0)
-	if(has_gravity(src))
-		return 1
-
-	if(pulledby)
-		return 1
-
-	if(throwing)
-		return 1
-
-	if(!isturf(loc))
-		return 1
-
-	return 0
-
-
-/atom/movable/proc/newtonian_move(direction) //Only moves the object if it's under no gravity
-	if(!loc || Process_Spacemove(0))
-		inertia_dir = 0
-		return 0
-
-	inertia_dir = direction
-	if(!direction)
-		return 1
-	inertia_last_loc = loc
-	SSspacedrift.processing[src] = src
-	return 1
+/atom/movable/proc/onTransitZ(turf/old_turf, turf/new_turf)
+	SEND_SIGNAL(src, COMSIG_MOVABLE_Z_CHANGED, old_turf, new_turf)
+	for(var/atom/movable/AM as anything in src) // Notify contents of Z-transition. This can be overridden IF we know the items contents do not care.
+		AM.onTransitZ(old_turf, new_turf)
 
 /atom/movable/proc/throw_impact(atom/hit_atom, datum/thrownthing/throwingdatum)
 	set waitfor = 0
@@ -777,71 +1090,67 @@
 		step(src, AM.dir)
 	..()
 
-/atom/movable/proc/safe_throw_at(atom/target, range, speed, mob/thrower, spin = FALSE, diagonals_first = FALSE, datum/callback/callback, force = MOVE_FORCE_STRONG)
+/atom/movable/proc/safe_throw_at(atom/target, range, speed, mob/thrower, spin = FALSE, diagonals_first = FALSE, datum/callback/callback, force = MOVE_FORCE_STRONG, gentle = FALSE, spinny = FALSE)
 	if((force < (move_resist * MOVE_FORCE_THROW_RATIO)) || (move_resist == INFINITY))
 		return
-	return throw_at(target, range, speed, thrower, spin, diagonals_first, callback, force)
+	return throw_at(target, range, speed, thrower, spin, diagonals_first, callback, force, gentle = gentle, spinny = spinny)
 
-/atom/movable/proc/throw_at(atom/target, range, speed, mob/thrower, spin = FALSE, diagonals_first = FALSE, datum/callback/callback, force = MOVE_FORCE_STRONG, extra = FALSE) //If this returns FALSE then callback will not be called.
+/atom/movable/proc/throw_at(atom/target, range, speed, mob/thrower, spin = FALSE, diagonals_first = FALSE, datum/callback/callback, force = MOVE_FORCE_STRONG, gentle = FALSE, spinny = FALSE) //If this returns FALSE then callback will not be called.
 	. = FALSE
-	if (!target || speed <= 0)
+
+	if(QDELETED(src))
+		CRASH("Qdeleted thing being thrown around.")
+
+	if(!target || speed <= 0)
 		return
 
 	if(SEND_SIGNAL(src, COMSIG_MOVABLE_PRE_THROW, args) & COMPONENT_CANCEL_THROW)
 		return
 
-	if (pulledby)
+	if(pulledby)
 		pulledby.stop_pulling()
 
 	//They are moving! Wouldn't it be cool if we calculated their momentum and added it to the throw?
-	if (thrower && thrower.last_move && thrower.client && thrower.client.move_delay >= world.time + world.tick_lag*2)
-		var/user_momentum = thrower.cached_multiplicative_slowdown
-		if (!user_momentum) //no movement_delay, this means they move once per byond tick, lets calculate from that instead.
-			user_momentum = world.tick_lag
+	if(ismob(thrower))
+		var/mob/thrower_mob = thrower
+		if(thrower_mob.last_move && thrower_mob.client && thrower_mob.client.move_delay >= world.time)
+			var/user_momentum = thrower_mob.cached_multiplicative_slowdown
+			if(!user_momentum) //no movement_delay, this means they move once per byond tick, lets calculate from that instead.
+				user_momentum = world.tick_lag
 
-		user_momentum = 1 / user_momentum // convert from ds to the tiles per ds that throw_at uses.
+			user_momentum = 1 / user_momentum // convert from ds to the tiles per ds that throw_at uses.
 
-		if (get_dir(thrower, target) & last_move)
-			user_momentum = user_momentum //basically a noop, but needed
-		else if (get_dir(target, thrower) & last_move)
-			user_momentum = -user_momentum //we are moving away from the target, lets slowdown the throw accordingly
-		else
-			user_momentum = 0
+			if(get_dir(thrower_mob, target) & last_move)
+				user_momentum = user_momentum //basically a noop, but needed
+			else if (get_dir(target, thrower_mob) & last_move)
+				user_momentum = -user_momentum //we are moving away from the target, lets slowdown the throw accordingly
+			else
+				user_momentum = 0
 
+			if(user_momentum)
+				//first lets add that momentum to range.
+				range *= (user_momentum / speed) + 1
+				//then lets add it to speed
+				speed += user_momentum
+				if(speed <= 0)
+					return//no throw speed, the user was moving too fast.
 
-		if (user_momentum)
-			//first lets add that momentum to range.
-			range *= (user_momentum / speed) + 1
-			//then lets add it to speed
-			speed += user_momentum
-			if (speed <= 0)
-				return//no throw speed, the user was moving too fast.
+	var/target_zone
+	if(QDELETED(thrower))
+		thrower = null //Let's not pass a qdeleting reference if any.
+	else if(ismob(thrower))
+		var/mob/thrower_mob = thrower
+		target_zone = thrower_mob.zone_selected
 
-	. = TRUE // No failure conditions past this point.
-
-	var/datum/thrownthing/TT = new()
-	TT.thrownthing = src
-	TT.target = target
-	TT.target_turf = get_turf(target)
-	TT.init_dir = get_dir(src, target)
-	TT.maxrange = range
-	TT.speed = speed
-	TT.thrower = thrower
-	TT.diagonals_first = diagonals_first
-	TT.force = force
-	TT.callback = callback
-	TT.extra = extra
-	if(!QDELETED(thrower))
-		TT.target_zone = thrower.zone_selected
+	var/datum/thrownthing/thrown_thing = new(src, target, get_dir(src, target), range, speed, thrower, diagonals_first, force, gentle, callback, target_zone, spins = (flags_1 & NO_SPIN_ON_THROW_1) ? FALSE : spinny)
 
 	var/dist_x = abs(target.x - src.x)
 	var/dist_y = abs(target.y - src.y)
 	var/dx = (target.x > src.x) ? EAST : WEST
 	var/dy = (target.y > src.y) ? NORTH : SOUTH
 
-	if (dist_x == dist_y)
-		TT.pure_diagonal = 1
-
+	if(dist_x == dist_y)
+		thrown_thing.pure_diagonal = 1
 	else if(dist_x <= dist_y)
 		var/olddist_x = dist_x
 		var/olddx = dx
@@ -849,38 +1158,39 @@
 		dist_y = olddist_x
 		dx = dy
 		dy = olddx
-	TT.dist_x = dist_x
-	TT.dist_y = dist_y
-	TT.dx = dx
-	TT.dy = dy
-	TT.diagonal_error = dist_x/2 - dist_y
-	TT.start_time = world.time
+
+	thrown_thing.dist_x = dist_x
+	thrown_thing.dist_y = dist_y
+	thrown_thing.dx = dx
+	thrown_thing.dy = dy
+	thrown_thing.diagonal_error = dist_x / 2 - dist_y
+	thrown_thing.start_time = world.time
 
 	if(pulledby)
 		pulledby.stop_pulling()
 
-	throwing = TT
+	throwing = thrown_thing
+
+	// Upwards throw
 	var/turf/curloc = get_turf(src)
-	if(TT.target_turf && curloc)
-		if(TT.target_turf.z > curloc.z)
-			var/turf/above = get_step_multiz(curloc, UP)
-			if(istype(above, /turf/open/transparent/openspace))
+	if(thrown_thing.target_turf && curloc)
+		if(thrown_thing.target_turf.z > curloc.z)
+			var/turf/above = GET_TURF_ABOVE(curloc)
+			if(istype(above, /turf/open/openspace))
 				forceMove(above)
-	spin = FALSE
-	if(spin)
-		SpinAnimation(5, 1)
 
-	SEND_SIGNAL(src, COMSIG_MOVABLE_POST_THROW, TT, spin)
-	SSthrowing.processing[src] = TT
-	if (SSthrowing.state == SS_PAUSED && length(SSthrowing.currentrun))
-		SSthrowing.currentrun[src] = TT
-	TT.tick()
+	SEND_SIGNAL(src, COMSIG_MOVABLE_POST_THROW, thrown_thing, spin)
 
-/atom/movable/proc/handle_buckled_mob_movement(newloc, direct, glide_size_override)
-	for(var/m in buckled_mobs)
-		var/mob/living/buckled_mob = m
-		if(!buckled_mob.Move(newloc, direct, glide_size_override))
-			forceMove(buckled_mob.loc)
+	SSthrowing.processing[src] = thrown_thing
+	if(SSthrowing.state == SS_PAUSED && length(SSthrowing.currentrun))
+		SSthrowing.currentrun[src] = thrown_thing
+
+	return TRUE
+
+/atom/movable/proc/handle_buckled_mob_movement(newloc, direction, glide_size_override)
+	for(var/mob/living/buckled_mob as anything in buckled_mobs)
+		if(!buckled_mob.Move(newloc, direction, glide_size_override)) //If a mob buckled to us can't make the same move as us
+			Move(buckled_mob.loc, direction) //Move back to its location
 			last_move = buckled_mob.last_move
 			inertia_dir = last_move
 			buckled_mob.inertia_dir = last_move
@@ -903,10 +1213,15 @@
 /atom/movable/proc/move_crushed(atom/movable/pusher, force = MOVE_FORCE_DEFAULT, direction)
 	return FALSE
 
-/atom/movable/CanPass(atom/movable/mover, turf/target)
+/atom/movable/CanAllowThrough(atom/movable/mover, turf/target)
+	. = ..()
 	if(mover in buckled_mobs)
-		return 1
-	return ..()
+		return TRUE
+
+/// Returns true or false to allow src to move through the blocker, mover has final say
+/atom/movable/proc/CanPassThrough(atom/blocker, turf/target, blocker_opinion)
+	SHOULD_CALL_PARENT(TRUE)
+	return blocker_opinion
 
 // called when this atom is removed from a storage item, which is passed on as S. The loc variable is already set to the new destination before this is called.
 /atom/movable/proc/on_exit_storage(datum/component/storage/concrete/S)
@@ -915,25 +1230,6 @@
 // called when this atom is added into a storage item, which is passed on as S. The loc variable is already set to the storage item.
 /atom/movable/proc/on_enter_storage(datum/component/storage/concrete/S)
 	return
-
-/atom/movable/proc/get_spacemove_backup()
-	var/atom/movable/dense_object_backup
-	for(var/A in orange(1, get_turf(src)))
-		if(isarea(A))
-			continue
-		else if(isturf(A))
-			var/turf/turf = A
-			if(!turf.density)
-				continue
-			return turf
-		else
-			var/atom/movable/AM = A
-			if(!AM.CanPass(src) || AM.density)
-				if(AM.anchored)
-					return AM
-				dense_object_backup = AM
-				break
-	. = dense_object_backup
 
 //called when a mob resists while inside a container that is itself inside something.
 /atom/movable/proc/relay_container_resist(mob/living/user, obj/O)
@@ -945,67 +1241,112 @@
 /mob
 	no_bump_effect = FALSE
 
-GLOBAL_VAR_INIT(pixel_diff, 12)
-GLOBAL_VAR_INIT(pixel_diff_time, 1)
+#define ATTACK_ANIMATION_PIXEL_DIFF 6
+#define ATTACK_ANIMATION_TIME 0.75
 
-/atom/movable/proc/do_attack_animation(atom/attacked_atom, visual_effect_icon, obj/item/used_item, no_effect, item_animation_override = null, datum/intent/used_intent)
-	if(used_item)
+/**
+ * Does an attack animation on the target that either uses the used_item icon or an effect from 'icons/effects/effects.dmi'
+ *
+ * @param {atom} attacked_atom - The thing getting attacked
+ * @param visual_effect_icon - The effect drawn on top of attacked_atom
+ * @param used_item - The item used to draw the swing animation
+ * @param {bool} no_effect - if TRUE, prevents any attack animation on the target
+ * @param item_animation_override - String to determine animation_type of swing animation. Overrides used_intent
+ * @param {datum} used_intent - Intent used to determine animation_type of swing animation
+ * @param {bool} atom_bounce - Whether the src bounces when doing an attack animation
+ */
+/atom/movable/proc/do_attack_animation(atom/attacked_atom, visual_effect_icon, obj/item/used_item, no_effect, item_animation_override = null, datum/intent/used_intent, atom_bounce = TRUE, fov_effect = TRUE)
+	if(!no_effect && (visual_effect_icon || used_item))
 		var/animation_type = item_animation_override || used_intent?.get_attack_animation_type()
 		do_item_attack_animation(attacked_atom, visual_effect_icon, used_item, animation_type = animation_type)
 
-	if(attacked_atom == src)
+	if(!atom_bounce || attacked_atom == src)
 		return //don't do an animation if attacking self
+
 	var/pixel_x_diff = 0
 	var/pixel_y_diff = 0
 	var/turn_dir = 1
 
 	var/direction = get_dir(src, attacked_atom)
 	if(direction & NORTH)
-		pixel_y_diff = GLOB.pixel_diff
+		pixel_y_diff = ATTACK_ANIMATION_PIXEL_DIFF + rand(1, 3)
 		turn_dir = prob(50) ? -1 : 1
 	else if(direction & SOUTH)
-		pixel_y_diff = -GLOB.pixel_diff
+		pixel_y_diff = -ATTACK_ANIMATION_PIXEL_DIFF + rand(1, 3)
 		turn_dir = prob(50) ? -1 : 1
 
 	if(direction & EAST)
-		pixel_x_diff = GLOB.pixel_diff
+		pixel_x_diff = ATTACK_ANIMATION_PIXEL_DIFF + rand(1, 3)
 	else if(direction & WEST)
-		pixel_x_diff = -GLOB.pixel_diff
+		pixel_x_diff = -ATTACK_ANIMATION_PIXEL_DIFF + rand(1, 3)
 		turn_dir = -1
 
+	if(fov_effect)
+		play_fov_effect(attacked_atom, 5, "attack")
+
 	var/matrix/initial_transform = matrix(transform)
-	var/matrix/rotated_transform = transform.Turn(15 * turn_dir)
-	animate(src, pixel_x = pixel_x + pixel_x_diff, pixel_y = pixel_y + pixel_y_diff, transform=rotated_transform, time = GLOB.pixel_diff_time, easing=LINEAR_EASING, flags = ANIMATION_PARALLEL)
-	animate(pixel_x = pixel_x - pixel_x_diff, pixel_y = pixel_y - pixel_y_diff, transform=initial_transform, time = GLOB.pixel_diff_time * 2, easing=SINE_EASING, flags = ANIMATION_PARALLEL)
+	var/matrix/rotated_transform = transform.Turn(rand(3, 7) * turn_dir)
+	animate(
+		src,
+		pixel_x = pixel_x + pixel_x_diff,
+		pixel_y = pixel_y + pixel_y_diff,
+		transform = rotated_transform,
+		time = ATTACK_ANIMATION_TIME,
+		easing = LINEAR_EASING,
+		flags = ANIMATION_PARALLEL
+		)
+	animate(
+		pixel_x = pixel_x - pixel_x_diff,
+		pixel_y = pixel_y - pixel_y_diff,
+		transform = initial_transform,
+		time = ATTACK_ANIMATION_TIME  * 2,
+		easing = SINE_EASING,
+		)
 
 
 /atom/movable/proc/do_item_attack_animation(atom/attacked_atom, visual_effect_icon, obj/item/used_item, animation_type = ATTACK_ANIMATION_SWIPE)
 	if (visual_effect_icon)
-		var/image/attack_image = image(icon = 'icons/effects/effects.dmi', icon_state = visual_effect_icon)
-		attack_image.plane = attacked_atom.plane + 1
+		var/mutable_appearance/attack_appearance = mutable_appearance('icons/effects/effects.dmi', visual_effect_icon)
+		attack_appearance.plane = GAME_PLANE
 		// Scale the icon.
-		attack_image.transform *= 0.4
+		attack_appearance.transform *= 0.4
 		// The icon should not rotate.
-		attack_image.appearance_flags = APPEARANCE_UI
-		var/atom/movable/flick_visual/attack = attacked_atom.flick_overlay_view(attack_image, 1 SECONDS)
-		var/matrix/copy_transform = new(transform)
-		animate(attack, alpha = 175, transform = copy_transform.Scale(0.75), time = 0.3 SECONDS)
-		animate(time = 0.1 SECONDS)
-		animate(alpha = 0, time = 0.3 SECONDS, easing = BACK_EASING|EASE_OUT)
+		attack_appearance.appearance_flags = APPEARANCE_UI
+		var/atom/movable/flick_visual/attack = attacked_atom.flick_overlay_view(attack_appearance, 1 SECONDS)
+		var/matrix/copy_transform = new(initial(transform))
+		attack.dir = get_dir(src, attacked_atom)
+		animate(
+			attack,
+			alpha = 175,
+			transform = copy_transform.Scale(0.75),
+			time = 0.3 SECONDS
+		)
+		animate(
+			time = 0.1 SECONDS
+			)
+		animate(
+			alpha = 0,
+			time = 0.3 SECONDS,
+			easing = BACK_EASING|EASE_OUT
+			)
 
-	if (isnull(used_item))
+	if (!used_item)
 		return
 
-	var/image/attack_image = image(icon = used_item, icon_state = used_item.icon_state)
-	attack_image.plane = attacked_atom.plane + 1
-	attack_image.pixel_w = used_item.pixel_x + used_item.pixel_w
-	attack_image.pixel_z = used_item.pixel_y + used_item.pixel_z
-	// Scale the icon.
-	attack_image.transform *= 0.5
-	// The icon should not rotate.
-	attack_image.appearance_flags = APPEARANCE_UI
+	var/icon_state_to_use = used_item.icon_state
+	if(HAS_TRAIT(used_item, TRAIT_WIELDED))
+		icon_state_to_use = copytext(icon_state_to_use, 1, -1)
 
-	var/atom/movable/flick_visual/attack = attacked_atom.flick_overlay_view(attack_image, 1 SECONDS)
+	var/mutable_appearance/attack_appearance = mutable_appearance(used_item.icon, icon_state_to_use)
+	attack_appearance.plane = GAME_PLANE
+	attack_appearance.pixel_w = used_item.pixel_x + used_item.pixel_w
+	attack_appearance.pixel_z = used_item.pixel_y + used_item.pixel_z
+	// Scale the icon.
+	attack_appearance.transform *= 0.5
+	// The icon should not rotate.
+	attack_appearance.appearance_flags = APPEARANCE_UI
+
+	var/atom/movable/flick_visual/attack = attacked_atom.flick_overlay_view(attack_appearance, 1 SECONDS)
 	var/matrix/copy_transform = new(transform)
 	var/x_sign = 0
 	var/y_sign = 0
@@ -1031,11 +1372,24 @@ GLOBAL_VAR_INIT(pixel_diff_time, 1)
 	// And animate the attack!
 	switch (animation_type)
 		if (ATTACK_ANIMATION_BONK)
-			attack.pixel_x = 14 * x_sign
-			attack.pixel_y = 12 * y_sign
-			animate(attack, alpha = 175, transform = copy_transform.Scale(0.75), pixel_x = 4 * x_sign, pixel_y = 3 * y_sign, time = 0.2 SECONDS)
-			animate(time = 0.1 SECONDS)
-			animate(alpha = 0, time = 0.1 SECONDS, easing = BACK_EASING|EASE_OUT)
+			attack.pixel_x = attack.base_pixel_x + 14 * x_sign
+			attack.pixel_y = attack.base_pixel_y + 12 * y_sign
+			animate(
+				attack,
+				alpha = 175,
+				transform = copy_transform.Scale(0.75),
+				pixel_x = 4 * x_sign,
+				pixel_y = 3 * y_sign,
+				time = 0.2 SECONDS
+				)
+			animate(
+				time = 0.1 SECONDS
+				)
+			animate(
+				alpha = 0,
+				time = 0.1 SECONDS,
+				easing = BACK_EASING|EASE_OUT
+				)
 
 		if (ATTACK_ANIMATION_THRUST)
 			var/attack_angle = dir2angle(direction) + rand(-7, 7)
@@ -1044,8 +1398,8 @@ GLOBAL_VAR_INIT(pixel_diff_time, 1)
 			var/angle_mult = 1
 			if (x_sign && y_sign)
 				angle_mult = 1.4
-			attack.pixel_x = 22 * x_sign * angle_mult
-			attack.pixel_y = 18 * y_sign * angle_mult
+			attack.pixel_x = attack.base_pixel_x + 22 * x_sign * angle_mult
+			attack.pixel_y = attack.base_pixel_y + 18 * y_sign * angle_mult
 			attack.transform = attack.transform.Turn(anim_angle)
 			copy_transform = copy_transform.Turn(anim_angle)
 			animate(
@@ -1073,8 +1427,8 @@ GLOBAL_VAR_INIT(pixel_diff_time, 1)
 			)
 
 		if (ATTACK_ANIMATION_SWIPE)
-			attack.pixel_x = 18 * x_sign
-			attack.pixel_y = 14 * y_sign
+			attack.pixel_x = attack.base_pixel_x + 18 * x_sign
+			attack.pixel_y = attack.base_pixel_y + 14 * y_sign
 			var/x_rot_sign = 0
 			var/y_rot_sign = 0
 			var/attack_dir = (prob(50) ? 1 : -1)
@@ -1146,7 +1500,6 @@ GLOBAL_VAR_INIT(pixel_diff_time, 1)
 	icon = 'icons/effects/effects.dmi'
 	duration = 3.5
 	alpha = 100
-	layer = ABOVE_LIGHTING_LAYER
 	plane = ABOVE_LIGHTING_PLANE
 
 /obj/effect/temp_visual/dir_setting/block/Initialize(mapload, set_color)
@@ -1162,7 +1515,6 @@ GLOBAL_VAR_INIT(pixel_diff_time, 1)
 	I.pixel_y = 16
 	flick_overlay(I, GLOB.clients, 5)
 
-
 /atom/movable/vv_get_dropdown()
 	. = ..()
 	. += "<option value='?_src_=holder;[HrefToken()];adminplayerobservefollow=[REF(src)]'>Follow</option>"
@@ -1177,26 +1529,16 @@ GLOBAL_VAR_INIT(pixel_diff_time, 1)
 	acted_explosions += ex_id
 	return TRUE
 
-//TODO: Better floating
-/atom/movable/proc/float(on)
-	if(throwing)
-		return
-	if(on && !(movement_type & FLOATING))
-		animate(src, pixel_y = pixel_y + 2, time = 1 SECONDS, loop = -1, flags = ANIMATION_RELATIVE)
-		animate(pixel_y = pixel_y - 2, time = 1 SECONDS, loop = -1, flags = ANIMATION_RELATIVE)
-		setMovetype(movement_type | FLOATING)
-	else if (!on && (movement_type & FLOATING))
-		animate(src, pixel_y = initial(pixel_y), time = 1 SECONDS)
-		setMovetype(movement_type & ~FLOATING)
-
 /* Language procs */
 /atom/movable/proc/get_language_holder(shadow=TRUE)
 	RETURN_TYPE(/datum/language_holder)
-	if(language_holder)
-		return language_holder
-	else
+	if(QDELING(src))
+		CRASH("get_language_holder() called on a QDELing atom, \
+			this will try to re-instantiate the language holder that's about to be deleted, which is bad.")
+
+	if(!language_holder)
 		language_holder = new initial_language_holder(src)
-		return language_holder
+	return language_holder
 
 /atom/movable/proc/grant_language(datum/language/dt, body = FALSE)
 	var/datum/language_holder/H = get_language_holder(!body)
@@ -1272,8 +1614,10 @@ GLOBAL_VAR_INIT(pixel_diff_time, 1)
 	var/datum/language/chosen_langtype
 	var/highest_priority
 
-	for(var/lt in H.languages)
-		var/datum/language/langtype = lt
+	for(var/datum/language/langtype as anything in H.languages)
+		if(!ispath(langtype))
+			langtype = text2path(langtype)
+
 		if(!can_speak_in_language(langtype))
 			continue
 
@@ -1285,11 +1629,22 @@ GLOBAL_VAR_INIT(pixel_diff_time, 1)
 	H.selected_default_language = .
 	. = chosen_langtype
 
-/* End language procs */
-/atom/movable/proc/ConveyorMove(movedir)
-	set waitfor = FALSE
-	if(!anchored && has_gravity())
-		step(src, movedir)
+/atom/movable/proc/get_accent(accent)
+	var/datum/language_holder/LH = get_language_holder()
+
+	return LH?.accent
+
+
+/atom/movable/proc/set_accent(accent)
+	var/datum/language_holder/LH = get_language_holder()
+
+	if(!LH)
+		return FALSE
+
+	if(!(accent in GLOB.accent_list))
+		CRASH("Invalid accent [accent] passed to set_accent()")
+
+	LH.accent = accent
 
 //Returns an atom's power cell, if it has one. Overload for individual items.
 /atom/movable/proc/get_cell()
@@ -1323,45 +1678,30 @@ GLOBAL_VAR_INIT(pixel_diff_time, 1)
 				REMOVE_TRAIT(pulling, TRAIT_IMMOBILIZED, CHOKEHOLD_TRAIT)
 				REMOVE_TRAIT(pulling, TRAIT_FLOORED, CHOKEHOLD_TRAIT)
 
-/obj/item/proc/do_pickup_animation(atom/target)
-	set waitfor = FALSE
-	if(!istype(loc, /turf))
-		return
-	var/image/I = image(icon = src, loc = loc, layer = layer + 0.1)
-	I.plane = GAME_PLANE
-	I.transform *= 0.75
-	I.appearance_flags = APPEARANCE_UI_IGNORE_ALPHA
-	var/turf/T = get_turf(src)
-	var/direction
-	var/to_x = 0
-	var/to_y = 0
-
-	if(!QDELETED(T) && !QDELETED(target))
-		direction = get_dir(T, target)
-	if(direction & NORTH)
-		to_y = 32
-	else if(direction & SOUTH)
-		to_y = -32
-	if(direction & EAST)
-		to_x = 32
-	else if(direction & WEST)
-		to_x = -32
-	if(!direction)
-		to_y = 16
-	flick_overlay(I, GLOB.clients, 6)
-	var/matrix/M = new
-	M.Turn(pick(-30, 30))
-	animate(I, alpha = 175, pixel_x = to_x, pixel_y = to_y, time = 3, transform = M, easing = CUBIC_EASING)
-	sleep(1)
-	animate(I, alpha = 0, transform = matrix(), time = 1)
-
 /**
  * meant for movement with zero side effects. only use for objects that are supposed to move "invisibly" (like eye mobs or ghosts)
  * if you want something to move onto a tile with a beartrap or recycler or tripmine or mouse without that object knowing about it at all, use this
  * most of the time you want forceMove()
  */
 /atom/movable/proc/abstract_move(atom/new_loc)
+	RESOLVE_ACTIVE_MOVEMENT // This should NEVER happen, but, just in case...
 	var/atom/old_loc = loc
 	var/direction = get_dir(old_loc, new_loc)
 	loc = new_loc
 	Moved(old_loc, direction, TRUE)
+
+/atom/movable/proc/pushed(new_loc, dir_pusher_to_pushed, glize_size, pusher_dir)
+	if(!Move(new_loc, dir_pusher_to_pushed, glize_size))
+		return FALSE
+
+	after_pushed(arglist(args))
+
+	return TRUE
+
+/// called after this atom has been successfully pushed
+/atom/movable/proc/after_pushed(new_loc, dir_pusher_to_pushed, glize_size, pusher_dir)
+	if(pusher_dir)
+		setDir(dir_pusher_to_pushed)
+
+#undef ATTACK_ANIMATION_PIXEL_DIFF
+#undef ATTACK_ANIMATION_TIME

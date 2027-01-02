@@ -10,26 +10,28 @@
 
 	body_parts_covered = COVERAGE_SKULL
 	slot_flags = ITEM_SLOT_HEAD
-	max_integrity = INTEGRITY_WORST
+	max_integrity = INTEGRITY_OLD_WORST
 
-	equip_sound = "rustle"
-	pickup_sound = "rustle"
-	break_sound = 'sound/foley/cloth_rip.ogg'
-	drop_sound = 'sound/foley/dropsound/cloth_drop.ogg'
+	equip_sound = /datum/sound_effect/rummaging
+	pickup_sound = /datum/sound_effect/cloth_pickup
+	break_sound = /datum/sound_effect/cloth_rip
+	drop_sound = /datum/sound_effect/cloth_drop
 
 	grid_height = 32
 	grid_width = 64
 
 	resistance_flags = FLAMMABLE
 
-	sewrepair = TRUE
+	sewrepair = /datum/attribute/skill/misc/sewing/mending
+	dyeable = TRUE
 	anvilrepair = null
-	smeltresult = /obj/item/ash // Helmets have pre-defined smeltresults, this is for hats
+	smeltresult = /obj/item/fertilizer/ash // Helmets have pre-defined smeltresults, this is for hats
 	sellprice = VALUE_CHEAP_CLOTHING
 	edelay_type = 1
 
 	var/blockTracking = 0 //For AI tracking
 	var/can_toggle = null
+	abstract_type = /obj/item/clothing/head
 
 /obj/item/clothing/head/Initialize()
 	. = ..()
@@ -45,7 +47,7 @@
 /obj/item/clothing/head/equipped(mob/user, slot)
 	. = ..()
 	user.update_fov_angles()
-	if(slot != SLOT_HEAD)
+	if(!(slot & ITEM_SLOT_HEAD))
 		flags_inv = null
 	else
 		flags_inv = initial(flags_inv)
@@ -54,9 +56,6 @@
 	. = ..()
 	user.update_fov_angles()
 	flags_inv = initial(flags_inv)
-
-/obj/item/clothing/head/worn_overlays(isinhands = FALSE)
-	. = list()
 
 /obj/item/clothing/head/update_clothes_damaged_state(damaging = TRUE)
 	..()

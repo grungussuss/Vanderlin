@@ -8,7 +8,7 @@
 	plane = GAME_PLANE
 	damage_deflection = 5
 	blade_dulling = DULLING_BASHCHOP
-	attacked_sound = list('sound/combat/hits/onmetal/grille (1).ogg', 'sound/combat/hits/onmetal/grille (2).ogg', 'sound/combat/hits/onmetal/grille (3).ogg')
+	attacked_sound = /datum/sound_effect/grille
 	smeltresult = /obj/item/ingot/bronze
 	obj_flags = CAN_BE_HIT | BLOCK_Z_OUT_DOWN
 	accepts_water_input = TRUE
@@ -24,6 +24,8 @@
 
 /obj/structure/water_pipe/Initialize()
 	. = ..()
+	AddElement(/datum/element/footstep_override, footstep = FOOTSTEP_CATWALK, land_sound = 'sound/foley/jumpland/metalland.ogg')
+	AddElement(/datum/element/give_turf_traits, string_list(list(TRAIT_IMMERSE_STOPPED, TRAIT_CHASM_STOPPED)))
 	for(var/direction in GLOB.cardinals_multiz)
 		var/turf/cardinal_turf = get_step_multiz(src, direction)
 		for(var/obj/structure/water_pipe/pipe in cardinal_turf)
@@ -31,7 +33,7 @@
 				return
 			set_connection(get_dir_multiz(src, pipe))
 			pipe.set_connection(get_dir_multiz(pipe, src))
-			pipe.update_overlays()
+			pipe.update_appearance(UPDATE_OVERLAYS)
 			if(pipe.check_id && !check_id)
 				check_id = pipe.check_id
 
@@ -44,7 +46,7 @@
 				continue
 			set_connection(get_dir(src, structure))
 
-	update_overlays()
+	update_appearance(UPDATE_OVERLAYS)
 	// START_PROCESSING(SSobj, src)
 
 /obj/structure/water_pipe/Destroy()
@@ -56,8 +58,8 @@
 		for(var/obj/structure/water_pipe/pipe in cardinal_turf)
 			if(!istype(pipe))
 				continue
-			pipe.unset_connection(get_dir_multiz(pipe, old_turf))
-			pipe.update_overlays()
+			pipe.unset_connection(REVERSE_DIR(direction))
+			pipe.update_appearance(UPDATE_OVERLAYS)
 			directional_pipes |= pipe
 
 		if(!(direction & ALL_CARDINALS))
@@ -84,11 +86,9 @@
 		pipe.propagate_change(check_id, null, 0, null, null)
 		pipe.providers = list()
 
-/obj/structure/water_pipe/return_rotation_chat(atom/movable/screen/movable/mouseover/mouseover)
-	mouseover.maptext_height = 96
-	return {"<span style='font-size:8pt;font-family:"Pterra";color:#808000;text-shadow:0 0 1px #fff, 0 0 2px #fff, 0 0 30px #e60073, 0 0 40px #e60073, 0 0 50px #e60073, 0 0 60px #e60073, 0 0 70px #e60073;' class='center maptext '>
-			Pressure: [water_pressure]
-			Fluid: [carrying_reagent ? initial(carrying_reagent.name) : "Nothing"]</span>"}
+/obj/structure/water_pipe/return_rotation_chat()
+	return "Pressure: [water_pressure]\n\
+			Fluid: [carrying_reagent ? initial(carrying_reagent.name) : "Nothing"]"
 
 /obj/structure/water_pipe/proc/make_provider(datum/reagent/reagent, pressure, obj/structure/giver)
 	check_id++
@@ -139,6 +139,7 @@
 		providers |= added_provider
 	if(removed_provider)
 		providers -= removed_provider
+	manipulate_possible_steam_creaks()
 
 	for(var/direction in GLOB.cardinals_multiz)
 		var/turf/cardinal_turf = get_step_multiz(src, direction)
@@ -152,11 +153,11 @@
 
 /obj/structure/water_pipe/proc/set_connection(dir)
 	connected["[dir]"] = 1
-	update_overlays()
+	update_appearance(UPDATE_OVERLAYS)
 
 /obj/structure/water_pipe/proc/unset_connection(dir)
 	connected["[dir]"] = 0
-	update_overlays()
+	update_appearance(UPDATE_OVERLAYS)
 
 /obj/structure/water_pipe/update_overlays()
 	. = ..()
@@ -166,43 +167,57 @@
 			continue
 		if(connected[i])
 			new_overlay += i
+	remove_all_steam_creaks()
 	icon_state = "[new_overlay]"
-	if(!new_overlay)
-		icon_state = "base"
-	cut_overlays()
+	var/vertical
 	for(var/i in connected)
 		if(!connected[i])
 			continue
 		var/num = text2num(i)
 		if(num & UP)
-			add_overlay(image(icon=icon,icon_state="up"))
+			. += "up"
+			vertical = TRUE
 		else if(num & DOWN)
-			add_overlay(image(icon=icon,icon_state="down"))
+			. += "down"
+			vertical = TRUE
+
+	if(!new_overlay) // makes it look like the pipe just goes up/down
+		icon_state = vertical ? "" : "base"
 
 	manipulate_possible_steam_creaks()
 
-/obj/structure/water_pipe/proc/manipulate_possible_steam_creaks()
-	var/obj/particle_emitter/emitter
-	if(prob(25))
-		emitter = locate(/obj/particle_emitter) in particle_emitters
-		if(!emitter)
-			emitter = MakeParticleEmitter(/particles/smoke/cig/big)
-	else
-		for(var/obj/particle_emitter/stored in particle_emitters)
-			RemoveEmitter(stored)
+/obj/structure/water_pipe/proc/remove_all_steam_creaks()
+	if(!(locate(/obj/effect/abstract/shared_particle_holder) in vis_contents))
 		return
-
 	switch(icon_state)
 		if("base", "84", "4", "8", "18", "28")
-			emitter.pixel_x = rand(-8, -6)
-			emitter.pixel_y = rand(3, 6)
+			remove_shared_particles("water_pipe_steam_1")
 		if("14", "18", "21", "2", "1")
-			emitter.pixel_y = rand(14, 16)
-			emitter.pixel_x = rand(3, 9)
-		if("24")
-			for(var/obj/particle_emitter/stored in particle_emitters)
-				RemoveEmitter(stored)
+			remove_shared_particles("water_pipe_steam_2")
+		else
+			remove_shared_particles("water_pipe_steam_0")
 
-// /obj/structure/water_pipe/process()
-// 	if(!input)
-// 		return
+/obj/structure/water_pipe/proc/manipulate_possible_steam_creaks()
+	if(!water_pressure || !ispath(carrying_reagent, /datum/reagent/steam))
+		remove_all_steam_creaks()
+		return
+
+	var/particle_pool = 0
+	switch(icon_state)
+		if("base", "84", "4", "8", "18", "28")
+			particle_pool = 1
+		if("14", "18", "21", "2", "1")
+			particle_pool = 2
+		if("24")
+			return
+
+	var/obj/effect/abstract/shared_particle_holder/steam_holder = locate(/obj/effect/abstract/shared_particle_holder) in vis_contents
+	if(!steam_holder && prob(25)) // probability delays steam emission
+		steam_holder = add_shared_particles(/particles/smoke/cig/big, "water_pipe_steam_[particle_pool]", pool_size = 6)
+		if(islist(steam_holder.particles.position)) // particle hasn't been randomized yet
+			switch(particle_pool)
+				if(1)
+					steam_holder.particles.position = generator(GEN_BOX, list(-8, 3), list(-6, 6))
+				if(2)
+					steam_holder.particles.position = generator(GEN_BOX, list(3, 14), list(9, 16))
+			steam_holder.particles.spawning = 0.03

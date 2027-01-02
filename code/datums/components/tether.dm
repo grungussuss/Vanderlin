@@ -14,7 +14,7 @@
 		src.tether_name = initial(tmp.name)
 	else
 		src.tether_name = tether_name
-	RegisterSignal(parent, list(COMSIG_MOVABLE_PRE_MOVE), PROC_REF(checkTether))
+	RegisterSignal(parent, COMSIG_MOVABLE_PRE_MOVE, PROC_REF(checkTether))
 
 /datum/component/tether/proc/checkTether(mob/mover, newloc)
 	if (get_dist(mover,newloc) > max_dist)
@@ -27,8 +27,7 @@
 			if (T.density)
 				blocker = T
 				break out
-			for(var/a in T)
-				var/atom/A = a
+			for(var/atom/A as anything in T)
 				if(A.density && A != mover && A != tether_target)
 					blocker = A
 					break out

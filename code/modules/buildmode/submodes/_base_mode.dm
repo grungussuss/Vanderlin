@@ -5,29 +5,34 @@
 /atom/movable/screen/buildmode/categoryswitch
 	var/category_type
 
-/atom/movable/screen/buildmode/categoryswitch/New(datum/buildmode/bm, category)
+/atom/movable/screen/buildmode/categoryswitch/Initialize(mapload, datum/hud/hud_owner, datum/buildmode/build_datum, category)
 	. = ..()
 	category_type = category
-	update_icon()
+	update_appearance(UPDATE_ICON_STATE | UPDATE_NAME)
 
-/atom/movable/screen/buildmode/categoryswitch/update_icon()
-	var/category_name = "Unknown"
-
+/atom/movable/screen/buildmode/categoryswitch/update_icon_state()
 	switch(category_type)
 		if(BM_CATEGORY_TURF)
-			category_name = "Turfs"
 			icon_state = "cat_turf"
 		if(BM_CATEGORY_OBJ)
-			category_name = "Objects"
 			icon_state = "cat_obj"
 		if(BM_CATEGORY_MOB)
-			category_name = "Mobs"
 			icon_state = "cat_mob"
 		if(BM_CATEGORY_ITEM)
-			category_name = "Items"
 			icon_state = "cat_item"
+	return ..()
 
-	name = category_name
+/atom/movable/screen/buildmode/categoryswitch/update_name()
+	switch(category_type)
+		if(BM_CATEGORY_TURF)
+			name = "Turfs"
+		if(BM_CATEGORY_OBJ)
+			name = "Objects"
+		if(BM_CATEGORY_MOB)
+			name = "Mobs"
+		if(BM_CATEGORY_ITEM)
+			name = "Items"
+	return ..()
 
 /atom/movable/screen/buildmode/categoryswitch/Click()
 	bd.change_category(category_type)
@@ -127,7 +132,7 @@
 /**
  * Handle click in this mode
  */
-/datum/buildmode_mode/basic/handle_click(client/c, params, obj/object)
+/datum/buildmode_mode/basic/handle_click(client/c, list/modifiers, obj/object)
 	return FALSE
 
 /**
@@ -154,11 +159,10 @@
 /**
  * Handle click in this mode
  */
-/datum/buildmode_mode/advanced/handle_click(client/c, params, obj/object)
-	var/list/pa = params2list(params)
-	var/left_click = pa.Find("left")
-	var/right_click = pa.Find("right")
-	var/middle_click = pa.Find("middle")
+/datum/buildmode_mode/advanced/handle_click(client/c, list/modifiers, obj/object)
+	var/left_click = LAZYACCESS(modifiers, LEFT_CLICK)
+	var/right_click = LAZYACCESS(modifiers, RIGHT_CLICK)
+	var/middle_click = LAZYACCESS(modifiers, MIDDLE_CLICK)
 
 	if(left_click)
 		if(isturf(object))

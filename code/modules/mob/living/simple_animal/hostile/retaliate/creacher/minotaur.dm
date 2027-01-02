@@ -1,6 +1,6 @@
 /mob/living/simple_animal/hostile/retaliate/minotaur
-	icon = 'icons/mob/newminotaur.dmi'
 	name = "Minotaur"
+	icon = 'icons/mob/newminotaur.dmi'
 	icon_state = "MinotaurMale"
 	icon_living = "MinotaurMale"
 	icon_dead = "MinotaurMale_dead"
@@ -8,13 +8,12 @@
 	emote_hear = null
 	emote_see = null
 	speak_chance = 1
-	turns_per_move = 2
 	see_in_dark = 10
 	move_to_delay = 3
 	base_intents = list(/datum/intent/simple/minotaur_unarmed)
 	butcher_results = list(/obj/item/reagent_containers/food/snacks/meat/steak = 10,
-						/obj/item/natural/hide = 10, /obj/item/natural/bundle/bone/full = 2)
-	faction = list("caves")
+						/obj/item/natural/hide = 10, /obj/item/natural/bundle/bone/full = 2,
+						/obj/item/reagent_containers/food/snacks/meat/ribs = 3)
 	mob_biotypes = MOB_ORGANIC|MOB_BEAST
 	health = 1500
 	maxHealth = 1500
@@ -36,14 +35,13 @@
 	defprob = 40
 	defdrain = 10
 	retreat_health = 0
-	food = 0
-	attack_sound = list('sound/combat/wooshes/blunt/wooshhuge (1).ogg','sound/combat/wooshes/blunt/wooshhuge (2).ogg','sound/combat/wooshes/blunt/wooshhuge (3).ogg')
-	dodgetime = 0
-	aggressive = 1
+
+	attack_sound = /datum/sound_effect/bluntwooshhuge
+	dodgetime = 50
 //	stat_attack = UNCONSCIOUS
-	remains_type = /obj/item/weapon/axe/battle
 
 	ai_controller = /datum/ai_controller/minotaur
+	dendor_taming_chance = DENDOR_TAME_PROB_NONE
 
 
 /mob/living/simple_animal/hostile/retaliate/minotaur/Initialize()
@@ -62,15 +60,12 @@
 	base_intents = list(/datum/intent/simple/minotaur_axe)
 	melee_damage_lower = 65
 	melee_damage_upper = 85
+	loot = list(/obj/item/weapon/greataxe/steel/doublehead)
 
 /mob/living/simple_animal/hostile/retaliate/minotaur/axe/female
 	icon_state = "MinotaurFem_Axe"
 	icon_living = "MinotaurFem_Axe"
 	icon_dead = "MinotaurFem_dead"
-
-/mob/living/simple_animal/hostile/retaliate/minotaur/death(gibbed)
-	..()
-	update_icon()
 
 /mob/living/simple_animal/hostile/retaliate/minotaur/taunted(mob/user)
 	emote("aggro")
@@ -89,45 +84,6 @@
 
 
 /mob/living/simple_animal/hostile/retaliate/minotaur/simple_limb_hit(zone)
-	if(!zone)
-		return ""
-	switch(zone)
-		if(BODY_ZONE_PRECISE_R_EYE)
-			return "head"
-		if(BODY_ZONE_PRECISE_L_EYE)
-			return "head"
-		if(BODY_ZONE_PRECISE_NOSE)
-			return "nose"
-		if(BODY_ZONE_PRECISE_MOUTH)
-			return "mouth"
-		if(BODY_ZONE_PRECISE_SKULL)
-			return "head"
-		if(BODY_ZONE_PRECISE_EARS)
-			return "head"
-		if(BODY_ZONE_PRECISE_NECK)
-			return "neck"
-		if(BODY_ZONE_PRECISE_L_HAND)
-			return "foreleg"
-		if(BODY_ZONE_PRECISE_R_HAND)
-			return "foreleg"
-		if(BODY_ZONE_PRECISE_L_FOOT)
-			return "leg"
-		if(BODY_ZONE_PRECISE_R_FOOT)
-			return "leg"
-		if(BODY_ZONE_PRECISE_STOMACH)
-			return "stomach"
-		if(BODY_ZONE_PRECISE_GROIN)
-			return "tail"
-		if(BODY_ZONE_HEAD)
-			return "head"
-		if(BODY_ZONE_R_LEG)
-			return "leg"
-		if(BODY_ZONE_L_LEG)
-			return "leg"
-		if(BODY_ZONE_R_ARM)
-			return "foreleg"
-		if(BODY_ZONE_L_ARM)
-			return "foreleg"
 	return ..()
 
 /datum/intent/simple/minotaur_unarmed
@@ -136,7 +92,7 @@
 	attack_verb = list("punches", "strikes", "kicks", "steps on", "crushes", "bites")
 	animname = "blank22"
 	blade_class = BCLASS_CUT
-	hitsound = "smallslash"
+	hitsound = /datum/sound_effect/smallslash
 	chargetime = 0
 	penfactor = 5
 	swingdelay = 3
@@ -211,14 +167,14 @@
 	transform = matrix() * 0.5 // Start small
 	animate(src, alpha = 200, color = "#ff5500", transform = matrix(), time = 1 SECONDS)
 	addtimer(CALLBACK(src, PROC_REF(activate)), 1.5 SECONDS)
-	playsound(get_turf(src), 'sound/misc/bamf.ogg', 25, TRUE)
+	playsound(src, 'sound/misc/bamf.ogg', 25, TRUE)
 
 /obj/effect/temp_visual/minotaur_fury_zone/proc/activate()
 	active = TRUE
 	color = "#ff0000" // Red active color
 	alpha = 230
 	icon_state = "fire"
-	playsound(get_turf(src), 'sound/misc/bamf.ogg', 50, TRUE)
+	playsound(src, 'sound/misc/bamf.ogg', 50, TRUE)
 
 	START_PROCESSING(SSobj, src)
 
@@ -233,15 +189,12 @@
 	STOP_PROCESSING(SSobj, src)
 	return ..()
 
-/obj/effect/temp_visual/minotaur_fury_zone/process(delta_time)
+/obj/effect/temp_visual/minotaur_fury_zone/process()
 	if(!active)
 		return
 
 	for(var/mob/living/L in get_turf(src))
-		if(L.faction.Find("caves"))
-			continue
-
-		L.adjustFireLoss(damage_per_tick * delta_time)
+		L.adjustFireLoss(damage_per_tick)
 
 		if(!warned && prob(50))
 			to_chat(L, "<span class='danger'>The flames sear your flesh!</span>")

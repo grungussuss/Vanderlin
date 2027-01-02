@@ -28,10 +28,9 @@
 		return
 	valueholder = temp_value["value"]
 
-/datum/buildmode_mode/varedit/handle_click(client/c, params, obj/object)
-	var/list/pa = params2list(params)
-	var/left_click = pa.Find("left")
-	var/right_click = pa.Find("right")
+/datum/buildmode_mode/varedit/handle_click(client/c, list/modifiers, obj/object)
+	var/left_click = LAZYACCESS(modifiers, LEFT_CLICK)
+	var/right_click = LAZYACCESS(modifiers, RIGHT_CLICK)
 
 	if(isnull(varholder))
 		to_chat(c, "<span class='warning'>Choose a variable to modify first.</span>")

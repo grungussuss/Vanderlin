@@ -3,6 +3,7 @@
 	var/id = null //The internal ID of a template, so we don't need to use name
 	var/width = 0
 	var/height = 0
+	var/z_levels = 1
 	var/mappath = null
 	var/loaded = 0 // Times loaded this round
 	var/datum/parsed_map/cached_map
@@ -40,14 +41,12 @@
 							locate(bounds[MAP_MAXX], bounds[MAP_MAXY], bounds[MAP_MAXZ]))
 	var/list/border = block(locate(max(bounds[MAP_MINX]-1, 1),			max(bounds[MAP_MINY]-1, 1),			 bounds[MAP_MINZ]),
 							locate(min(bounds[MAP_MAXX]+1, world.maxx),	min(bounds[MAP_MAXY]+1, world.maxy), bounds[MAP_MAXZ])) - turfs
-	for(var/L in turfs)
-		var/turf/B = L
+	for(var/turf/B as anything in turfs)
 		atoms += B
 		areas |= B.loc
 		for(var/A in B)
 			atoms += A
-	for(var/L in border)
-		var/turf/T = L
+	for(var/turf/T as anything in border)
 		T.air_update_turf(TRUE) //calculate adjacent turfs along the border to prevent runtimes
 
 	if(SSatoms.initialized)
@@ -58,7 +57,7 @@
 	var/x = round((world.maxx - width)/2)
 	var/y = round((world.maxy - height)/2)
 
-	var/datum/space_level/level = SSmapping.add_new_zlevel(name, list(ZTRAIT_AWAY = TRUE))
+	var/datum/space_level/level = SSmapping.add_new_zlevel(name, list(ZTRAIT_OUTLAND = TRUE))
 	var/datum/parsed_map/parsed = load_map(
 		file(mappath),
 		x,
@@ -80,7 +79,7 @@
 
 	return level
 
-/datum/map_template/proc/load(turf/T, centered = FALSE)
+/datum/map_template/proc/load(turf/T, centered = FALSE, delete = FALSE)
 	if(centered)
 		T = locate(T.x - round(width/2) , T.y - round(height/2) , T.z)
 	if(!T)
@@ -92,15 +91,21 @@
 
 	var/list/border = block(locate(max(T.x-1, 1),			max(T.y-1, 1),			 T.z),
 							locate(min(T.x+width+1, world.maxx),	min(T.y+height+1, world.maxy), T.z))
-	for(var/L in border)
-		var/turf/turf_to_disable = L
+	for(var/turf/turf_to_disable as anything in border)
 		turf_to_disable.atmos_adjacent_turfs?.Cut()
 
 	// Accept cached maps, but don't save them automatically - we don't want
 	// ruins clogging up memory for the whole round.
 	var/datum/parsed_map/parsed = cached_map || new(file(mappath))
 	cached_map = keep_cached_map ? parsed : null
-	if(!parsed.load(T.x, T.y, T.z, no_changeturf=(SSatoms.initialized == INITIALIZATION_INSSATOMS), place_on_top=TRUE))
+	if(!parsed.load(
+		T.x,
+		T.y,
+		T.z,
+		no_changeturf=(SSatoms.initialized == INITIALIZATION_INSSATOMS),
+		place_on_top=TRUE,
+		delete = delete
+		))
 		return
 	var/list/bounds = parsed.bounds
 	if(!bounds)
@@ -120,7 +125,7 @@
 		var/turf/corner = locate(placement.x - round(width/2), placement.y - round(height/2), placement.z)
 		if(corner)
 			placement = corner
-	return block(placement, locate(placement.x+width-1, placement.y+height-1, placement.z))
+	return block(placement, locate(placement.x+width-1, placement.y+height-1, placement.z + (z_levels - 1)))
 
 
 //for your ever biggening badminnery kevinz000

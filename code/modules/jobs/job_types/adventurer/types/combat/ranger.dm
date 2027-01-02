@@ -1,70 +1,80 @@
-/datum/advclass/combat/ranger
-	name = "Ranger"
+/datum/attribute_holder/sheet/job/ranger
+	raw_attribute_list = list(
+		STAT_PERCEPTION = 2,
+		STAT_ENDURANCE = 1,
+		STAT_SPEED = 1,
+		/datum/attribute/skill/combat/knives = 30,
+		/datum/attribute/skill/combat/bows = 10,
+		/datum/attribute/skill/combat/crossbows = 10,
+		/datum/attribute/skill/craft/tanning = 20,
+		/datum/attribute/skill/combat/unarmed = 20,
+		/datum/attribute/skill/combat/wrestling = 10,
+		/datum/attribute/skill/craft/crafting = 20,
+		/datum/attribute/skill/misc/swimming = 30,
+		/datum/attribute/skill/misc/climbing = 40,
+		/datum/attribute/skill/labor/taming = 20,
+		/datum/attribute/skill/misc/sewing = 30,
+		/datum/attribute/skill/misc/sneaking = 20,
+		/datum/attribute/skill/craft/traps = 10,
+		/datum/attribute/skill/misc/athletics = 20,
+		/datum/attribute/skill/misc/medicine = 20,
+		/datum/attribute/skill/craft/cooking = 10,
+		/datum/attribute/skill/educated/reading = 10,
+	)
+
+/datum/job/advclass/combat/ranger
+	title = "Ranger"
 	tutorial = "Humen and elf rangers often live among each other, as these bow-wielding \
 	adventurers are often scouting the lands for the same purpose."
-	allowed_sexes = list(MALE, FEMALE)
-	allowed_races = list(
-		"Humen",
-		"Elf",
-		"Half-Elf",
-		"Tiefling",
-		"Dark Elf",
-		"Aasimar",
-		"Half-Orc",
-		"Rakshari"
-	)
-	outfit = /datum/outfit/job/adventurer/ranger
-	min_pq = 0
-	category_tags = list(CTAG_ADVENTURER)
+	outfit = /datum/outfit/adventurer/ranger
+	category_tags = list(CTAG_ADVENTURER, CTAG_VAMP_ADVENTURE)
 	cmode_music = 'sound/music/cmode/adventurer/CombatWarrior.ogg'
+	exp_type = list(EXP_TYPE_ADVENTURER, EXP_TYPE_LIVING, EXP_TYPE_COMBAT, EXP_TYPE_RANGER)
+	exp_types_granted = list(EXP_TYPE_ADVENTURER, EXP_TYPE_COMBAT, EXP_TYPE_RANGER)
 
-/datum/outfit/job/adventurer/ranger/pre_equip(mob/living/carbon/human/H)
-	..()
-	shoes = /obj/item/clothing/shoes/boots/leather
-	H.adjust_skillrank(/datum/skill/combat/knives, 3, TRUE)
-	H.adjust_skillrank(/datum/skill/combat/bows, 3, TRUE)
-	H.adjust_skillrank(/datum/skill/craft/tanning, 2, TRUE)
-	H.adjust_skillrank(/datum/skill/combat/unarmed, 2, TRUE)
-	H.adjust_skillrank(/datum/skill/combat/wrestling, 2, TRUE)
-	H.adjust_skillrank(/datum/skill/craft/crafting, 2, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/swimming, 3, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/climbing, 4, TRUE)
-	H.adjust_skillrank(/datum/skill/labor/taming, 2, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/sewing, 3, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/sneaking, 2, TRUE)
-	H.adjust_skillrank(/datum/skill/craft/traps, 1, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/athletics, 2, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/medicine, 2, TRUE)
-	H.adjust_skillrank(/datum/skill/craft/cooking, 1, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/reading, 1, TRUE)
-	if(H.gender == MALE)
-		pants = /obj/item/clothing/pants/trou/leather
-		shirt = /obj/item/clothing/shirt/undershirt
-	else
-		pants = /obj/item/clothing/pants/tights
-		if(prob(50))
-			pants = /obj/item/clothing/pants/tights/black
-		shirt = /obj/item/clothing/shirt/undershirt
-	if(prob(23))
-		gloves = /obj/item/clothing/gloves/leather
-	else
-		gloves = /obj/item/clothing/gloves/fingerless
-	wrists = /obj/item/clothing/wrists/bracers/leather
-	belt = /obj/item/storage/belt/leather
-	armor = /obj/item/clothing/armor/leather/hide
-	cloak = /obj/item/clothing/cloak/raincloak/brown
-	if(prob(33))
-		cloak = /obj/item/clothing/cloak/raincloak/green
-	backr = /obj/item/gun/ballistic/revolver/grenadelauncher/bow
-	backl = /obj/item/storage/backpack/satchel
-	beltr = /obj/item/flashlight/flare/torch/lantern
-	backpack_contents = list(/obj/item/bait = 1, /obj/item/weapon/knife/hunting = 1)
-	beltl = /obj/item/ammo_holder/quiver/arrows
-	H.change_stat(STATKEY_PER, 2)
-	H.change_stat(STATKEY_END, 1)
-	H.change_stat(STATKEY_SPD, 1)
-	ADD_TRAIT(H, TRAIT_DODGEEXPERT, TRAIT_GENERIC)
+	attribute_sheet = /datum/attribute_holder/sheet/job/ranger
+
+/datum/job/advclass/combat/ranger/after_spawn(mob/living/carbon/human/spawned, client/player_client)
+	. = ..()
 	if(prob(25))
-		if(!H.has_language(/datum/language/elvish))
-			H.grant_language(/datum/language/elvish)
-			to_chat(H, "<span class='info'>I can speak Elfish with ,e before my speech.</span>")
+		if(!spawned.has_language(/datum/language/elvish))
+			spawned.grant_language(/datum/language/elvish)
+			to_chat(spawned, "<span class='info'>I can speak Elfish with ,e before my speech.</span>")
+
+/datum/outfit/adventurer/ranger
+	name = "Ranger (Adventurer)"
+	shoes = /obj/item/clothing/shoes/boots/leather
+	belt = /obj/item/storage/belt/leather/adventurer
+	neck = /obj/item/clothing/neck/coif
+	armor = /obj/item/clothing/armor/leather/splint
+	backl = /obj/item/storage/backpack/satchel
+	wrists = /obj/item/clothing/wrists/bracers/leather
+	pants = /obj/item/clothing/pants/trou/leather
+	gloves = /obj/item/clothing/gloves/leather
+	cloak = /obj/item/clothing/cloak/raincloak/furcloak
+	backpack_contents = list(
+		/obj/item/weapon/knife/hunting/kukri/iron = 1,
+		/obj/item/flashlight/flare/torch/lantern = 1, //no more roundstart bait. you're a adventurer, not a hunter.
+	)
+
+/datum/job/advclass/combat/ranger/on_roundstart(mob/living/carbon/human/spawned, client/player_client)
+	. = ..()
+
+	var/static/list/selectable = list( \
+		"Bow" = list(/obj/item/gun/ballistic/bow, /obj/item/ammo_holder/quiver/arrows, /obj/item/weapon/sword/iron, /obj/item/clothing/armor/gambeson), \
+		"Longbow" = list(/obj/item/gun/ballistic/bow/long, /obj/item/ammo_holder/quiver/arrows, /obj/item/clothing/shirt/undershirt), \
+		"Crossbow" = list(/obj/item/gun/ballistic/bow/cross, /obj/item/clothing/head/helmet/kettle/slit/iron, /obj/item/ammo_holder/quiver/bolts, /obj/item/weapon/sword/short/iron, /obj/item/clothing/shirt/undershirt), \
+	)
+	var/choice = spawned.select_equippable(player_client, selectable, message = "Choose your weapon", title = "May your aim be true.")
+	switch(choice)
+		if("Bow")
+			spawned.clamped_adjust_skill_level(/datum/attribute/skill/combat/bows, 20, 30)
+			spawned.clamped_adjust_skill_level(/datum/attribute/skill/combat/swords, 25, 25)
+			spawned.clamped_adjust_skill_level(/datum/attribute/skill/misc/athletics, 5, 25)
+			ADD_TRAIT(spawned, TRAIT_DODGEEXPERT, JOB_TRAIT)
+		if("Longbow")
+			spawned.clamped_adjust_skill_level(/datum/attribute/skill/combat/bows, 20, 30)
+			ADD_TRAIT(spawned, TRAIT_DODGEEXPERT, JOB_TRAIT)
+		if("Crossbow")
+			spawned.clamped_adjust_skill_level(/datum/attribute/skill/combat/crossbows, 20, 30)
+			spawned.clamped_adjust_skill_level(/datum/attribute/skill/combat/swords, 25, 25)

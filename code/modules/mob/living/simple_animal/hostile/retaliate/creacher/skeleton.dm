@@ -8,7 +8,6 @@
 	gender = MALE
 	mob_biotypes = MOB_ORGANIC|MOB_HUMANOID|MOB_UNDEAD
 	robust_searching = 1
-	turns_per_move = 1
 	move_to_delay = 3
 	base_constitution = 9
 	base_strength = 9
@@ -26,7 +25,7 @@
 	base_intents = list(/datum/intent/simple/claw/skeleton_unarmed)
 	attack_verb_continuous = "hacks"
 	attack_verb_simple = "hack"
-	attack_sound = 'sound/blank.ogg'
+	attack_sound = null
 	canparry = TRUE
 	d_intent = INTENT_PARRY
 	defprob = 50
@@ -43,6 +42,12 @@
 	. = ..()
 	AddComponent(/datum/component/ai_aggro_system)
 
+/mob/living/simple_animal/hostile/skeleton/spectral
+	name = "Spectral Skeleton"
+	desc = "A spectral skeleton formed from arcyne magic."
+	alpha = 200
+	loot = list(/obj/item/fertilizer/ash)
+
 /mob/living/simple_animal/hostile/skeleton/axe
 	name = "Skeleton"
 	desc = ""
@@ -52,6 +57,12 @@
 	icon_living = "skeleton_axe"
 	icon_dead = ""
 	loot = list(/obj/item/alch/bone,	/obj/item/alch/bone, /obj/item/alch/bone,	/obj/item/weapon/polearm/halberd/bardiche/woodcutter, /obj/item/skull)
+
+/mob/living/simple_animal/hostile/skeleton/axe/spectral
+	name = "Spectral Skeleton"
+	desc = "A spectral skeleton formed from arcyne magic."
+	alpha = 200
+	loot = list(/obj/item/fertilizer/ash)
 
 /mob/living/simple_animal/hostile/skeleton/spear
 	name = "Skeleton"
@@ -64,6 +75,12 @@
 	attack_sound = 'sound/foley/pierce.ogg'
 	loot = list(/obj/item/alch/bone,	/obj/item/alch/bone, /obj/item/alch/bone,	/obj/item/weapon/polearm/spear, /obj/item/skull)
 
+/mob/living/simple_animal/hostile/skeleton/spear/spectral
+	name = "Spectral Skeleton"
+	desc = "A spectral skeleton formed from arcyne magic."
+	alpha = 200
+	loot = list(/obj/item/fertilizer/ash)
+
 /mob/living/simple_animal/hostile/skeleton/guard
 	name = "Skeleton"
 	desc = ""
@@ -75,6 +92,12 @@
 	loot = list(/obj/item/alch/bone,	/obj/item/alch/bone, /obj/item/alch/bone,	/obj/item/weapon/sword/iron, /obj/item/skull)
 	maxHealth = 200
 	health = 200
+
+/mob/living/simple_animal/hostile/skeleton/guard/spectral
+	name = "Spectral Skeleton"
+	desc = "A spectral skeleton formed from arcyne magic."
+	alpha = 200
+	loot = list(/obj/item/fertilizer/ash)
 
 /mob/living/simple_animal/hostile/skeleton/bow
 	name = "Skeleton"
@@ -94,13 +117,19 @@
 		/obj/item/alch/bone,
 		/obj/item/alch/bone,
 		/obj/item/skull,
-		/obj/item/gun/ballistic/revolver/grenadelauncher/bow,
+		/obj/item/gun/ballistic/bow,
 		/obj/item/ammo_casing/caseless/arrow,
 		/obj/item/ammo_casing/caseless/arrow,
 		/obj/item/ammo_casing/caseless/arrow
 	)
 
 	ai_controller = /datum/ai_controller/orc_ranged
+
+/mob/living/simple_animal/hostile/skeleton/bow/spectral
+	name = "Spectral Skeleton"
+	desc = "A spectral skeleton formed from arcyne magic."
+	alpha = 200
+	loot = list(/obj/item/fertilizer/ash)
 
 /mob/living/simple_animal/hostile/skeleton/get_sound(input)
 	switch(input)
@@ -119,13 +148,13 @@
 	if(user)
 		friends += user.name
 		if (cabal_affine)
-			faction |= FACTION_CABAL
+			add_faction(FACTION_CABAL)
 
 /mob/living/simple_animal/hostile/skeleton/Life()
 	. = ..()
 	if(!target)
 		if(prob(60))
-			emote(pick("idle"), TRUE)
+			INVOKE_ASYNC(src, PROC_REF(emote), "idle")
 
 /mob/living/simple_animal/hostile/skeleton/taunted(mob/user)
 	emote("aggro")
@@ -148,7 +177,7 @@
 	attack_verb = list("claws", "strikes", "punches")
 	blade_class = BCLASS_CHOP
 	animname = "cut"
-	hitsound = list('sound/combat/hits/bladed/genchop (1).ogg', 'sound/combat/hits/bladed/genchop (2).ogg', 'sound/combat/hits/bladed/genchop (3).ogg')
+	hitsound = /datum/sound_effect/genchop
 	chargetime = 2
 	penfactor = 5
 	swingdelay = 8

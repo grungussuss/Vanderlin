@@ -77,12 +77,6 @@ GLOBAL_LIST_EMPTY(personal_objective_minds)
 	var/special_role
 	/// list of roles this mind cannot roll
 	var/list/restricted_roles = list()
-	/// list of spells this mind has
-	var/list/spell_list = list() // Wizard mode & "Give Spell" badmin button.
-	/// amount of spell points this mind currently has
-	var/spell_points
-	/// amount of spell points this mind has used
-	var/used_spell_points
 
 	var/linglink
 	var/datum/martial_art/martial_art
@@ -117,14 +111,13 @@ GLOBAL_LIST_EMPTY(personal_objective_minds)
 	///List of learned recipe TYPES.
 	var/list/learned_recipes
 	var/list/special_items = list()
+	var/list/loadout_item_colors = null
 
 	var/list/areas_entered = list()
 
-	var/list/known_people = list() //contains person, their job, and their voice color
+	var/list/relations = list()
 
 	var/list/notes = list() //RTD add notes button
-
-	var/list/cached_frumentarii = list()
 
 	var/datum/sleep_adv/sleep_adv = null
 
@@ -134,9 +127,6 @@ GLOBAL_LIST_EMPTY(personal_objective_minds)
 	var/has_studied = FALSE
 	/// Variable that lets the event picker see if someones getting chosen or not
 	var/picking = FALSE
-	///the bitflag our job applied
-	var/job_bitflag = NONE
-
 
 /datum/mind/New(key)
 	src.key = key
@@ -148,122 +138,240 @@ GLOBAL_LIST_EMPTY(personal_objective_minds)
 /datum/mind/Destroy()
 	SSticker.minds -= src
 	QDEL_NULL(sleep_adv)
+	remove_all_uis()
+	QDEL_LIST(active_uis)
 	if(islist(antag_datums))
 		QDEL_LIST(antag_datums)
 	return ..()
 
 /proc/get_minds(role)
 	. = list()
-	for(var/datum/mind/M in SSticker.minds)
+	for(var/datum/mind/target_mind in SSticker.minds)
 		var/is_role = TRUE
 		if(role)
 			is_role = FALSE
-			if(M.special_role == role)
+			if(target_mind.special_role == role)
 				is_role = TRUE
 			else
-				if(M.assigned_role.title == role)
+				if(target_mind?.assigned_role?.title == role)
 					is_role = TRUE
 		if(is_role)
-			. += M
+			. += target_mind
 
-/// proc that adds us to their lists, and they are added to ours
-/datum/mind/proc/i_know_person(person)
-	if(!person)
-		return
-	if(person == src)
-		return
-	var/datum/mind/M = person
-	if(ishuman(M.current))
-		var/mob/living/carbon/human/H = M.current
-		if(!known_people[H.real_name])
-			known_people[H.real_name] = list()
-		known_people[H.real_name]["VCOLOR"] = H.voice_color
-		var/used_title = H.get_role_title()
-		if(!used_title)
-			used_title = "Unknown"
-		known_people[H.real_name]["FJOB"] = used_title
-		known_people[H.real_name]["FGENDER"] = H.gender
-		known_people[H.real_name]["FAGE"] = H.age
+/// Returns the relation datum of a given type this mind has toward target,
+/// or null if none exists.
+/datum/mind/proc/get_relation(datum/mind/target, relation_type)
+	for(var/datum/relation/R in relations)
+		if(R.other == target && istype(R, relation_type))
+			return R
+	return null
 
-/// we are added to their lists, they are added to ours
-/datum/mind/proc/person_knows_me(person)
-	if(!person)
+/// Returns TRUE if this mind has any relation toward target.
+/datum/mind/proc/knows(datum/mind/target)
+	for(var/datum/relation/R in relations)
+		if(R.other == target)
+			return TRUE
+	return FALSE
+
+/// Returns TRUE if this mind has the named relation toward target.
+/datum/mind/proc/knows_as(datum/mind/target, relation_type)
+	return !isnull(get_relation(target, relation_type))
+
+/// Add a symmetric relation between src and target.
+/// Creates mirror datums on both minds. Skips if incompatible relation exists.
+/// Returns the created datum or null on failure.
+/datum/mind/proc/add_relation(datum/mind/target, relation_type)
+	if(!target || target == src)
+		return null
+
+	var/datum/relation/template = new relation_type()
+
+	var/list/to_dissolve = list()
+	var/list/inherited_history = null
+	var/list/old_snapshot = null
+	for(var/datum/relation/R in relations)
+		if(R.other == target && template.upgrades_relation(R))
+			if(R.relation_history)
+				if(!inherited_history)
+					inherited_history = list()
+				inherited_history += R.relation_history
+			if(R.snapshot && !old_snapshot)
+				old_snapshot = R.snapshot
+			to_dissolve += R
+	for(var/datum/relation/R in to_dissolve)
+		R.dissolve()
+
+	// Incompatibility check on both sides.
+	for(var/datum/relation/R in relations)
+		if(R.other == target && template.conflicts_with(R))
+			qdel(template)
+			return null
+	for(var/datum/relation/R in target.relations)
+		if(R.other == src && template.conflicts_with(R))
+			qdel(template)
+			return null
+
+	// Build our side.
+	template.holder = src
+	template.other = target
+	if(old_snapshot)
+		template.snapshot = old_snapshot.Copy()
+	if(inherited_history)
+		template.relation_history = inherited_history.Copy()
+	template.refresh_snapshot()
+	LAZYADD(relations, template)
+
+	if(template.symmetric)
+		// Check for inherited history/snapshot on target's side too,
+		// in case their copy of the old relation had its own data.
+		var/list/mirror_inherited_history = null
+		var/list/mirror_old_snapshot = null
+		var/list/mirror_to_dissolve = list()
+		for(var/datum/relation/R in target.relations)
+			if(R.other == src && template.upgrades_relation(R))
+				if(R.relation_history)
+					if(!mirror_inherited_history)
+						mirror_inherited_history = list()
+					mirror_inherited_history += R.relation_history
+				if(R.snapshot && !mirror_old_snapshot)
+					mirror_old_snapshot = R.snapshot
+				mirror_to_dissolve += R
+		for(var/datum/relation/R in mirror_to_dissolve)
+			R.dissolve()
+
+		var/datum/relation/mirror = new relation_type()
+		mirror.holder = target
+		mirror.other = src
+		if(mirror_old_snapshot)
+			mirror.snapshot = mirror_old_snapshot.Copy()
+		else if(old_snapshot)
+			mirror.snapshot = old_snapshot.Copy()
+		if(mirror_inherited_history)
+			mirror.relation_history = mirror_inherited_history.Copy()
+		mirror.refresh_snapshot()
+		LAZYADD(target.relations, mirror)
+		template.on_created()
+		mirror.on_created()
+	else
+		template.on_created()
+
+	return template
+
+/// Remove all relations this mind has toward target,
+/// and remove the mirror entries from target.
+/datum/mind/proc/remove_relations_with(datum/mind/target)
+	for(var/datum/relation/R in relations)
+		if(R.other == target)
+			R.dissolve()
+
+/// Clear all relations entirely (both directions).
+/datum/mind/proc/clear_all_relations()
+	for(var/datum/mind/M in SSrelations.all_minds())
+		remove_relations_with(M)
+	relations = list()
+
+/// Refresh identity snapshots on all relations pointing at this mind.
+/// Call this when a mob's name/job/appearance changes.
+/datum/mind/proc/broadcast_identity_update()
+	for(var/datum/mind/M in SSrelations.all_minds())
+		for(var/datum/relation/R in M.relations)
+			if(R.other == src)
+				R.refresh_snapshot()
+
+/// Display the relation list to user. Replaces display_known_people().
+/datum/mind/proc/display_relations(mob/user)
+	if(!user)
 		return
-	if(person == src)
+	if(!length(relations))
+		to_chat(user, span_notice("[name] doesn't know anyone yet."))
 		return
-	var/datum/mind/M = person
-	if(M.known_people)
-		if(ishuman(current))
-			var/mob/living/carbon/human/H = current
-			if(!M.known_people[H.real_name])
-				M.known_people[H.real_name] = list()
-			M.known_people[H.real_name]["VCOLOR"] = H.voice_color
-			var/used_title
-			if(H.job)
-				var/datum/job/job = SSjob.GetJob(H.job)
-				used_title = job.get_informed_title(H)
-			if(!used_title)
-				used_title = "Unknown"
-			M.known_people[H.real_name]["FJOB"] = used_title
-			M.known_people[H.real_name]["FGENDER"] = H.gender
-			M.known_people[H.real_name]["FAGE"] = H.age
+
+	var/datum/tgui_relations/menu = new(src)
+	menu.ui_interact(user)
+
+/datum/mind/proc/share_identities(datum/mind/target_mind)
+	if(!target_mind || !ismind(target_mind))
+		return
+	if(target_mind == src)
+		return
+	learn_target_identity(target_mind)
+	give_source_identity(target_mind)
+
+/// Refresh or create our snapshot of target. Replaces learn_target_identity().
+/datum/mind/proc/learn_target_identity(datum/mind/target_mind)
+	if(!target_mind || !ismind(target_mind))
+		return
+	if(target_mind == src)
+		return
+	// Refresh snapshot on any existing relation we have toward them.
+	var/found = FALSE
+	for(var/datum/relation/R in relations)
+		if(R.other == target_mind)
+			R.refresh_snapshot()
+			found = TRUE
+	// If we have no relation at all, create a minimal "acquaintance" record
+	// so identity data has somewhere to live.
+	if(!found)
+		_ensure_acquaintance(target_mind)
+
+/// Give our identity to target's relation entries pointing at us.
+/// Replaces give_source_identity().
+/datum/mind/proc/give_source_identity(datum/mind/target_mind)
+	if(!target_mind || !ismind(target_mind))
+		return
+	if(target_mind == src)
+		return
+	var/found = FALSE
+	for(var/datum/relation/R in target_mind.relations)
+		if(R.other == src)
+			R.refresh_snapshot()
+			found = TRUE
+	if(!found)
+		target_mind._ensure_acquaintance(src)
+
+/// Creates a minimal acquaintance relation so identity can be stored
+/// without implying friendship/rivalry/etc.
+/// Does nothing if any relation already exists toward target.
+/datum/mind/proc/_ensure_acquaintance(datum/mind/target_mind)
+	if(knows(target_mind))
+		return
+	var/datum/relation/acquaintance/A = new()
+	A.holder = src
+	A.other = target_mind
+	A.refresh_snapshot()
+	LAZYADD(relations, A)
 
 /// check if this mind knows X
 /datum/mind/proc/do_i_know(datum/mind/person, name)
 	if(!person && !name)
-		return
+		return FALSE
 	if(person)
-		var/mob/living/carbon/human/H = person.current
-		if(!istype(H))
-			return
-		for(var/P in known_people)
-			if(H.real_name == P)
-				return TRUE
+		return knows(person)
+	// Name-only fallback: scan snapshots.
 	if(name)
-		for(var/P in known_people)
-			if(name == P)
+		for(var/datum/relation/R in relations)
+			if(R.snapshot && LOWER_TEXT(R.snapshot["name"]) == LOWER_TEXT(name))
 				return TRUE
+	return FALSE
 
 /// we are removed from X's known people
-/datum/mind/proc/become_unknown_to(person)
-	if(!person)
+/datum/mind/proc/forget_source_identity(datum/mind/person)
+	if(!person || person == src)
 		return
-	if(person == src)
-		return
-	var/datum/mind/M = person
-	var/mob/living/carbon/human/H = current
-	if(M.known_people && istype(H))
-		if(M.known_people[H.real_name])
-			M.known_people[H.real_name] = null
+	for(var/datum/relation/R in person.relations)
+		if(R.other == src)
+			person.relations -= R
+			// Clean up counterpart link if asymmetric.
+			if(R.counterpart)
+				R.counterpart.counterpart = null
 
-/// removes all known people from your known_people list
-/datum/mind/proc/unknow_all_people()
-	known_people = list()
+/// Removes everyone from known list, and clears you from theirs.
+/datum/mind/proc/forget_and_be_forgotten()
+	clear_all_relations()
 
 /// show known people to the player
 /datum/mind/proc/display_known_people(mob/user)
-	if(!user)
-		return
-	if(!known_people.len)
-		return
-	var/contents = "<center>People that [name] knows:</center><BR>"
-	for(var/P in known_people)
-		if(!length(known_people[P]))
-			known_people -= P
-			continue
-		var/fcolor = known_people[P]["VCOLOR"]
-		if(!fcolor)
-			continue
-		var/fjob = known_people[P]["FJOB"]
-		var/fgender = known_people[P]["FGENDER"]
-		var/fage = known_people[P]["FAGE"]
-		if(fcolor && fjob)
-			contents += "<B><font color=#[fcolor];text-shadow:0 0 10px #8d5958, 0 0 20px #8d5958, 0 0 30px #8d5958, 0 0 40px #8d5958, 0 0 50px #e60073, 0 0 60px #8d5958, 0 0 70px #8d5958;>[P]</font></B><BR>[fjob], [capitalize(fgender)], [fage]"
-			contents += "<BR>"
-
-	var/datum/browser/popup = new(user, "PEOPLEIKNOW", "", 260, 400)
-	popup.set_content(contents)
-	popup.open()
+	display_relations(user)
 
 /// returns the language holder of this mind
 /datum/mind/proc/get_language_holder()
@@ -277,7 +385,7 @@ GLOBAL_LIST_EMPTY(personal_objective_minds)
 /datum/mind/proc/transfer_to(mob/new_character, force_key_move = 0)
 	if(current)	// remove ourself from our old body's mind variable
 		current.mind = null
-		UnregisterSignal(current, COMSIG_MOB_DEATH)
+		UnregisterSignal(current, COMSIG_LIVING_DEATH)
 		SStgui.on_transfer(current, new_character)
 
 	if(!language_holder)
@@ -302,45 +410,21 @@ GLOBAL_LIST_EMPTY(personal_objective_minds)
 	new_character.mind = src							//and associate our new body with ourself
 	for(var/datum/antagonist/antag_datum_ref in antag_datums)	//Makes sure all antag datums effects are applied in the new body
 		antag_datum_ref.on_body_transfer(old_current, current)
-	if(iscarbon(new_character))
-		var/mob/living/carbon/C = new_character
+	if(iscarbon(current))
+		var/mob/living/carbon/C = current
 		C.last_mind = src
 	transfer_antag_huds(hud_to_transfer)				//inherit the antag HUD
-	transfer_actions(new_character)
-	transfer_martial_arts(new_character)
-	RegisterSignal(new_character, COMSIG_MOB_DEATH, PROC_REF(set_death_time))
+	transfer_martial_arts(current)
+
+	RegisterSignal(current, COMSIG_LIVING_DEATH, PROC_REF(set_death_time))
 	if(active || force_key_move)
-		new_character.key = key		//now transfer the key to link the client to our new body
-	new_character.update_fov_angles()
-	SEND_SIGNAL(old_current, COMSIG_MIND_TRANSFER, new_character)
+		current.key = key		//now transfer the key to link the client to our new body
+	current.update_fov_angles()
 
-/**
- * purges all spells known by the mind
- * Vars:
- ** return_skill_points - do we return the skillpoints for the spells?
- ** silent - do we notify the player of this change?
-*/
-/datum/mind/proc/purge_all_spells(return_skill_points, silent = TRUE)
-	for(var/obj/effect/proc_holder/spell_to_purge in spell_list)
-		RemoveSpell(spell_to_purge, return_skill_points ? TRUE : FALSE)
-	if(!silent)
-		to_chat(current, span_boldwarning("I forget all my spells!"))
-
-/datum/mind/proc/purge_all_spellpoints(silent = TRUE)
-	spell_points = 0
-	used_spell_points = 0
-	if(!silent)
-		to_chat(current, span_boldwarning("I lose all my spellpoints!"))
-
-/**
- * adjusts the amount of available spellpoints
- * Vars:
- ** points - amount of points to grant or reduce
-*/
-/datum/mind/proc/adjust_spellpoints(points)
-	spell_points += points
-	check_learnspell() //check if we need to add or remove the learning spell
-
+	SEND_SIGNAL(src, COMSIG_MIND_TRANSFERRED, old_current)
+	SEND_SIGNAL(current, COMSIG_MOB_MIND_TRANSFERRED_INTO, old_current)
+	if(!isnull(old_current))
+		SEND_SIGNAL(old_current, COMSIG_MOB_MIND_TRANSFERRED_OUT_OF, current)
 
 /// set the last_death time of a mind to the current world time
 /datum/mind/proc/set_death_time()
@@ -360,16 +444,6 @@ GLOBAL_LIST_EMPTY(personal_objective_minds)
 /// wipes the memory of a mind
 /datum/mind/proc/wipe_memory()
 	memory = null
-
-/**
- * purges all spells and skills
- * Vars:
- ** silent - do we notify the player of this change?
-*/
-/datum/mind/proc/purge_combat_knowledge(silent)
-	current.purge_all_skills(TRUE)
-	purge_all_spells()
-	purge_all_spellpoints(TRUE)
 
 // Datum antag mind procs
 
@@ -424,8 +498,7 @@ GLOBAL_LIST_EMPTY(personal_objective_minds)
 
 /// removes all antag datums from a mind
 /datum/mind/proc/remove_all_antag_datums() //For the Lazy amongst us.
-	for(var/a in antag_datums)
-		var/datum/antagonist/antag_datum_ref = a
+	for(var/datum/antagonist/antag_datum_ref as anything in antag_datums)
 		antag_datum_ref.on_removal()
 
 /**
@@ -437,8 +510,7 @@ GLOBAL_LIST_EMPTY(personal_objective_minds)
 /datum/mind/proc/has_antag_datum(datum_type, check_subtypes = TRUE)
 	if(!datum_type)
 		CRASH("has_antag_datum was called without an antag datum specified!")
-	for(var/a in antag_datums)
-		var/datum/antagonist/antag_datum_ref = a
+	for(var/datum/antagonist/antag_datum_ref as anything in antag_datums)
 		if(check_subtypes && istype(antag_datum_ref, datum_type))
 			return antag_datum_ref
 		else
@@ -461,116 +533,126 @@ GLOBAL_LIST_EMPTY(personal_objective_minds)
 /datum/mind/proc/enslave_mind_to_creator(mob/living/creator)
 	enslaved_to = creator
 
-	current.faction |= creator.faction
-	creator.faction |= current.faction
+	current.add_faction(creator.get_faction())
+	creator.add_faction(current.get_faction())
 
 	if(creator.mind.special_role)
 		message_admins("[ADMIN_LOOKUPFLW(current)] has been created by [ADMIN_LOOKUPFLW(creator)], an antagonist.")
 		to_chat(current, span_danger("Despite my creators current allegiances, my true master remains [creator.real_name]. If their loyalties change, so do yours. This will never change unless my creator's body is destroyed."))
 
-/// output all memories of a mind
-/datum/mind/proc/show_memory(mob/recipient, window=1)
+/// Output all memories of a mind
+/datum/mind/proc/show_memory(mob/recipient, window = TRUE)
 	if(!recipient)
 		recipient = current
-	var/output = "<B>[current.real_name]'s Memories:</B><br>"
-	output += memory
+	var/name_display = "My"
+	if(current?.real_name)
+		name_display = "[current.real_name]'s"
 
-	if(personal_objectives.len)
-		output += "<B>Personal Objectives:</B>"
+	var/output = memory
+
+	if(ishuman(current))
+		var/mob/living/carbon/human/human_current = current
+		if(length(human_current.culinary_preferences))
+			var/favourite_food = human_current.culinary_preferences[CULINARY_FAVOURITE_FOOD]
+			var/favourite_drink = human_current.culinary_preferences[CULINARY_FAVOURITE_DRINK]
+			var/hated_food = human_current.culinary_preferences[CULINARY_HATED_FOOD]
+			var/hated_drink = human_current.culinary_preferences[CULINARY_HATED_DRINK]
+
+			if(favourite_food)
+				var/obj/item/food_instance = favourite_food
+				output += "<br><b>Favourite Food:</b> [capitalize(initial(food_instance.name))]<br>"
+			if(favourite_drink)
+				var/datum/reagent/consumable/drink_instance = favourite_drink
+				output += "<b>Favourite Drink:</b> [capitalize(initial(drink_instance.name))]<br>"
+			if(hated_food)
+				var/obj/item/hated_food_instance = hated_food
+				output += "<b>Hated Food:</b> [capitalize(initial(hated_food_instance.name))]<br>"
+			if(hated_drink)
+				var/datum/reagent/consumable/hated_drink_instance = hated_drink
+				output += "<b>Hated Drink:</b> [capitalize(initial(hated_drink_instance.name))]<br>"
+
+	var/has_personal_objectives = FALSE
+	var/personal_output = ""
+	if(length(personal_objectives))
 		var/personal_count = 1
-		for(var/datum/objective/objective in personal_objectives)
-			output += "<br><B>Personal Goal #[personal_count]</B>: [objective.explanation_text][objective.completed ? " (COMPLETED)" : ""]"
+		for(var/datum/objective/personal/objective in personal_objectives)
+			if(objective.hidden)
+				continue
+			if(!has_personal_objectives)
+				has_personal_objectives = TRUE
+				personal_output += "<br><B>Personal Objectives:</B>"
+			personal_output += "<br><B>Personal Goal #[personal_count]</B>: [objective.explanation_text][objective.completed ? " (COMPLETED)" : ""]"
 			personal_count++
-		output += "<br>"
+		if(has_personal_objectives)
+			personal_output += "<br>"
+
+	output += personal_output
 
 	var/list/all_objectives = list()
+	var/has_antag_objectives = FALSE
+	var/antag_output = ""
+
 	for(var/datum/antagonist/antag_datum_ref in antag_datums)
 		output += antag_datum_ref.antag_memory
 		all_objectives |= antag_datum_ref.objectives
 
-	if(all_objectives.len)
-		output += "<B>Objectives:</B>"
+	if(length(all_objectives))
 		var/antag_obj_count = 1
 		for(var/datum/objective/objective in all_objectives)
-			output += "<br><B>[objective.flavor] #[antag_obj_count]</B>: [objective.explanation_text][objective.completed ? " (COMPLETED)" : ""]"
+			if(objective.hidden)
+				continue
+			if(!has_antag_objectives)
+				has_antag_objectives = TRUE
+				antag_output += "<br><B>Objectives:</B>"
+			antag_output += "<br><B>[objective.flavor] #[antag_obj_count]</B>: [objective.explanation_text][objective.completed ? " (COMPLETED)" : ""]"
 			antag_obj_count++
 
+	output += antag_output
+
 	if(window)
-		recipient << browse(output,"window=memory")
-	else if(all_objectives.len || memory || personal_objectives.len)
+		var/datum/browser/memory_browser = new(recipient, "memory", "<div align='center'>[name_display] Memory</div>", 425, 475)
+		memory_browser.set_content(output)
+		memory_browser.open()
+	else if(length(all_objectives) || length(personal_objectives) || memory)
 		to_chat(recipient, "<i>[output]</i>")
 
-/// output current targets to the player
-/datum/mind/proc/recall_targets(mob/recipient, window=1)
-	var/output = "<B>[recipient.real_name]'s Hitlist:</B><br>"
-	for (var/mob/living/carbon in GLOB.mob_living_list) // Iterate through all mobs in the world
-		if ((carbon.real_name != recipient.real_name) && ((carbon.has_flaw(/datum/charflaw/hunted) || HAS_TRAIT(carbon, TRAIT_ZIZOID_HUNTED)) && (!istype(carbon, /mob/living/carbon/human/dummy))))//To be on the list they must be hunted, not be the user and not be a dummy (There is a dummy that has all vices for some reason)
-			output += "<br>[carbon.real_name]"
-			if (carbon.job)
-				output += " - [carbon.job]"
-	output += "<br>Your creed is blood, your faith is steel. You will not rest until these souls are yours. Use the profane dagger to trap their souls for Graggar."
+/// Output current targets to the player
 
-	if(window)
-		recipient << browse(output,"window=memory")
+/datum/mind/proc/recall_targets(mob/recipient, window=1, type)
+	var/output
+	if(type == "Ordos")
+		output = "<B>[SSmapping.config.map_name] Scouting Report</B><br>"
+		for (var/mob/living/carbon in GLOB.mob_living_list)
+			if ((carbon.real_name != recipient.real_name) && ((carbon.has_quirk(/datum/quirk/vice/suspicion) && (!istype(carbon, /mob/living/carbon/human/dummy))) && (carbon.real_name in GLOB.inquis_suspect_players)))
+				output += "<br><b>[carbon.real_name]</b>"
+				if (carbon.job)
+					output += " - [carbon.job]"
 
-/datum/mind/proc/recall_culling(mob/recipient, window=1)
-	var/output = "<B>[recipient.real_name]'s Rival:</B><br>"
-	for(var/datum/culling_duel/D in GLOB.graggar_cullings)
-		var/mob/living/carbon/human/challenger = D.challenger.resolve()
-		var/mob/living/carbon/human/target = D.target.resolve()
-		var/obj/item/organ/heart/target_heart = D.target_heart.resolve()
-		var/obj/item/organ/heart/challenger_heart = D.challenger_heart.resolve()
-		var/target_heart_location
-		var/challenger_heart_location
-
-		if(target_heart)
-			target_heart_location = target_heart.owner ? target_heart.owner.prepare_deathsight_message() : lowertext(get_area_name(target_heart))
-
-		if(challenger_heart)
-			challenger_heart_location = challenger_heart.owner ? challenger_heart.owner.prepare_deathsight_message() : lowertext(get_area_name(challenger_heart))
-
-		if(recipient == challenger)
-			if(target)
-				if(target_heart && target_heart.owner && target_heart.owner != target) // Rival is not gone but their heart is in someone else
-					output += "<br>[target.real_name], the [target.job]"
-					output += "<br>Your rival's heart beats in [target_heart.owner.real_name]'s chest in [target_heart_location]"
-					output += "<br>Retrieve and consume it to claim victory! Graggar will not forgive failure."
+				// Get the suspicion quirk and display the reason
+				var/datum/quirk/vice/suspicion/suspicion_quirk = carbon.get_quirk(/datum/quirk/vice/suspicion)
+				if(suspicion_quirk && suspicion_quirk.customization_value && suspicion_quirk.customization_value != "")
+					output += "<br><i>Reason for suspicion: [suspicion_quirk.customization_value]</i>"
 				else
-					output += "<br>[target.real_name], the [target.job]"
-					output += "<br>Eat your rival's heart before they eat YOURS! Graggar will not forgive failure."
-			else if(target_heart)
-				if(target_heart.owner && target_heart.owner != recipient)
-					output += "<br>Rival's Heart"
-					output += "<br>It's currently inside [target_heart.owner.real_name]'s chest in [target_heart_location]"
-					output += "<br>Your rival's heart beats in another's chest. Retrieve and consume it to claim victory!"
-				else
-					output += "<br>Rival's Heart"
-					output += "<br>It's somewhere in the [target_heart_location]"
-					output += "<br>Your rival's heart is exposed bare! Consume it to claim victory!"
-			else
-				continue
+					output += "<br><i>Reason for suspicion: General heretical conduct.</i>"
 
-		else if(recipient == target)
-			if(challenger)
-				if(challenger_heart && challenger_heart.owner && challenger_heart.owner != challenger) // Rival is not gone but their heart is in someone else
-					output += "<br>[challenger.real_name], the [challenger.job]"
-					output += "<br>Your rival's heart beats in [challenger_heart.owner.real_name]'s chest in [challenger_heart_location]"
-					output += "<br>Retrieve and consume it to claim victory! Graggar will not forgive failure."
-				else
-					output += "<br>[challenger.real_name], the [challenger.job]"
-					output += "<br>Eat your rival's heart before he eat YOURS! Graggar will not forgive failure."
-			else if(challenger_heart)
-				if(challenger_heart.owner && challenger_heart.owner != recipient)
-					output += "<br>Rival's Heart"
-					output += "<br>It's currently inside [challenger_heart.owner.real_name]'s chest in [challenger_heart_location]"
-					output += "<br>Your rival's heart beats in another's chest. Retrieve and consume it to claim victory!"
-				else
-					output += "<br>Rival's Heart"
-					output += "<br>It's somewhere in the [challenger_heart_location]"
-					output += "<br>Your rival's heart is exposed bare! Consume it to claim victory!"
-			else
-				continue
+		output += "<br><br>Our scouts have marked these people as suspected of heresy. Verify or disprove these reports and administer justice if need be."
 
+	else
+		output = "<B>[recipient.real_name]'s Hitlist:</B><br>"
+		for (var/mob/living/carbon in GLOB.mob_living_list)
+			if ((carbon.real_name != recipient.real_name) && ((carbon.has_quirk(/datum/quirk/vice/hunted) || HAS_TRAIT(carbon, TRAIT_ZIZOID_HUNTED)) && (!istype(carbon, /mob/living/carbon/human/dummy))))
+				output += "<br><b>[carbon.real_name]</b>"
+				if (carbon.job)
+					output += " - [carbon.job]"
+
+				// Get the hunted quirk and display the reason
+				var/datum/quirk/vice/hunted/hunted_quirk = carbon.get_quirk(/datum/quirk/vice/hunted)
+				if(hunted_quirk && hunted_quirk.customization_value && hunted_quirk.customization_value != "")
+					output += "<br><i>Hunted for: [hunted_quirk.customization_value]</i>"
+				else
+					output += "<br><i>Hunted for: Unknown reasons</i>"
+
+		output += "<br><br>Your creed is blood, your faith is steel. You will not rest until these souls are yours. Use the profane dagger to trap their souls for Graggar."
 	if(window)
 		recipient << browse(output,"window=memory")
 
@@ -588,6 +670,13 @@ GLOBAL_LIST_EMPTY(personal_objective_minds)
 			to_chat(usr, span_warning("Invalid antagonist ref to be removed."))
 			return
 		antag_datum_ref.admin_remove(usr)
+
+	else if(href_list["vv_antag"])
+		var/datum/antagonist/antag_datum_ref = locate(href_list["vv_antag"]) in antag_datums
+		if(!istype(antag_datum_ref))
+			to_chat(usr, span_warning("Invalid antagonist ref to view variables."))
+			return
+		usr.client.debug_variables(antag_datum_ref)
 
 	else if (href_list["memory_edit"])
 		var/new_memo = copytext(sanitize(input("Write new memory", "Memory", memory) as null|message),1,MAX_MESSAGE_LEN)
@@ -723,92 +812,46 @@ GLOBAL_LIST_EMPTY(personal_objective_minds)
 
 /// Announces only antagonist objectives
 /datum/mind/proc/announce_antagonist_objectives()
-	var/obj_count = 1
 	for(var/datum/antagonist/antag_datum_ref in antag_datums)
 		if(length(antag_datum_ref.objectives))
-			to_chat(current, span_notice("Your [antag_datum_ref.name] objectives:"))
+			var/obj_count = 1
+			var/has_visible_objectives = FALSE
+			var/objective_output = ""
+
 			for(var/datum/objective/O in antag_datum_ref.objectives)
-				O.update_explanation_text()
-				to_chat(current, "<B>[O.flavor] #[obj_count]</B>: [O.explanation_text]")
-				obj_count++
+				if(!O.hidden)
+					if(!has_visible_objectives)
+						has_visible_objectives = TRUE
+					O.update_explanation_text()
+					objective_output += "<B>[O.flavor] #[obj_count]</B>: [O.explanation_text]<br>"
+					obj_count++
+
+			if(has_visible_objectives)
+				to_chat(current, span_notice("Your [antag_datum_ref.name] objectives:"))
+				to_chat(current, objective_output)
 
 /// Announces only personal objectives
 /datum/mind/proc/announce_personal_objectives()
 	if(length(personal_objectives))
 		var/personal_count = 1
-		for(var/datum/objective/O in personal_objectives)
-			O.update_explanation_text()
-			to_chat(current, "<B>Personal Goal #[personal_count]</B>: [O.explanation_text]")
-			personal_count++
+		var/has_visible_objectives = FALSE
+		var/objective_output = ""
+
+		for(var/datum/objective/personal/O in personal_objectives)
+			if(!O.hidden)
+				if(!has_visible_objectives)
+					has_visible_objectives = TRUE
+				O.update_explanation_text()
+				objective_output += "<B>Personal Goal #[personal_count]</B>: [O.explanation_text]<br>"
+				personal_count++
+
+		if(has_visible_objectives)
+			to_chat(current, objective_output)
 
 /// Announce all objectives (both types)
 /datum/mind/proc/announce_objectives()
 	announce_personal_objectives()
 	announce_antagonist_objectives()
-
-/**
- * add a spell to a mind
- * Vars:
- ** spell_type - the type of spell to give
- ** silent - is the player notified of the spell gain?
-*/
-/datum/mind/proc/AddSpell(obj/effect/proc_holder/spell/spell_type, silent = TRUE)
-	if(!spell_type)
-		CRASH("AddSpell was called without a specified spell type")
-	if(has_spell(spell_type))
-		return
-	spell_list += spell_type
-	if(!silent)
-		to_chat(current, "<span class='boldnotice'>I have learned a new spell: [spell_type]</span>")
-	spell_type.action.Grant(current)
-
-/**
- * check if we have a learnspell, give them a learnspell spell if they have excess spell points, remove it if we don't have excess spell points
- * Vars:
- ** spell_type - spell type to check
-*/
-/datum/mind/proc/check_learnspell(obj/effect/proc_holder/spell/spell_type)
-	if(!has_spell(/obj/effect/proc_holder/spell/self/learnspell)) //are we missing the learning spell?
-		if((spell_points - used_spell_points) > 0) //do we have points?
-			AddSpell(new /obj/effect/proc_holder/spell/self/learnspell(null)) //put it in
-			return
-
-	if((spell_points - used_spell_points) <= 0) //are we out of points?
-		RemoveSpell(spell_type) //bye bye spell
-		return
-	return
-
-/**
- * check if we have a spell
- * Vars:
- ** spell_type - spell type to check
- ** specific - boolean, if TRUE we check the specific type, if FALSE we check for subtypes too
-*/
-/datum/mind/proc/has_spell(spell_type, specific = FALSE)
-	if(istype(spell_type, /obj/effect/proc_holder))
-		var/obj/instanced_spell = spell_type
-		spell_type = instanced_spell.type
-	for(var/obj/effect/proc_holder/spell as anything in spell_list)
-		if((specific && spell.type == spell_type) || istype(spell, spell_type))
-			return TRUE
-	return FALSE
-
-/**
- * Remove a specific spell from a mind
- * Vars:
- ** spell_type - spell type to check
-*/
-/datum/mind/proc/RemoveSpell(obj/effect/proc_holder/spell/spell, restore_spell_points = FALSE)
-	if(!spell)
-		return
-	for(var/X in spell_list)
-		var/obj/effect/proc_holder/spell/spell_type = X
-		if(istype(spell_type, spell))
-			spell_list -= spell_type
-			qdel(spell_type)
-			if(restore_spell_points)
-				spell_points = max(spell_points + spell_type.cost, 0)
-				used_spell_points = max(used_spell_points - spell_type.cost, 0)
 
 /datum/mind/proc/transfer_martial_arts(mob/living/new_character)
 	if(!ishuman(new_character))
@@ -818,33 +861,6 @@ GLOBAL_LIST_EMPTY(personal_objective_minds)
 			martial_art.remove(new_character)
 		else
 			martial_art.teach(new_character)
-
-/datum/mind/proc/transfer_actions(mob/living/new_character)
-	if(current && current.actions)
-		for(var/datum/action/antag_datum_ref in current.actions)
-			antag_datum_ref.Grant(new_character)
-	transfer_mindbound_actions(new_character)
-
-/datum/mind/proc/transfer_mindbound_actions(mob/living/new_character)
-	for(var/X in spell_list)
-		var/obj/effect/proc_holder/spell/spell_type = X
-		spell_type.action.Grant(new_character)
-
-/**
- * delay usage of all spells except the ones passed into the exceptions list
- * Vars:
- ** delay - how long is the disrupt duration
- ** exceptions - a list of spells to ignore when disrupting
-*/
-/datum/mind/proc/disrupt_spells(delay, list/exceptions = list())
-	for(var/X in spell_list)
-		var/obj/effect/proc_holder/spell/spell_type = X
-		for(var/type in exceptions)
-			if(istype(spell_type, type))
-				continue
-		spell_type.charge_counter = delay
-		spell_type.updateButtonIcon()
-		INVOKE_ASYNC(spell_type, TYPE_PROC_REF(/obj/effect/proc_holder/spell, start_recharge))
 
 /datum/mind/proc/get_ghost(even_if_they_cant_reenter, ghosts_with_clients)
 	for(var/mob/dead/observer/G in (ghosts_with_clients ? GLOB.player_list : GLOB.dead_mob_list))
@@ -874,6 +890,24 @@ GLOBAL_LIST_EMPTY(personal_objective_minds)
 		return assigned_role
 	. = assigned_role
 	assigned_role = new_role
+
+/datum/mind/proc/update_alt_title(datum/job/new_role)
+	if(!istype(new_role))
+		new_role = ispath(new_role) ? SSjob.GetJobType(new_role) : SSjob.GetJob(new_role)
+	var/list/player_sel
+	if(new_role.title in current.client?.prefs?.alt_job_selections)
+		player_sel = current.client?.prefs?.alt_job_selections[new_role.title]
+
+	current.job_title_override = null
+	current.job_honorary_override = null
+	if(length(player_sel))
+		var/chosen_title = player_sel["title"]
+		if(chosen_title && (chosen_title in (list(new_role.title, new_role.f_title) + new_role.alt_titles + new_role.alt_titles_female)))
+			current.job_title_override = chosen_title
+
+		var/chosen_honorary = player_sel["honorary"]
+		if(chosen_honorary && (chosen_honorary in (list(new_role.honorary, new_role.honorary_f) + new_role.alt_honorary + new_role.alt_honorary_female)))
+			current.job_honorary_override = chosen_honorary
 
 /mob/proc/sync_mind()
 	mind_initialize()	//updates the mind (or creates and initializes one if one doesn't exist)
@@ -907,17 +941,28 @@ GLOBAL_LIST_EMPTY(personal_objective_minds)
  ** skill - associated skill
  ** amt - amount of experience to give
  ** silent - is the player notified of their skill change?
- ** check_apprentice - do apprentices recieve skill experience too?
+ ** check_apprentice - do apprentices receive skill experience too?
 */
 /datum/mind/proc/add_sleep_experience(skill, amt, silent = FALSE, check_apprentice = TRUE)
+	if(!current?.attributes || HAS_TRAIT(current, TRAIT_NO_EXPERIENCE))
+		return FALSE
+	amt *= GLOB.sleep_experience_modifier
+
+	if(current.has_reagent(/datum/reagent/buff/herbal/scholar_focus))
+		amt *= 1.2
+
+	amt *= current.get_skill_exp_multiplier(skill)
+
 	if(check_apprentice)
-		current.adjust_apprentice_exp(skill, amt, silent)
-	if(sleep_adv.add_sleep_experience(skill, amt, silent))
+		current.attributes.adjust_apprentice_exp(skill, amt, silent)
+	if(sleep_adv.adjust_sleep_xp(skill, amt, silent))
 		return TRUE
 
 /datum/mind/proc/add_personal_objective(datum/objective/O)
 	if(!istype(O))
 		return FALSE
+	if(current)
+		current.apply_status_effect(/datum/status_effect/purpose)
 	personal_objectives += O
 	O.owner = src
 	return TRUE

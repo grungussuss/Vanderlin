@@ -6,6 +6,8 @@ SUBSYSTEM_DEF(vote)
 
 	runlevels = RUNLEVEL_LOBBY | RUNLEVELS_DEFAULT
 
+	theatrical_msg = "Pondering democracy..."
+
 	var/initiator = null
 	var/started_time = null
 	var/time_remaining = 0
@@ -73,12 +75,7 @@ SUBSYSTEM_DEF(vote)
 						greatest_votes = choices[GLOB.master_mode]
 			else if(mode == "map")
 				for (var/non_voter_ckey in non_voters)
-					var/client/C = non_voters[non_voter_ckey]
-					if(C.prefs.preferred_map)
-						var/preferred_map = C.prefs.preferred_map
-						choices[preferred_map] += 1
-						greatest_votes = max(greatest_votes, choices[preferred_map])
-					else if(global.config.defaultmap)
+					if(global.config.defaultmap)
 						var/default_map = global.config.defaultmap.map_name
 						choices[default_map] += 1
 						greatest_votes = max(greatest_votes, choices[default_map])
@@ -144,9 +141,43 @@ SUBSYSTEM_DEF(vote)
 				SSmapping.changemap(global.config.maplist[.])
 				SSmapping.map_voted = TRUE
 			if("endround")
+				if(SSgamemode.roundvoteend)
+					log_game("LOG VOTE: END VOTE TRIGGERED RESULT AS ROUND IS ENDING")
+					return
 				if(. == "Continue Playing")
 					log_game("LOG VOTE: CONTINUE PLAYING AT [REALTIMEOFDAY]")
-					GLOB.round_timer = GLOB.round_timer + (32 MINUTES)
+					//Get total vote power and continue vote power
+					var/continue_power = choices["Continue Playing"]
+					var/end_power = choices["End Round"]
+					var/total_power = continue_power + end_power
+
+					//Safety check: avoid divide by zero
+					if(total_power <= 0)
+						total_power = 1
+
+					//Calculate ratio ONLY from actual voters
+					var/ratio = continue_power / total_power
+
+					//Define min and max extension
+					var/min_time = 15 MINUTES
+					var/max_time = 30 MINUTES
+
+					//Linear scaling
+					//If ratio is 0.5 (bare minimum win), give min_time.
+					//If ratio is 0.9 or higher, give max_time.
+					//Otherwise interpolate.
+					var/clamped_ratio = ratio
+					if(clamped_ratio < 0.5)
+						clamped_ratio = 0.5
+					if(clamped_ratio > 0.9)
+						clamped_ratio = 0.9
+
+					var/scale = (clamped_ratio - 0.5) / (0.9 - 0.5)
+					var/extra_time = min_time + round((max_time - min_time) * scale)
+
+					//Apply time
+					log_game("LOG VOTE: CONTINUE PLAYING AT [REALTIMEOFDAY] WITH RATIO=[ratio], EXTRA=[extra_time]")
+					GLOB.round_timer += extra_time
 				else
 					log_game("LOG VOTE: ELSE  [REALTIMEOFDAY]")
 					log_game("LOG VOTE: ROUNDVOTEEND [REALTIMEOFDAY]")
@@ -156,6 +187,14 @@ SUBSYSTEM_DEF(vote)
 			if("storyteller")
 				SSgamemode.storyteller_vote_result(.)
 
+			if("norulervote")
+				switch(.)
+					if("Start Anyway")
+						SSticker.vote_started = TRUE
+					if("Wait for Ruler")
+						SSticker.vote_started = FALSE
+						SSticker.voting = FALSE
+						SSticker.pre_vote = 0
 	if(restart)
 		var/active_admins = 0
 		for(var/client/C in GLOB.admins)
@@ -185,8 +224,8 @@ SUBSYSTEM_DEF(vote)
 					if(H.stat != DEAD)
 						vote_power += 3
 					if(H.job)
-						var/list/list_of_powerful = list("Monarch", "Consort", "Priest", "Steward", "Hand")
-						if(H.job in list_of_powerful)
+						var/list/list_of_powerful = list(/datum/job/lord, /datum/job/consort, /datum/job/advclass/consort, /datum/job/priest, /datum/job/steward, /datum/job/hand, /datum/job/advclass/hand)
+						if(H.mind?.assigned_role && is_type_in_list(H.mind.assigned_role, list_of_powerful))
 							vote_power += 5
 						else
 							if(H.mind)
@@ -197,7 +236,7 @@ SUBSYSTEM_DEF(vote)
 				return vote
 	return 0
 
-/datum/controller/subsystem/vote/proc/initiate_vote(vote_type, initiator_key)
+/datum/controller/subsystem/vote/proc/initiate_vote(vote_type, initiator_key, send_clients_vote = FALSE)
 	if(!mode)
 		if(started_time && initiator_key)
 			var/next_allowed_time = (started_time + CONFIG_GET(number/vote_delay))
@@ -246,6 +285,8 @@ SUBSYSTEM_DEF(vote)
 				choices.Add("Continue Playing","End Round")
 			if("storyteller")
 				choices.Add(SSgamemode.storyteller_vote_choices())
+			if("norulervote")
+				choices.Add("Start Anyway", "Wait for Ruler")
 			else
 				return 0
 		mode = vote_type
@@ -260,16 +301,17 @@ SUBSYSTEM_DEF(vote)
 		var/vp = CONFIG_GET(number/vote_period)
 		to_chat(world, "\n<font color='purple'><b>[text]</b>\nClick <a href='byond://?src=[REF(src)]'>here</a> to place your vote.\nYou have [DisplayTimeText(vp)] to vote.</font>")
 		time_remaining = round(vp/10)
-//		for(var/c in GLOB.clients)
-//			var/client/C = c
-//			var/datum/action/vote/V = new
-//			if(question)
-//				V.name = "Vote: [question]"
-//			C.player_details.player_actions += V
-//			V.Grant(C.mob)
-//			generated_actions += V
+		for(var/client in GLOB.clients)
+			var/client/true_client = client
+			if(send_clients_vote)
+				true_client.mob.vote()
 		return 1
 	return 0
+
+/datum/controller/subsystem/vote/proc/initiate_norulervote()
+	if(mode) // Already a vote in progress
+		return 0
+	return initiate_vote("norulervote", "The Gods")
 
 /datum/controller/subsystem/vote/proc/interface(client/C)
 	if(!C)
@@ -363,13 +405,13 @@ SUBSYSTEM_DEF(vote)
 				CONFIG_SET(flag/allow_vote_map, !CONFIG_GET(flag/allow_vote_map))
 		if("restart")
 			if(CONFIG_GET(flag/allow_vote_restart) || usr.client.holder)
-				initiate_vote("restart",usr.key)
+				initiate_vote("restart", usr.key, TRUE)
 		if("gamemode")
 			if(CONFIG_GET(flag/allow_vote_mode) || usr.client.holder)
 				initiate_vote("gamemode",usr.key)
 		if("map")
 			if(CONFIG_GET(flag/allow_vote_map) || usr.client.holder)
-				initiate_vote("map",usr.key)
+				initiate_vote("map", usr.key, TRUE)
 		if("custom")
 			if(usr.client.holder)
 				initiate_vote("custom",usr.key)
@@ -378,8 +420,7 @@ SUBSYSTEM_DEF(vote)
 	usr.vote()
 
 /datum/controller/subsystem/vote/proc/remove_action_buttons()
-	for(var/v in generated_actions)
-		var/datum/action/vote/V = v
+	for(var/datum/action/vote/V as anything in generated_actions)
 		if(!QDELETED(V))
 			V.remove_from_client()
 			V.Remove(V.owner)
@@ -398,7 +439,7 @@ SUBSYSTEM_DEF(vote)
 	name = "Vote!"
 	button_icon_state = "vote"
 
-/datum/action/vote/Trigger()
+/datum/action/vote/Trigger(trigger_flags)
 	if(owner)
 		owner.vote()
 		remove_from_client()

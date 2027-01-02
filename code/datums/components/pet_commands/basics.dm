@@ -17,6 +17,9 @@
 /datum/pet_command/idle/retrieve_command_text(atom/living_pet, atom/target)
 	return "signals [living_pet] to stay idle!"
 
+/datum/pet_command/idle/gnome
+	speech_commands = list()
+
 /**
  * # Pet Command: Stop
  * Tells a pet to exit command mode and resume its normal behaviour, which includes regular target-seeking and what have you
@@ -35,6 +38,8 @@
 /datum/pet_command/free/retrieve_command_text(atom/living_pet, atom/target)
 	return "signals [living_pet] to go free!"
 
+/datum/pet_command/free/gnome
+	speech_commands = list()
 /**
  * # Pet Command: Follow
  * Tells a pet to follow you until you tell it to do something else
@@ -47,6 +52,9 @@
 	callout_type = /datum/callout_option/move
 	///the behavior we use to follow
 	var/follow_behavior = /datum/ai_behavior/pet_follow_friend
+
+/datum/pet_command/follow/gnome
+	speech_commands = list()
 
 /datum/pet_command/follow/set_command_active(mob/living/parent, mob/living/commander)
 	. = ..()
@@ -210,7 +218,7 @@
 	return isnull(target) ? null : "signals [living_pet] to breed with [target]!"
 
 /**
- * # Pet Command: Targetted Ability
+ * # Pet Command: targeted Ability
  * Tells a pet to use some kind of ability on the next thing you point at
  */
 /datum/pet_command/use_ability
@@ -263,7 +271,7 @@
 
 /datum/pet_command/protect_owner/execute_action(datum/ai_controller/controller)
 	var/mob/living/victim = controller.blackboard[BB_CURRENT_PET_TARGET]
-	if(QDELETED(victim))
+	if(QDELETED(victim) || !istype(victim))
 		return
 	// cancel the action if they're below our given crit stat, OR if we're trying to attack ourselves (this can happen on tamed mobs w/ protect subtree rarely)
 	if(victim.stat > controller.blackboard[BB_TARGET_MINIMUM_STAT] || victim == controller.pawn)
@@ -350,7 +358,7 @@
 
 /datum/pet_command/home
 	command_name = "Set Home"
-	command_desc = "Command your pet to make the targetted area its home."
+	command_desc = "Command your pet to make the targeted area its home."
 	radial_icon = 'icons/mob/actions/actions_spells.dmi'
 	radial_icon_state = "projectile"
 	speech_commands = list("new home")
@@ -374,6 +382,7 @@
 /datum/pet_command/aggressive
 	command_name = "Aggressive"
 	command_desc = "Makes the pet aggressive"
+	radial_icon_state = "aggro"
 	speech_commands = list("aggressive")
 
 /datum/pet_command/aggressive/execute_action(datum/ai_controller/controller)
@@ -387,6 +396,7 @@
 /datum/pet_command/calm
 	command_name = "Calm"
 	command_desc = "Makes the pet calm"
+	radial_icon_state = "calm"
 	speech_commands = list("calm")
 
 /datum/pet_command/calm/execute_action(datum/ai_controller/controller)

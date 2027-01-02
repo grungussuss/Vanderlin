@@ -3,25 +3,36 @@
 		return
 	stop_looking()
 
-	silent = FALSE
 	losebreath = 0
-	vitae_pool = floor(vitae_pool * 0.2) // You killed this mob, only some fading vitae will be obtained from it.
+	adjust_bloodpool(-(bloodpool * 0.2))
 
 //	if(!gibbed)
 //		emote("deathgasp")
 
 	. = ..()
 
-	for(var/T in get_traumas())
-		var/datum/brain_trauma/BT = T
+	for(var/datum/brain_trauma/BT as anything in get_traumas())
 		BT.on_death()
+
+/mob/living/carbon/attempt_infect(force = FALSE, bite = FALSE)
+	if(!force && (has_world_trait(/datum/world_trait/necra_requiem) && !bite))
+		return
+	if(!(bite || force) && (stat > DEAD))
+		return
+	var/obj/item/organ/zombie_infection/organ = getorganslot(ORGAN_SLOT_ZOMBIE)
+	if(organ)
+		return
+	organ = new(get_turf(src))
+	if(bite)
+		organ.converts_living = TRUE
+		organ.revive_time = 10 SECONDS
+	organ.Insert(src)
 
 /mob/living/carbon/dust(just_ash, drop_items, force)
 	if(drop_items)
 		var/turf/T = get_turf(src)
 		if(T)
-			for(var/X in bodyparts)
-				var/obj/item/bodypart/BP = X
+			for(var/obj/item/bodypart/BP as anything in bodyparts)
 				for(var/obj/item/I in BP.embedded_objects)
 					I.forceMove(T)
 	return ..()
@@ -35,9 +46,9 @@
 /mob/living/carbon/gib(no_brain, no_organs, no_bodyparts, safe_gib = FALSE)
 	if(safe_gib) // If you want to keep all the mob's items and not have them deleted
 		for(var/obj/item/W in src)
-			dropItemToGround(W)
-			if(prob(50))
-				step(W, pick(GLOB.alldirs))
+			if(dropItemToGround(W))
+				if(prob(50))
+					step(W, pick(GLOB.alldirs))
 	var/atom/Tsec = drop_location()
 	for(var/mob/M in src)
 		M.forceMove(Tsec)
@@ -58,8 +69,7 @@
 				if(no_brain || !istype(X, /obj/item/organ/brain))
 					qdel(X)
 		else //we're going to drop all bodyparts except chest, so the only organs that needs spilling are those inside it.
-			for(var/X in internal_organs)
-				var/obj/item/organ/O = X
+			for(var/obj/item/organ/O as anything in internal_organs)
 				if(no_brain && istype(O, /obj/item/organ/brain))
 					qdel(O) //so the brain isn't transfered to the head when the head drops.
 					continue
@@ -69,8 +79,7 @@
 					O.forceMove(Tsec)
 					O.throw_at(get_edge_target_turf(src,pick(GLOB.alldirs)),rand(1,3),5)
 	else
-		for(var/X in internal_organs)
-			var/obj/item/organ/I = X
+		for(var/obj/item/organ/I as anything in internal_organs)
 			if(no_brain && istype(I, /obj/item/organ/brain))
 				qdel(I)
 				continue

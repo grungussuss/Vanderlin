@@ -9,43 +9,35 @@
 	equip_delay_self = 3 SECONDS
 	unequip_delay_self = 3 SECONDS
 	resistance_flags = FIRE_PROOF // These are all metallic DELETE AFTER REPATH
-	anvilrepair = /datum/skill/craft/armorsmithing	//DELETE AFTER REPATH
-	smeltresult = /obj/item/ingot/steel
+	anvilrepair = /datum/attribute/skill/craft/armor_repair	//DELETE AFTER REPATH
+	melt_amount = 75
+	melting_material = /datum/material/steel
 	sellprice = VALUE_STEEL_HELMET+BONUS_VALUE_SMALL
 
-	armor = ARMOR_PLATE_GOOD
+	armor_type = /datum/armor/head/plate/good
 	armor_class = AC_HEAVY
 	prevent_crits = ALL_CRITICAL_HITS
-	max_integrity = INTEGRITY_STRONG
-
+	max_integrity = INTEGRITY_OLD_STRONG
+	abstract_type =  /obj/item/clothing/head/rare
 
 //............... Bladesinger Helmet ............... //
 /obj/item/clothing/head/rare/elfplate // Unique Bladesinger kit
 	name = "elvish plate helmet"
 	desc = "A bizarrely lightweight helmet of alloyed dark elven steel, offering unparalleled protection for elite bladesingers."
 	icon_state = "elfhead"
-	allowed_race = list("elf", "half-elf", "dark elf")
+	allowed_race = RACES_PLAYER_ELF_ALL
 	clothing_flags = CANT_SLEEP_IN
 	armor_class = AC_MEDIUM
 	body_parts_covered = HEAD|HAIR|NOSE
+	item_weight = 3.5 KILOGRAMS
+
 
 /obj/item/clothing/head/rare/elfplate/welfplate // Unique Bladesinger kit
 	desc = "A bizarrely lightweight helmet of alloyed elven steel, offering unparalleled protection for elite bladesingers."
 	icon_state = "welfhead"
 
 	body_parts_covered = HEAD|HAIR|NOSE|EYES
-
-
-//............... Langobard Helmet ............... //
-/obj/item/clothing/head/rare/dwarfplate // Unique Longbeard kit
-	name = "langobard pot helm"
-	desc = "The Langobards are a cult of personality that are tasked by the Dwarven Kings to issue judgement, \
-			justice and order around the realms for dwarvenkind. This helmet is a respected symbol of authority."
-	icon_state = "dwarfhead"
-	allowed_race = list("dwarf")
-	flags_inv = HIDEEARS
-	clothing_flags = CANT_SLEEP_IN
-	body_parts_covered = HEAD_EXCEPT_MOUTH
+	item_weight = 3.5 KILOGRAMS
 
 
 //............... Swordmaster Helmet ............... //
@@ -55,25 +47,27 @@
 			It has been proven with severe battle-testing that a wearer's head would crack before the helmet chips."
 	icon_state = "human_swordhead"
 	allowed_sex = list(MALE)
-	allowed_race = list("human","aasimar")
+	allowed_race = list(SPEC_ID_HUMEN, SPEC_ID_AASIMAR)
 	flags_inv = HIDEEARS
 	clothing_flags = CANT_SLEEP_IN
-	body_parts_covered = HEAD|EARS|HAIR
+	body_parts_covered = HEAD|EARS|HAIR|NOSE|EYES|MOUTH
+	item_weight = 3.5 KILOGRAMS
 
 
-//............... Kataphract/bastion/spear/zyban Helmet ............... //
-/obj/item/clothing/head/rare/zybanplate // Unique Freelancer kit
+//............... Kataphract/bastion/spear/zaladin Helmet ............... //
+/obj/item/clothing/head/rare/zaladplate // Unique Freelancer kit
 	name = "bastion helm"
-	desc = "The Zybantu Kataphractoe are the ancestral guardians of the first Despot, \
+	desc = "The Zaladin Kataphractoe are the ancestral guardians of the first Despot, \
 			their helms designed in the fashion of the capital's majestic sky-piercing tower \
 			where the old God-King resided."
 	icon_state = "human_spearhead"
 	item_state = "human_spearplate"
 	allowed_sex = list(MALE)
-	allowed_race = list("human")
+	allowed_race = list(SPEC_ID_HUMEN)
 	flags_inv = HIDEEARS|HIDEFACE
 	clothing_flags = CANT_SLEEP_IN
 	body_parts_covered = HEAD|EARS|HAIR|NOSE|MOUTH
+	item_weight = 3.5 KILOGRAMS
 
 //............... Hoplite Helmet ............... //
 /obj/item/clothing/head/rare/hoplite // Unique Hoplite kit
@@ -85,8 +79,9 @@
 	icon_state = "aasimarhead"
 	worn_x_dimension = 64
 	worn_y_dimension = 64
-	allowed_race = list("aasimar")
+	allowed_race = list(SPEC_ID_AASIMAR)
 	flags_inv = HIDEEARS
 	clothing_flags = CANT_SLEEP_IN
 	body_parts_covered = HEAD|EARS|HAIR
 	smeltresult = /obj/item/ingot/bronze
+	item_weight = 2.9 KILOGRAMS

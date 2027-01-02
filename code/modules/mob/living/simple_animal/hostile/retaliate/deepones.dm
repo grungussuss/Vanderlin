@@ -8,7 +8,6 @@
 	gender = MALE
 	mob_biotypes = MOB_ORGANIC|MOB_HUMANOID
 	robust_searching = 1
-	turns_per_move = 2
 	move_to_delay = 3
 	base_constitution = 11
 	base_strength = 13
@@ -27,20 +26,20 @@
 	base_intents = list(/datum/intent/simple/claw/deepone_unarmed)
 	attack_verb_continuous = "slashes"
 	attack_verb_simple = "slash"
-	attack_sound = 'sound/combat/wooshes/punch/punchwoosh (1).ogg'
+	attack_sound = /datum/sound_effect/punchwoosh
 	canparry = TRUE
 	d_intent = INTENT_DODGE
 	defprob = 50
 	defdrain = 20
 	speak_emote = list("burbles")
-	faction = list("deepone")
+	faction = list(FACTION_DEEP)
 	footstep_type = FOOTSTEP_MOB_BAREFOOT
-
-
-
-
+	animal_type = /datum/blood_type/human/triton
 	ai_controller = /datum/ai_controller/deepone
 
+/mob/living/simple_animal/hostile/deepone/Initialize()
+	. = ..()
+	add_traits(list(TRAIT_NODROWN, TRAIT_SWIMMER), INNATE_TRAIT)
 
 /mob/living/simple_animal/hostile/deepone/arm
 	name = "Deep One"
@@ -63,7 +62,7 @@
 	icon_living = "deep1_spit"
 	icon_dead = "deep1_d"
 	projectiletype = /obj/projectile/bullet/reusable/deepone
-	projectilesound = 'sound/combat/wooshes/punch/punchwoosh (1).ogg'
+	projectilesound = /datum/sound_effect/punchwoosh
 	ranged = 1
 	retreat_distance = 2
 	minimum_distance = 5
@@ -84,7 +83,7 @@
 	minimum_distance = 5
 	ranged_cooldown_time = 70
 	ai_controller = /datum/ai_controller/deepone_ranged
-	var/allowed_projectile_types = list(/obj/projectile/magic/frostbolt, /obj/projectile/energy/rogue3, /obj/projectile/magic/repel)
+	var/allowed_projectile_types = list(/obj/projectile/magic/frostbolt, /obj/projectile/magic/arcyne_bolt, /obj/projectile/magic/repel)
 
 /mob/living/simple_animal/hostile/deepone/wiz/boss
 	wander = FALSE
@@ -98,7 +97,7 @@
 	attack_verb = list("claws", "strikes")
 	blade_class = BCLASS_CHOP
 	animname = "cut"
-	hitsound = 'sound/combat/hits/bladed/smallslash (1).ogg'
+	hitsound = /datum/sound_effect/smallslash
 	clickcd = DEEPONE_ATTACK_SPEED
 	penfactor = 5
 	chargetime = 2
@@ -118,11 +117,11 @@
 	melee_damage_upper = 40
 	maxHealth = 200
 	health = 200
-	pixel_x = -16
+	SET_BASE_PIXEL(-16, 0)
 
 /mob/living/simple_animal/hostile/deepone/elite/Initialize()
 	. = ..()
-	add_filter("elite_glow", 2, list("type" = "outline", "color" = "#3366FF", "size" = 1))
+	add_filter("elite_glow", 2, outline_filter(1, "#3366FF"))
 
 /mob/living/simple_animal/hostile/deepone/elite/boss
-	faction = list("deepone")
+	faction = list(FACTION_DEEP)

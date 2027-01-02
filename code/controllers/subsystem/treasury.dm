@@ -30,25 +30,34 @@
 * in which the steward sails.
 */
 SUBSYSTEM_DEF(treasury)
-	name = "treasury"
+	name = "Treasury"
 	wait = 1
+	init_order = INIT_ORDER_TREASURY
 	priority = FIRE_PRIORITY_WATER_LEVEL
-	var/tax_value = 0.11
+
+	theatrical_msg = "Greed is good..."
+
+	var/tax_value = 0.1
 	var/queens_tax = 0.15
 	var/treasury_value = 0
 	var/list/bank_accounts = list()
+	var/list/untaxed_deposits = list()
 	var/list/noble_incomes = list()
 	var/list/stockpile_datums = list()
 	var/multiple_item_penalty = 0.7
 	var/interest_rate = 0.15
 	var/next_treasury_check = 0
+	var/list/job_wages = list() // job title -> current daily wage
+	var/next_wage_payout = 0
 	var/list/log_entries = list()
 	var/list/vault_accounting = list() //used for the vault count, cleared every fire()
 
 /datum/controller/subsystem/treasury/Initialize()
 	//Randomizes the roundstart amount of money and the queens tax.
 	treasury_value = rand(800,1200)
+	force_set_round_statistic(STATS_STARTING_TREASURY, treasury_value)
 	queens_tax = pick(0.09, 0.15, 0.21, 0.30)
+	initialize_job_wages()
 
 	//For the merchants import and export.
 	for(var/path in subtypesof(/datum/stock/bounty))
@@ -56,11 +65,57 @@ SUBSYSTEM_DEF(treasury)
 		stockpile_datums += D
 	for(var/path in subtypesof(/datum/stock/stockpile))
 		var/datum/D = new path
+		if(istype(D, /datum/stock/stockpile/custom))
+			continue
 		stockpile_datums += D
 	for(var/path in subtypesof(/datum/stock/import))
 		var/datum/D = new path
 		stockpile_datums += D
 	return ..()
+
+/datum/controller/subsystem/treasury/proc/initialize_job_wages()
+	for(var/datum/job/J in SSjob.joinable_occupations)
+		if(!J.starting_wage)
+			continue
+		job_wages[J.title] = J.starting_wage
+
+/datum/controller/subsystem/treasury/proc/set_job_wage(job_title, amount)
+	if(!job_title)
+		return FALSE
+	job_wages[job_title] = max(0, amount)
+	return TRUE
+
+/*
+* Pays every human whose current job has a nonzero
+* wage set. Runs off treasury_value directly, same as
+* distribute_estate_incomes(). Logged per-category so
+* the steward can see where the money went at a glance.
+*/
+/datum/controller/subsystem/treasury/proc/pay_daily_wages()
+	var/list/category_totals = list()
+	for(var/mob/living/carbon/human/H in SStreasury.bank_accounts) //this might be better then bank accounts?
+		if(!H.mind || !H.job)
+			continue
+		var/title_to_check = H.job
+		var/wage = job_wages[title_to_check]
+		if(!wage)
+			title_to_check = H.mind.assigned_role?.parent_job?.title
+			if(!title_to_check)
+				continue
+			wage = job_wages[title_to_check]
+		if(!wage)
+			continue
+		give_money_account(wage, H, "Daily Wage")
+		var/cat = get_job_category(title_to_check)
+		category_totals[cat] += wage
+
+	for(var/cat in category_totals)
+		log_to_steward("Paid [category_totals[cat]] total in daily wages to [cat]")
+
+/datum/controller/subsystem/treasury/proc/check_time_of_day(tod)
+	if(tod != "dawn")
+		return
+	pay_daily_wages()
 
 /datum/controller/subsystem/treasury/fire(resumed = 0)
 	if(world.time > next_treasury_check)
@@ -89,12 +144,14 @@ SUBSYSTEM_DEF(treasury)
 		*/
 		amt_to_generate = amt_to_generate - (amt_to_generate * queens_tax)
 		amt_to_generate = round(amt_to_generate)
-		give_money_treasury(amt_to_generate, "Wealth Horde")
+		give_money_treasury(amt_to_generate, "Wealth Hoard")
+		force_set_round_statistic(STATS_REGULAR_VAULT_INCOME, amt_to_generate)
+		record_round_statistic(STATS_VAULT_TOTAL_REVENUE, amt_to_generate)
 		for(var/mob/living/carbon/human/X in GLOB.human_list)
 			if(!X.mind)
 				continue
 			if(is_lord_job(X.mind.assigned_role) || is_consort_job(X.mind.assigned_role) || is_steward_job(X.mind.assigned_role))
-				send_ooc_note("Income from wealth horde: +[amt_to_generate]", name = X.real_name)
+				send_ooc_note("Income from wealth hoard: +[amt_to_generate]", name = X.real_name)
 				return
 
 /*
@@ -104,7 +161,7 @@ SUBSYSTEM_DEF(treasury)
 */
 /datum/controller/subsystem/treasury/proc/CalcVaultIncome()
 	vault_accounting = list()
-	var/area/A = GLOB.areas_by_type[/area/rogue/indoors/town/vault]
+	var/area/A = GLOB.areas_by_type[/area/indoors/town/vault]
 	var/passive_income = 0
 	for(var/obj/I in A)
 		if(!isturf(I.loc))
@@ -150,6 +207,14 @@ SUBSYSTEM_DEF(treasury)
 		bank_accounts[name] = initial_deposit
 	else
 		bank_accounts[name] = 0
+	return TRUE
+
+/datum/controller/subsystem/treasury/proc/remove_bank_account(name)
+	if(!name)
+		return
+	if(!(name in bank_accounts))
+		return
+	bank_accounts -= name
 	return TRUE
 
 //increments the treasury directly (tax collection)
@@ -201,10 +266,10 @@ SUBSYSTEM_DEF(treasury)
 		// Player was fined
 		if(source)
 			send_ooc_note("<b>MEISTER:</b> Your account was fined [abs(amt)] mammon. ([source])", name = target_name)
-			log_to_steward("[name] was fined [target_name] ([source])")
+			log_to_steward("[abs(amt)] was fined from [target_name] ([source])")
 		else
 			send_ooc_note("<b>MEISTER:</b> Your account was fined [abs(amt)] mammon.", name = target_name)
-			log_to_steward("[name] was fined [target_name]")
+			log_to_steward("[abs(amt)] was fined from [target_name]")
 
 	return TRUE
 
@@ -217,23 +282,38 @@ SUBSYSTEM_DEF(treasury)
 		return FALSE
 	if(!character)
 		return FALSE
+
 	var/taxed_amount = 0
 	var/original_amt = amt
 	treasury_value += amt
+
 	if(character in bank_accounts)
-		if(HAS_TRAIT(character, TRAIT_NOBLE))
+		if(HAS_TRAIT(character, TRAIT_NOBLE_BLOOD))
 			bank_accounts[character] += amt
 		else
-			taxed_amount = round(amt * tax_value)
-			amt -= taxed_amount
-			bank_accounts[character] += amt
+			if(!untaxed_deposits[character])
+				untaxed_deposits[character] = 0
+
+			var/previous_untaxed = untaxed_deposits[character]
+			untaxed_deposits[character] += amt
+
+			var/taxable_amount = untaxed_deposits[character]
+			var/potential_tax = round(taxable_amount * tax_value)
+
+			if(potential_tax >= 1)
+				taxed_amount = potential_tax
+				var/taxed_portion = round(taxed_amount / tax_value)
+				var/net_from_this_deposit = (taxable_amount - taxed_amount) - previous_untaxed
+				bank_accounts[character] += net_from_this_deposit
+				untaxed_deposits[character] = taxable_amount - taxed_portion
+			else
+				bank_accounts[character] += amt
 	else
 		return FALSE
 
 	log_to_steward("+[original_amt] deposited by [character.real_name] of which taxed [taxed_amount]")
 
 	return list(original_amt, taxed_amount)
-
 
 /datum/controller/subsystem/treasury/proc/withdraw_money_account(amt, target)
 	if(!amt)
@@ -260,7 +340,6 @@ SUBSYSTEM_DEF(treasury)
 	log_to_steward("-[amt] withdrawn by [target_name]")
 	return TRUE
 
-
 /datum/controller/subsystem/treasury/proc/log_to_steward(log)
 	log_entries += log
 	return
@@ -268,5 +347,7 @@ SUBSYSTEM_DEF(treasury)
 /datum/controller/subsystem/treasury/proc/distribute_estate_incomes()
 	for(var/mob/living/welfare_dependant in noble_incomes)
 		var/how_much = noble_incomes[welfare_dependant]
+		record_round_statistic(STATS_NOBLE_INCOME_TOTAL, how_much)
+		add_abstract_elastic_data(ELASCAT_ECONOMY, ELASDATA_NOBLE_INCOME, how_much)
 		give_money_treasury(how_much, silent = TRUE)
 		give_money_account(how_much, welfare_dependant, "Vanderlin Noble Estate")

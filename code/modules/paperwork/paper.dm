@@ -57,7 +57,7 @@
 	resistance_flags = FLAMMABLE
 	max_integrity = 30
 	drop_sound = 'sound/foley/dropsound/paper_drop.ogg'
-	pickup_sound =  'sound/blank.ogg'
+	pickup_sound =  null
 
 
 	var/extra_headers //For additional styling or other js features.
@@ -74,6 +74,7 @@
 	dropshrink = 0.5
 	var/textper = 100
 	var/maxlen = 2000
+	var/writable = TRUE
 
 	var/cached_mailer
 	var/cached_mailedto
@@ -106,29 +107,38 @@
 			contact_poison = null
 	..()
 
-/obj/item/paper/update_icon()
-	. = ..()
-	update_icon_state()
-
 /obj/item/paper/Initialize()
 	. = ..()
-	pixel_y = rand(-8, 8)
-	pixel_x = rand(-9, 9)
-	update_icon_state()
+	pixel_x = base_pixel_x + rand(-9, 9)
+	pixel_y = base_pixel_y + rand(-8, 8)
+	update_appearance(UPDATE_ICON_STATE | UPDATE_NAME)
 	updateinfolinks()
+
+/obj/item/paper/Destroy()
+	info = null
+	stamps = null
+	LAZYCLEARLIST(stamped)
+	updateinfolinks()
+	return ..()
 
 /obj/item/paper/update_icon_state()
 	if(mailer)
 		icon_state = "paper_prep"
-		name = "letter"
 		throw_range = 7
-		return
-	name = initial(name)
+		return ..()
 	throw_range = initial(throw_range)
 	if(info)
 		icon_state = "paperwrite"
-		return
+		return ..()
 	icon_state = "paper"
+	return ..()
+
+/obj/item/paper/update_name()
+	if(mailer)
+		name = "letter"
+		return ..()
+	name = initial(name)
+	return ..()
 
 /obj/item/paper/examine(mob/user)
 	. = ..()
@@ -144,7 +154,7 @@
 		return
 	if(!user.can_read(src))
 		if(info)
-			user.adjust_experience(/datum/skill/misc/reading, 2, FALSE)
+			user.adjust_experience(/datum/attribute/skill/educated/reading, 2, FALSE)
 		return
 	if(mailer)
 		return
@@ -193,11 +203,11 @@
 	set hidden = 1
 	set src in usr
 
-	if(usr.incapacitated(ignore_grab = TRUE) || !usr.is_literate())
+	if(usr.incapacitated(IGNORE_GRAB) || !usr.is_literate())
 		return
 	var/n_name = stripped_input(usr, "What would you like to label the paper?", "Paper Labelling", null, MAX_NAME_LEN)
 	if((loc == usr && usr.stat == CONSCIOUS))
-		name = "paper[(n_name ? text("- '[n_name]'") : null)]"
+		name = "paper[(n_name ? "- '[n_name]'" : null)]"
 	add_fingerprint(usr)
 
 
@@ -208,14 +218,14 @@
 /obj/item/paper/proc/reset_spamflag()
 	spam_flag = FALSE
 
-/obj/item/paper/attack_self(mob/user)
+/obj/item/paper/attack_self(mob/user, list/modifiers)
 	if(mailer)
 		user.visible_message("<span class='notice'>[user] opens the letter from [mailer].</span>")
 		cached_mailer = mailer
 		cached_mailedto = mailedto
 		mailer = null
 		mailedto = null
-		update_icon()
+		update_appearance(UPDATE_ICON_STATE | UPDATE_NAME)
 		return
 	if(trapped)
 		var/mob/living/victim = user
@@ -229,7 +239,6 @@
 	if(rigged && (SSevents.holidays && SSevents.holidays[APRIL_FOOLS]))
 		if(!spam_flag)
 			spam_flag = TRUE
-			playsound(loc, 'sound/blank.ogg', 50, TRUE)
 			addtimer(CALLBACK(src, PROC_REF(reset_spamflag)), 20)
 
 /obj/item/paper/proc/addtofield(id, text, links = 0)
@@ -283,8 +292,7 @@
 	LAZYCLEARLIST(stamped)
 	cut_overlays()
 	updateinfolinks()
-	update_icon_state()
-
+	update_appearance(UPDATE_ICON_STATE | UPDATE_NAME)
 
 /obj/item/paper/proc/parsepencode(t, obj/item/P, mob/user, iscrayon = 0)
 	if(length(t) < 1)		//No input means nothing needs to be parsed
@@ -354,7 +362,7 @@
 
 	if(!usr.can_read())
 		return
-	if(!usr.canUseTopic(src, BE_CLOSE))
+	if(!usr.can_perform_action(src, FORBID_TELEKINESIS_REACH))
 		return
 
 	if(href_list["read"])
@@ -375,7 +383,7 @@
 	if(href_list["write"])
 		var/id = href_list["write"]
 		var/t =  browser_input_text(usr, "Enter what you want to write:", "Write", multiline = TRUE)
-		if(!t || !usr.canUseTopic(src, BE_CLOSE))
+		if(!t || !usr.can_perform_action(src, NEED_DEXTERITY|NEED_LITERACY|FORBID_TELEKINESIS_REACH))
 			return
 		var/obj/item/i = usr.get_active_held_item()	//Check to see if he still got that darn pen, also check if he's using a crayon or pen.
 		if(!istype(i, /obj/item/natural/thorn))
@@ -397,11 +405,11 @@
 			else
 				info += t // Oh, he wants to edit to the end of the file, let him.
 				updateinfolinks()
-			playsound(src, 'sound/items/write.ogg', 100, FALSE)
+			playsound(src, /datum/sound_effect/writing_pen, 100, FALSE)
 			format_browse(info_links, usr)
-			update_icon_state()
+			update_appearance(UPDATE_ICON_STATE | UPDATE_NAME)
 
-/obj/item/paper/attackby(obj/item/P, mob/living/user, params)
+/obj/item/paper/attackby(obj/item/P, mob/living/user, list/modifiers)
 	if(resistance_flags & ON_FIRE)
 		return ..()
 
@@ -409,7 +417,7 @@
 		return ..()
 
 	if(P.type == /obj/item/paper) //Make a manuscript
-		if(user.get_skill_level(/datum/skill/misc/reading) <= 0)
+		if(GET_MOB_SKILL_VALUE_OLD(user, /datum/attribute/skill/educated/reading) <= 0)
 			to_chat(user, span_warning("I fumble with [src] and fail to form the manuscript!"))
 			user.changeNext_move(2 SECONDS, user.active_hand_index) //lmao
 			return
@@ -431,6 +439,8 @@
 		return
 
 	if(istype(P, /obj/item/natural/feather/infernal))
+		if(!writable)
+			return
 		if(trapped)
 			to_chat(user, span_warning("[src] is already trapped."))
 		else
@@ -438,7 +448,9 @@
 			trapped = TRUE
 
 	if(istype(P, /obj/item/natural/thorn) || istype(P, /obj/item/natural/feather))
-		if(is_blind(user))
+		if(!writable)
+			return
+		if(user.is_blind())
 			to_chat(user, span_warning("I want to write on [src], but I cannot."))
 			return
 
@@ -447,7 +459,7 @@
 			return
 		if(user.can_read(src))
 			format_browse(info_links, user)
-			update_icon_state()
+			update_appearance(UPDATE_ICON_STATE | UPDATE_NAME)
 			return
 		else
 			to_chat(user, "<span class='warning'>I can't write.</span>")
@@ -489,9 +501,6 @@
 	name = "paper scrap"
 	icon_state = "scrap"
 	slot_flags = null
-
-/obj/item/paper/crumpled/update_icon_state()
-	return
 
 /obj/item/paper/crumpled/bloody
 	icon_state = "scrap_bloodied"

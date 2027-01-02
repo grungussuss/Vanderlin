@@ -1,7 +1,11 @@
 /// Standard follower modifier for storytellers, ie. how many points they get for each follower
 #define STANDARD_FOLLOWER_MODIFIER 20
-/// Special follower modifier for Astrata, who is a default patron
-#define ASTRATA_FOLLOWER_MODIFIER STANDARD_FOLLOWER_MODIFIER - 2
+/// Lower follower modifier for special storytellers such as Astrata, who is a default patron
+#define LOWER_FOLLOWER_MODIFIER STANDARD_FOLLOWER_MODIFIER - 3
+/// Standard follower modifier for inhumen storytellers, ie. how many points they get for each follower
+#define STANDARD_INHUMEN_MODIFIER 18
+/// Lower follower modifier for special inhumen storytellers such as Zizo, who gets extra undead followers
+#define LOWER_INHUMEN_FOLLOWER_MODIFIER STANDARD_INHUMEN_MODIFIER - 3
 
 ///The storyteller datum. He operates with the SSgamemode data to run events
 /datum/storyteller
@@ -45,7 +49,7 @@
 	var/roundstart_points_variance = 15
 
 	/// Whether the storyteller guaranteed a roleset roll (antag) on roundstart. (Still needs to pass pop check)
-	var/guarantees_roundstart_roleset = TRUE
+	var/guarantees_roundstart_roleset = FALSE
 
 	/// Whether the storyteller has the distributions disabled. Important for ghost storytellers
 	var/disable_distribution = FALSE
@@ -61,15 +65,19 @@
 	///have we done roundstart checks?
 	var/roundstart_checks = FALSE
 	///prob of roundstart antag
-	var/roundstart_prob = 90
+	var/roundstart_prob = 80
 	///do we ignore ran_roundstart
 	var/ignores_roundstart = FALSE
 	///is a storyteller always able to be voted for(also does not count for the amount of storytellers to pick from)
 	var/always_votable = FALSE
 	///weight this has of being picked for random storyteller/showing up in the vote if not always_votable
 	var/weight = 0
-	/// Influence factors, which are used to calculate storyteller influence. List of lists, which looks like RELEVANT_STATS = list(point gain, max capacity)
+	/// List of all influence sets. One factor is picked from each set during initialization to create the final influence factors. Example: "Set 1" = list(STATS1 = list("points" = 0.015, "capacity" = 90), STATS2 = list("points" = 8, "capacity" = 50))
+	var/list/influence_sets = list()
+	/// Chosen influence factors, which are used to calculate storyteller influence. List of lists, which looks like RELEVANT_STATS = list(point gain, max capacity)
 	var/influence_factors = list()
+	/// Point modifier to all influence factors including the follower count, default is 1 (100%)
+	var/influence_modifier = 1
 	/// How many influence points storyteller gets for each follower
 	var/follower_modifier = STANDARD_FOLLOWER_MODIFIER
 	/// Thematic color of the storyteller, used in statistics menu
@@ -78,6 +86,15 @@
 	var/times_chosen = 0
 	/// Bonus points to the storyteller total influence
 	var/bonus_points = 0
+	/// If the storyteller is ascendant this round, that is if he reached over 100 points in rankings of the gods
+	var/ascendant = FALSE
+
+/datum/storyteller/New()
+	. = ..()
+	for(var/set_name in influence_sets)
+		var/list/current_set = influence_sets[set_name]
+		var/selected_stat = pick(current_set)
+		influence_factors[selected_stat] = current_set[selected_stat]
 
 /datum/storyteller/process()
 	if(!round_started || disable_distribution) // we are differing roundstarted ones until base roundstart so we can get cooler stuff
@@ -86,22 +103,22 @@
 	if(!guarantees_roundstart_roleset && prob(roundstart_prob) && !roundstart_checks)
 		roundstart_checks = TRUE
 
-	if(SSgamemode.current_roundstart_event && !SSgamemode.ran_roundstart && (guarantees_roundstart_roleset || roundstart_checks))
-		buy_event(SSgamemode.current_roundstart_event, EVENT_TRACK_CHARACTER_INJECTION, TRUE)
-		if(EVENT_TRACK_CHARACTER_INJECTION in SSgamemode.forced_next_events)
-			SSgamemode.forced_next_events[EVENT_TRACK_CHARACTER_INJECTION] = null
-			SSgamemode.forced_next_events -= EVENT_TRACK_CHARACTER_INJECTION
+	if(roundstart_checks && SSgamemode.can_run_roundstart && !SSgamemode.ran_roundstart && SSgamemode.current_roundstart_event)
+		if(SSgamemode.current_roundstart_event.canSpawnEvent(get_active_player_count(afk_check = 1)))
+			buy_event(SSgamemode.current_roundstart_event, EVENT_TRACK_CHARACTER_INJECTION)
+			if(EVENT_TRACK_CHARACTER_INJECTION in SSgamemode.forced_next_events)
+				SSgamemode.forced_next_events[EVENT_TRACK_CHARACTER_INJECTION] = null
+				SSgamemode.forced_next_events -= EVENT_TRACK_CHARACTER_INJECTION
+			log_storyteller("Running SSgamemode.current_roundstart_event\[[SSgamemode.current_roundstart_event]\]")
+			SSgamemode.ran_roundstart = TRUE
 
-		log_storyteller("Running SSgamemode.current_roundstart_event\[[SSgamemode.current_roundstart_event]\]")
-		SSgamemode.ran_roundstart = TRUE
-
-	add_points(1)
+	add_points()
 	handle_tracks()
 
 /// Add points to all tracks while respecting the multipliers.
-/datum/storyteller/proc/add_points(seconds_per_tick)
+/datum/storyteller/proc/add_points()
 	var/datum/controller/subsystem/gamemode/mode = SSgamemode
-	var/base_point = EVENT_POINT_GAINED_PER_SECOND * seconds_per_tick * mode.event_frequency_multiplier
+	var/base_point = EVENT_POINT_GAINED_PER_SECOND * mode.event_frequency_multiplier
 	for(var/track in mode.event_track_points)
 		if(track == EVENT_TRACK_OMENS)
 			if(!length(GLOB.badomens))
@@ -138,7 +155,7 @@
 		mode.update_crew_infos()
 		var/pop_required = mode.min_pop_thresholds[track]
 		if(mode.active_players < pop_required)
-			message_admins("Storyteller failed to pick an event for track of [track] due to insufficient population. (required: [pop_required] active pop for [track]. Current: [mode.active_players])")
+			message_admins("Storyteller [mode.current_storyteller.name] failed to pick an event for track of [track] due to insufficient population. (required: [pop_required] active pop for [track]. Current: [mode.active_players])")
 			mode.event_track_points[track] *= TRACK_FAIL_POINT_PENALTY_MULTIPLIER
 			return
 		calculate_weights(track)
@@ -146,7 +163,7 @@
 		// Determine which events are valid to pick
 		for(var/datum/round_event_control/event as anything in mode.event_pools[track])
 			var/players_amt = get_active_player_count(alive_check = TRUE, afk_check = TRUE, human_check = TRUE)
-			if(forced)
+			if(forced && SSticker.HasRoundStarted())
 				if(QDELETED(event))
 					message_admins("[event.name] was deleted!")
 					continue
@@ -158,7 +175,7 @@
 				valid_events[event] = round(event.calculated_weight * 10) //multiply weight by 10 to get first decimal value
 		///If we didn't get any events, remove the points inform admins and dont do anything
 		if(!length(valid_events))
-			message_admins("Storyteller failed to pick an event for track of [track].")
+			message_admins("Storyteller [mode.current_storyteller.name] failed to pick an event for track of [track].")
 			mode.event_track_points[track] *= TRACK_FAIL_POINT_PENALTY_MULTIPLIER
 			return
 		picked_event = pickweight(valid_events)
@@ -167,12 +184,12 @@
 				var/added_string = ""
 				for(var/datum/round_event_control/item as anything in valid_events)
 					added_string += "[item.name]:[valid_events[item]]; "
-				stack_trace("WARNING: Storyteller picked a null from event pool, defaulting to option 1, look at weights:[added_string]")
+				stack_trace("WARNING: Storyteller [mode.current_storyteller.name] picked a null from event pool, defaulting to option 1, look at weights:[added_string]")
 				shuffle_inplace(valid_events)
 				picked_event = valid_events[1]
 			else
-				message_admins("WARNING: Storyteller picked a null from event pool. Aborting event roll.")
-				stack_trace("WARNING: Storyteller picked a null from event pool.")
+				message_admins("WARNING: Storyteller [mode.current_storyteller.name] picked a null from event pool. Aborting event roll.")
+				stack_trace("WARNING: Storyteller [mode.current_storyteller.name] picked a null from event pool.")
 				SSgamemode.event_track_points[track] = 0
 				return
 	buy_event(picked_event, track, are_forced)
@@ -204,16 +221,16 @@
 	if(!bought_event.roundstart)
 		total_cost *= (1 + (rand(-cost_variance, cost_variance)/100)) //Apply cost variance if not roundstart event
 	mode.event_track_points[track] = max(mode.event_track_points[track] - total_cost, 0)
-	message_admins("Storyteller purchased and triggered [bought_event] event, on [track] track, for [total_cost] cost.")
+	message_admins("Storyteller [mode.current_storyteller.name] purchased and triggered [bought_event] event, on [track] track, for [total_cost] cost.")
 	if(bought_event.roundstart)
 		SSgamemode.ran_roundstart = TRUE
 		SSgamemode.current_roundstart_event = bought_event
 		mode.TriggerEvent(bought_event, forced)
 	else
 		if(track == EVENT_TRACK_OMENS)
-			mode.schedule_event(bought_event, 3 MINUTES, total_cost, _forced = forced, omen = TRUE)
+			mode.schedule_event(bought_event, 2 MINUTES, total_cost, _forced = forced, omen = TRUE)
 		else
-			mode.schedule_event(bought_event, 3 MINUTES, total_cost, _forced = forced)
+			mode.schedule_event(bought_event, 2 MINUTES, total_cost, _forced = forced)
 	SSgamemode.triggered_round_events |= bought_event.name
 
 /// Calculates the weights of the events from a passed track.

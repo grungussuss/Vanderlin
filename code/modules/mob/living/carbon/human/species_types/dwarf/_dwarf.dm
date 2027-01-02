@@ -3,9 +3,18 @@
 
 /datum/species/dwarf
 	name = "Dwarfb"
-	id = "dwarf"
-	max_age = 200
-	changesource_flags = MIRROR_BADMIN | WABBAJACK | MIRROR_MAGIC | MIRROR_PRIDE | RACE_SWAP | SLIME_EXTRACT
+	id = SPEC_ID_DWARF
+	selectable_accents = list(
+		ACCENT_DWARF,
+		ACCENT_OSSLAND,
+		ACCENT_GRENZ,
+		ACCENT_NONE
+	)
+	default_accent = ACCENT_DWARF
+	changesource_flags = WABBAJACK
+	exotic_bloodtype = /datum/blood_type/human/dwarf
+	meat = list(/obj/item/reagent_containers/food/snacks/meat/fatty/dwarf = 1, /obj/item/reagent_containers/food/snacks/fat = 0.25, /obj/item/reagent_containers/food/snacks/meat/steak/human = 0.5)
+
 	bodypart_features = list(
 		/datum/bodypart_feature/hair/head,
 		/datum/bodypart_feature/hair/facial,
@@ -13,7 +22,6 @@
 
 /datum/species/dwarf/on_species_gain(mob/living/carbon/C, datum/species/old_species)
 	..()
-	RegisterSignal(C, COMSIG_MOB_SAY, PROC_REF(handle_speech))
 	C.grant_language(/datum/language/common)
 	C.grant_language(/datum/language/dwarvish)
 
@@ -27,26 +35,7 @@
 
 /datum/species/dwarf/on_species_loss(mob/living/carbon/C)
 	. = ..()
-	UnregisterSignal(C, COMSIG_MOB_SAY)
 	C.remove_language(/datum/language/dwarvish)
 
 /datum/species/dwarf/qualifies_for_rank(rank, list/features)
 	return TRUE
-
-/datum/species/dwarf/get_skin_list()
-	return sortList(list(
-	"skin1" = "ffe0d1",
-	"skin2" = "fcccb3"
-	))
-
-/datum/species/dwarf/get_hairc_list()
-	return sortList(list(
-	"black - nightsky" = "0a0707",
-	"brown - treebark" = "362e25",
-	"blonde - moonlight" = "dfc999",
-	"red - autumn" = "a34332"
-	))
-
-/datum/species/dwarf/get_native_language()
-	return "Dwarfish"
-

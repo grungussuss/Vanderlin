@@ -1,20 +1,3 @@
-
-/obj/item/organ/ears/elf
-	name = "elf ears"
-	accessory_type = /datum/sprite_accessory/ears/elf
-
-/obj/item/organ/ears/elfw
-	name = "wood elf ears"
-	accessory_type = /datum/sprite_accessory/ears/elfw
-
-/obj/item/organ/ears/tiefling
-	name = "tiefling ears"
-	accessory_type = /datum/sprite_accessory/ears
-
-/obj/item/organ/ears/halforc
-	name = "halforc ears"
-	accessory_type = /datum/sprite_accessory/ears/elf
-
 /datum/customizer/organ/ears
 	name = "Ears"
 	abstract_type = /datum/customizer/organ/ears
@@ -28,10 +11,14 @@
 
 /datum/customizer_choice/organ/ears/elf
 	name = "Elf Ears"
-	organ_type = /obj/item/organ/ears
+	organ_type = /obj/item/organ/ears/elf
 	sprite_accessories = list(
 		/datum/sprite_accessory/ears/elf,
-		/datum/sprite_accessory/ears/elfw)
+		/datum/sprite_accessory/ears/elfw,
+		/datum/sprite_accessory/ears/elftw,
+		/datum/sprite_accessory/ears/elfww,
+		/datum/sprite_accessory/ears/elfwww,
+		/datum/sprite_accessory/ears/elfttw)
 
 /datum/customizer/organ/ears/elf
 	customizer_choices = list(/datum/customizer_choice/organ/ears/elf)
@@ -43,10 +30,17 @@
 
 /datum/customizer_choice/organ/ears/halforc
 	name = "Half-Orc Ears"
-	organ_type = /obj/item/organ/ears
+	organ_type = /obj/item/organ/ears/elf
 	sprite_accessories = list(
 		/datum/sprite_accessory/ears/elf,
 		/datum/sprite_accessory/ears/elfw,
+		/datum/sprite_accessory/ears/elftw,
+		/datum/sprite_accessory/ears/elfww,
+		/datum/sprite_accessory/ears/elfwww,
+		/datum/sprite_accessory/ears/elfttw,
+		/datum/sprite_accessory/ears/goblin,
+		/datum/sprite_accessory/ears/goblin_alt,
+		/datum/sprite_accessory/ears/goblin_small,
 		)
 
 /datum/customizer/organ/ears/tiefling
@@ -55,14 +49,15 @@
 
 /datum/customizer_choice/organ/ears/tiefling
 	name = "Tiefling Ears"
-	organ_type = /obj/item/organ/ears
+	organ_type = /obj/item/organ/ears/elf
 	sprite_accessories = list(
 		/datum/sprite_accessory/ears/elf,
 		/datum/sprite_accessory/ears/elfw,
+		/datum/sprite_accessory/ears/elftw,
+		/datum/sprite_accessory/ears/elfww,
+		/datum/sprite_accessory/ears/elfwww,
+		/datum/sprite_accessory/ears/elfttw
 		)
-
-/obj/item/organ/ears/anthro
-	name = "wild-kin ears"
 
 /datum/customizer/organ/ears/anthro
 	customizer_choices = list(/datum/customizer_choice/organ/ears/anthro)
@@ -73,6 +68,7 @@
 	name = "Wild-Kin Ears"
 	organ_type = /obj/item/organ/ears/anthro
 	generic_random_pick = TRUE
+	allows_accessory_color_customization = TRUE
 	sprite_accessories = list(
 		/datum/sprite_accessory/ears/cat,
 		/datum/sprite_accessory/ears/axolotl,
@@ -134,6 +130,7 @@
 	name = "Hollow-Kin Ears"
 	organ_type = /obj/item/organ/ears
 	generic_random_pick = TRUE
+	allows_accessory_color_customization = TRUE
 	sprite_accessories = list(
 		/datum/sprite_accessory/ears/cat,				//Quality control ; Will not be re-added until sprite touchup. -Remains in with Ook request.
 //		/datum/sprite_accessory/ears/axolotl,  			QC

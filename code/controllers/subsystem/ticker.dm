@@ -1,8 +1,8 @@
 #define ROUND_START_MUSIC_LIST "strings/round_start_sounds.txt"
+#define SS_TICKER_TRAIT "SS_Ticker"
 
 /proc/low_memory_force_start()
-	for(var/i in GLOB.new_player_list)
-		var/mob/dead/new_player/player = i
+	for(var/mob/dead/new_player/player as anything in GLOB.new_player_list)
 		player.ready = PLAYER_READY_TO_PLAY
 
 	SSticker.start_immediately = TRUE
@@ -41,13 +41,8 @@ SUBSYSTEM_DEF(ticker)
 	var/timeLeft						//pregame timer
 	var/start_at
 	var/timeDelayAdd = 120
-	//576000 dusk
-	//376000 day
-	var/gametime_offset = 288001		//Deciseconds to add to world.time for station time.
-	var/station_time_rate_multiplier = 40		//factor of station time progressal vs real time.
-	var/time_until_vote = 135 MINUTES
-	var/last_vote_time = null
-	var/firstvote = TRUE
+	var/gametime_offset = 6 HOURS + 1		//Deciseconds to add to world.time for station time.
+	var/station_time_rate_multiplier = 45	//factor of station time progressal vs real time.
 
 	var/totalPlayers = 0					//used for pregame stats on statpanel
 	var/totalPlayersReady = 0				//used for pregame stats on statpanel
@@ -74,20 +69,39 @@ SUBSYSTEM_DEF(ticker)
 	var/end_state = "undefined"
 	var/job_change_locked = FALSE
 	var/list/royals_readied = list()
-	var/rulertype = "Monarch" // reports whether king or queen rules
-	var/rulermob = null // reports what the ruling mob is.
+	/// reports what the ruling mob is.
+	var/mob/living/carbon/human/rulermob = null
 	/// The appointed regent mob
-	var/regent_mob = null
-	var/failedstarts = 0
+	var/mob/living/carbon/human/regent_mob = null
+	var/vote_started = FALSE
+	var/voting = FALSE
+	var/pre_vote = 0
 	var/list/manualmodes = list()
 
 	var/end_party = FALSE
 	var/last_lobby = 0
 	var/reboot_anyway
-	var/round_end = FALSE
 
 	var/next_lord_check = 0
 	var/missing_lord_time = 0
+
+	var/last_bot_update = 0
+
+	var/list/no_ruler_lines = list(
+		"Set a Ruler to 'high' in your class preferences to start the game!",
+		"PLAY Ruler NOW!", "A Ruler is required to start.",
+		"Pray for a Ruler.", "One day, there will be a Ruler.",
+		"Just try playing Ruler.", "If you don't play Ruler, the game will never start.",
+		"We need at least one Ruler to start the game.",
+		"We're waiting for you to pick Ruler to start.",
+		"Still no Ruler is readied..",
+		"I'm going to lose my mind if we don't get a Ruler readied up.",
+		"No. The game will not start because there is no Ruler.",
+		"What's the point of Vanderlin without a Ruler?"
+	)
+
+	/// ID of round reboot timer, if it exists
+	var/reboot_timer = null
 
 /datum/controller/subsystem/ticker/Initialize(timeofday)
 	load_mode()
@@ -112,7 +126,7 @@ SUBSYSTEM_DEF(ticker)
 	var/use_rare_music = prob(1)
 
 	for(var/S in provisional_title_music)
-		var/lower = lowertext(S)
+		var/lower = LOWER_TEXT(S)
 		var/list/L = splittext(lower,"+")
 		switch(L.len)
 			if(3) //rare+MAP+sound.ogg or MAP+rare.sound.ogg -- Rare Map-specific sounds
@@ -136,18 +150,18 @@ SUBSYSTEM_DEF(ticker)
 	for(var/S in music)
 		var/list/L = splittext(S,".")
 		if(L.len >= 2)
-			var/ext = lowertext(L[L.len]) //pick the real extension, no 'honk.ogg.exe' nonsense here
+			var/ext = LOWER_TEXT(L[L.len]) //pick the real extension, no 'honk.ogg.exe' nonsense here
 			if(byond_sound_formats[ext])
 				continue
 		music -= S
 
 	if(isemptylist(music))
-		music = world.file2list(ROUND_START_MUSIC_LIST, "\n")
+		music = file2list(ROUND_START_MUSIC_LIST, "\n")
 		login_music = pick(music)
 	else
 		login_music = "[global.config.directory]/title_music/sounds/[pick(music)]"
 
-	login_music = pick('sound/music/title.ogg','sound/music/title2.ogg','sound/music/title3.ogg')
+	login_music = pick('sound/music/title.ogg','sound/music/title2.ogg', 'sound/music/title3.ogg','sound/music/title4.ogg', 'sound/music/title5.ogg')
 
 	start_at = world.time + (CONFIG_GET(number/lobby_countdown) * 10)
 	if(CONFIG_GET(flag/randomize_shift_time))
@@ -166,8 +180,7 @@ SUBSYSTEM_DEF(ticker)
 			for(var/client/C in GLOB.clients)
 				window_flash(C, ignorepref = TRUE) //let them know lobby has opened up.
 			current_state = GAME_STATE_PREGAME
-			//Everyone who wants to be an observer is now spawned
-			create_observers()
+			SEND_SIGNAL(src, COMSIG_TICKER_ENTER_PREGAME)
 			fire()
 		if(GAME_STATE_PREGAME)
 			//lobby stats for statpanels
@@ -175,11 +188,11 @@ SUBSYSTEM_DEF(ticker)
 				timeLeft = max(0,start_at - world.time)
 			totalPlayers = LAZYLEN(GLOB.new_player_list)
 			totalPlayersReady = 0
-			for(var/i in GLOB.new_player_list)
-				var/mob/dead/new_player/player = i
+			for(var/mob/dead/new_player/player as anything in GLOB.new_player_list)
 				if(player.ready == PLAYER_READY_TO_PLAY)
 					++totalPlayersReady
 
+			readying_update_scale_job()
 			if(start_immediately)
 				timeLeft = 0
 
@@ -200,6 +213,7 @@ SUBSYSTEM_DEF(ticker)
 					Master.SetRunLevel(RUNLEVEL_LOBBY)
 				else
 					send2chat(new /datum/tgs_message_content("New round starting on Vanderlin!"), CONFIG_GET(string/chat_announce_new_game))
+					SEND_SIGNAL(src, COMSIG_TICKER_ENTER_SETTING_UP)
 					current_state = GAME_STATE_SETTING_UP
 					Master.SetRunLevel(RUNLEVEL_SETUP)
 					if(start_immediately)
@@ -212,6 +226,7 @@ SUBSYSTEM_DEF(ticker)
 				start_at = world.time + timeDelayAdd
 				timeLeft = null
 				Master.SetRunLevel(RUNLEVEL_LOBBY)
+				SEND_SIGNAL(src, COMSIG_TICKER_ERROR_SETTING_UP)
 
 		if(GAME_STATE_PLAYING)
 			check_queue()
@@ -225,67 +240,101 @@ SUBSYSTEM_DEF(ticker)
 				toggle_dooc(TRUE)
 				declare_completion(force_ending)
 				Master.SetRunLevel(RUNLEVEL_POSTGAME)
-			if(firstvote)
-				if(world.time > round_start_time + time_until_vote)
-					SSvote.initiate_vote("endround", "The Gods")
-					time_until_vote = 40 MINUTES
-					last_vote_time = world.time
-					firstvote = FALSE
-			else
-				if(world.time > last_vote_time + time_until_vote)
-					SSvote.initiate_vote("endround", "The Gods")
+			if(SSgamemode.roundvoteend)
+				return
 
-/datum/controller/subsystem/ticker
-	var/last_bot_update = 0
+/datum/controller/subsystem/ticker/proc/readying_update_scale_job()
+
+	//Get ALL town jobs
+	var/list/town_jobs = list()
+	for(var/datum/job/J as anything in SSjob.joinable_occupations)
+		if(FACTION_TOWN in J.factions)
+			town_jobs += J.title
+
+	//Now find players who readied with HIGH preference on those town jobs
+	var/list/town_ready = list()
+
+	for(var/mob/dead/new_player/player in GLOB.player_list)
+		if(!player || !player.client)
+			continue
+
+		if(player.ready != PLAYER_READY_TO_PLAY)
+			continue
+
+		//Loop through each job the player has set to HIGH
+		for(var/job_name in player.client.prefs.job_preferences)
+			if(player.client.prefs.job_preferences[job_name] != JP_HIGH)
+				continue
+
+			//Only count if it is a town job
+			if(!(job_name in town_jobs))
+				continue
+
+			//Check job availability rules
+			if(player.client.prefs.lastclass == job_name)
+				if (player.IsJobUnavailable(job_name) != JOB_AVAILABLE)
+					continue
+
+			//Add to the list
+			town_ready += job_name
+
+	var/ready_town_count = length(town_ready)
+
+	for(var/datum/job/job_to_set in SSjob.joinable_occupations)
+		if(job_to_set.enabled && job_to_set.scales)
+			job_to_set.set_spawn_and_total_positions(ready_town_count)
+
 
 /datum/controller/subsystem/ticker/proc/checkreqroles()
 	var/list/readied_jobs = list()
-	var/list/required_jobs = list("Monarch")
+	var/list/required_jobs = list(JOB_MONARCH)
 #ifdef TESTING
 	required_jobs = list()
-	readied_jobs = list("Monarch")
+	readied_jobs = list(JOB_MONARCH)
 #endif
-	for(var/V in required_jobs)
+	for(var/needed_job in required_jobs)
 		for(var/mob/dead/new_player/player in GLOB.player_list)
 			if(!player || !player.client)
 				stack_trace("somehow [player] doesn't have a client, wtf?")
 				continue
-			if(player.client.prefs.job_preferences[V] == JP_HIGH)
+			if(player.client.prefs.job_preferences[needed_job] == JP_HIGH)
 				if(player.ready == PLAYER_READY_TO_PLAY)
-					if(player.client.prefs.lastclass == V)
-						if(player.IsJobUnavailable(V) != JOB_AVAILABLE)
-							to_chat(player, "<span class='warning'>You cannot be [V] and thus are not considered.</span>")
-							continue
-					readied_jobs.Add(V)
+					var/job_status = player.IsJobUnavailable(needed_job, ignore_slots = TRUE)
+					if(job_status != JOB_AVAILABLE)
+						to_chat(player, span_warning("You cannot be [needed_job] and thus are not considered."))
+						message_admins("JOB ERROR: [key_name(player)] is unable to be [needed_job], Error [job_status]!")
+						continue
+					readied_jobs.Add(needed_job)
 
-	if(("Monarch" in readied_jobs) || start_immediately == TRUE) //start_immediately triggers when the world is doing a test run or an admin hits start now, we don't need to check for king
-		rulertype = "Monarch"
-	else
-		var/list/stuffy = list("Set a Ruler to 'high' in your class preferences to start the game!", "PLAY Ruler NOW!", "A Ruler is required to start.", "Pray for a Ruler.", "One day, there will be a Ruler.", "Just try playing Ruler.", "If you don't play Ruler, the game will never start.", "We need at least one Ruler to start the game.", "We're waiting for you to pick Ruler to start.", "Still no Ruler is readied..", "I'm going to lose my mind if we don't get a Ruler readied up.","No. The game will not start because there is no Ruler.","What's the point of Vanderlin without a Ruler?")
-		to_chat(world, "<span class='purple'>[pick(stuffy)]</span>")
-		return FALSE
+	if(CONFIG_GET(flag/ruler_required) && !vote_started)
+		if(pre_vote > 4 && !voting)
+			voting = TRUE
+			SSvote.initiate_vote("norulervote", "The Gods", TRUE)
+		if(!((JOB_MONARCH in readied_jobs) || (start_immediately == TRUE))) //start_immediately triggers when the world is doing a test run or an admin hits start now, we don't need to check for king
+			to_chat(world, span_purple("[pick(no_ruler_lines)]"))
+			if(!voting)
+				pre_vote++
+			return FALSE
 
 	job_change_locked = TRUE
 	return TRUE
 
 /datum/controller/subsystem/ticker/proc/setup()
-	message_admins("<span class='boldannounce'>Starting game...</span>")
+	message_admins(span_boldannounce("Starting game..."))
 	var/init_start = world.timeofday
 
 	CHECK_TICK
-	//Configure mode and assign player to special mode stuff
-	var/can_continue = 0
+
+	// Vessel assignment happens first, removes those players from the pool
+	assign_vessel_players()
 
 	CHECK_TICK
 
-	can_continue =	SSgamemode.pre_setup()
-
+	var/can_continue = SSgamemode.pre_setup()
 	CHECK_TICK
 
-	can_continue = can_continue && SSjob.DivideOccupations(list()) 				//Distribute jobs
+	can_continue = can_continue && SSjob.DivideOccupations(list())				//Distribute jobs
 	CHECK_TICK
-
-
 
 	log_game("GAME SETUP: Divide Occupations success")
 
@@ -295,7 +344,6 @@ SUBSYSTEM_DEF(ticker)
 		toggle_ooc(FALSE) // Turn it off
 
 	CHECK_TICK
-	GLOB.start_landmarks_list = shuffle(GLOB.start_landmarks_list) //Shuffle the order of spawn points so they dont always predictably spawn bottom-up and right-to-left
 
 	create_characters() //Create player characters
 	log_game("GAME SETUP: create characters success")
@@ -305,9 +353,12 @@ SUBSYSTEM_DEF(ticker)
 	log_game("GAME SETUP: equip characters success")
 	transfer_characters()	//transfer keys to the new mobs
 	log_game("GAME SETUP: transfer characters success")
+	SSrelations.run_rival_matchmaking()
+	log_game("GAME SETUP: rival matchmaking success")
+	SSrelations.spread_gossip()
+	log_game("GAME SETUP: gossip spreading success")
 
-	for(var/I in round_start_events)
-		var/datum/callback/cb = I
+	for(var/datum/callback/cb as anything in round_start_events)
 		cb.InvokeAsync()
 
 	log_game("GAME SETUP: round start events success")
@@ -315,25 +366,35 @@ SUBSYSTEM_DEF(ticker)
 	CHECK_TICK
 
 	log_game("GAME SETUP: Game start took [(world.timeofday - init_start)/10]s")
+	message_admins("GAME SETUP: Game start took [(world.timeofday - init_start)/10]s")
+
 	round_start_time = world.time
 	SEND_SIGNAL(src, COMSIG_TICKER_ROUND_STARTING, world.time)
 	round_start_irl = REALTIMEOFDAY
 
-	INVOKE_ASYNC(SSdbcore, /datum/controller/subsystem/dbcore/proc/SetRoundStart)
+	INVOKE_ASYNC(SSdbcore, TYPE_PROC_REF(/datum/controller/subsystem/dbcore, SetRoundStart))
 
-	message_admins("<span class='notice'><B>Welcome to [station_name()], enjoy your stay!</B></span>")
+	message_admins(span_boldnotice("Welcome to [SSmapping.config.map_name]!"))
+	addtimer(CALLBACK(src, PROC_REF(revoke_antag_perms)), 3 MINUTES)
 
 	for(var/client/C in GLOB.clients)
+		if(!C?.mob)
+			continue
 		if(C.mob == SSticker.rulermob)
 			C.mob.playsound_local(C.mob, 'sound/misc/royal_roundstart.ogg', 100, FALSE)
 		else
 			C.mob.playsound_local(C.mob, 'sound/misc/roundstart.ogg', 100, FALSE)
 
-//	SEND_SOUND(world, sound('sound/misc/roundstart.ogg'))
+	for(var/datum_type in SStriumphs.communal_pools)
+		var/datum/triumph_buy/communal/preround/triumph_buy_preround = locate(datum_type) in SStriumphs.triumph_buy_datums
+		if(triumph_buy_preround && istype(triumph_buy_preround))
+			triumph_buy_preround.check_refund()
+
 	current_state = GAME_STATE_PLAYING
 
-
 	Master.SetRunLevel(RUNLEVEL_GAME)
+
+// only reason I haven't removed this is we could use this.
 /*
 	if(SSevents.holidays)
 		to_chat(world, "<span class='notice'>and...</span>")
@@ -341,11 +402,68 @@ SUBSYSTEM_DEF(ticker)
 			var/datum/holiday/holiday = SSevents.holidays[holidayname]
 			to_chat(world, "<h4>[holiday.greet()]</h4>")
 */
+
 	PostSetup()
-	INVOKE_ASYNC(world, TYPE_PROC_REF(/world, flush_byond_tracy))
+
 	log_game("GAME SETUP: postsetup success")
 
 	return TRUE
+
+/datum/controller/subsystem/ticker/proc/assign_vessel_players()
+	var/list/vessel_candidates = list()
+
+	for(var/mob/dead/new_player/player in GLOB.new_player_list)
+		if(!player?.client)
+			continue
+		if(player.ready != PLAYER_READY_TO_PLAY)
+			continue
+		for(var/id in GLOB.vessel_ids)
+			if(!(id in player.client.prefs.be_special))
+				continue
+			if(!player.client.is_whitelisted(id))
+				continue
+			if(player.client.prefs.job_preferences[JOB_MONARCH] == JP_HIGH)
+				continue
+			if(!vessel_candidates[id])
+				vessel_candidates[id] = list()
+			vessel_candidates[id] += player
+			break
+
+	for(var/id in vessel_candidates)
+		var/list/vessel_mobs = GLOB.active_ghost_vessels[id]
+		if(!length(vessel_mobs))
+			continue
+
+		// Build weighted list using boost system, respecting vessel_id
+		var/list/weighted_players = list()
+		for(var/mob/dead/new_player/player in vessel_candidates[id])
+			var/player_weight = 1
+			for(var/datum/job_priority_boost/boost in SSjob.get_player_boosts(player))
+				if(boost.can_boost_vessel(id))
+					player_weight += boost.boost_amount
+			weighted_players[player] = player_weight
+
+		while(length(weighted_players) && length(vessel_mobs))
+			var/mob/dead/new_player/player = pickweight(weighted_players)
+			weighted_players -= player
+
+			var/mob/living/carbon/human/vessel_mob = pick(vessel_mobs)
+			var/datum/component/ghost_vessel/gc = vessel_mob.GetComponent(/datum/component/ghost_vessel)
+			if(!gc)
+				vessel_mobs -= vessel_mob
+				continue
+
+			// Consume the first applicable boost, same as DO does
+			for(var/datum/job_priority_boost/boost in SSjob.get_player_boosts(player))
+				if(boost.can_boost_vessel(id))
+					boost.use_boost()
+					break
+
+			player.stop_sound_channel(CHANNEL_LOBBYMUSIC)
+			INVOKE_ASYNC(gc, TYPE_PROC_REF(/datum/component/ghost_vessel, possess_vessel), player)
+			vessel_mobs -= vessel_mob
+			GLOB.new_player_list -= player
+			log_game("Assigned [player.ckey] to vessel '[id]' ([vessel_mob.name])")
 
 /datum/controller/subsystem/ticker/proc/PostSetup()
 	set waitfor = FALSE
@@ -357,15 +475,15 @@ SUBSYSTEM_DEF(ticker)
 
 	job_change_locked = FALSE
 
-//	setup_hell()
-	SStriumphs.fire_on_PostSetup()
-	for(var/i in GLOB.start_landmarks_list)
-		var/obj/effect/landmark/start/S = i
-		if(istype(S))							//we can not runtime here. not in this important of a proc.
-			S.after_round_start()
-		else
-			stack_trace("[S] [S.type] found in start landmarks list, which isn't a start landmark!")
+	for(var/obj/effect/landmark/start/S as anything in GLOB.roundstart_landmarks)
+		if(!istype(S))//we can not runtime here. not in this important of a proc.
+			stack_trace("[S] [S.type] found in roundstart landmarks list, which isn't a start landmark!")
 
+	for(var/obj/effect/landmark/start/S as anything in GLOB.latejoin_landmarks)
+		if(!istype(S))//we can not runtime here. not in this important of a proc.
+			stack_trace("[S] [S.type] found in latejoin landmarks list, which isn't a latejoin landmark!")
+
+	SSgamemode.refresh_alive_stats(first_post_roundstart_check = TRUE)
 
 //These callbacks will fire after roundstart key transfer
 /datum/controller/subsystem/ticker/proc/OnRoundstart(datum/callback/cb)
@@ -374,52 +492,26 @@ SUBSYSTEM_DEF(ticker)
 	else
 		cb.InvokeAsync()
 
-//These callbacks will fire before roundend report
-/datum/controller/subsystem/ticker/proc/OnRoundend(datum/callback/cb)
-	if(current_state >= GAME_STATE_FINISHED)
-		cb.InvokeAsync()
-	else
-		LAZYADD(round_end_events, cb)
-
-/datum/controller/subsystem/ticker/proc/station_explosion_detonation(atom/bomb)
-	if(bomb)	//BOOM
-		var/turf/epi = bomb.loc
-		qdel(bomb)
-		if(epi)
-			explosion(epi, 0, 256, 512, 0, TRUE, TRUE, 0, TRUE)
-
 /datum/controller/subsystem/ticker/proc/create_characters()
 	for(var/mob/dead/new_player/player as anything in GLOB.new_player_list)
 		if(!player)
-			message_admins("THERES A FUCKING NULL IN THE NEW_PLAYER_LIST, REPORT IT TO STONEKEEP DEVELOPMENT STAFF NOW!")
+			stack_trace("There is a null in the player list, report it to the developers!")
+			message_admins("There is a null in the player list, report it to the developers!")
 			continue
 		if(!player.mind)
-			message_admins("THERES A MIND LACKING PLAYER IN THE NEW_PLAYER_LIST, REPORT IT TO STONEKEEP DEVELOPMENT STAFF NOW!")
+			stack_trace("There is a mind lacking a player in the new_player_list, report it to the developers!")
+			message_admins("There is a mind lacking a player in the new_player_list, report it to the developers!")
 			continue
 		if(player.ready == PLAYER_READY_TO_PLAY)
 			GLOB.joined_player_list += player.ckey
 			var/atom/destination = player.mind.assigned_role.get_roundstart_spawn_point()
 			if(!destination) // Failed to fetch a proper roundstart location, won't be going anywhere.
-				player.new_player_panel()
 				continue
 			player.create_character(destination)
-		else
-			player.new_player_panel()
 		CHECK_TICK
 
-/datum/controller/subsystem/ticker/proc/select_ruler()
-	switch(rulertype)
-		if("Monarch")
-			for(var/mob/living/carbon/human/K as anything in GLOB.human_list)
-				if(istype(K, /mob/living/carbon/human/dummy))
-					continue
-				if(K.job == "Monarch")
-					rulermob = K
-					return
-
 /datum/controller/subsystem/ticker/proc/collect_minds()
-	for(var/i in GLOB.new_player_list)
-		var/mob/dead/new_player/P = i
+	for(var/mob/dead/new_player/P as anything in GLOB.new_player_list)
 		if(P.new_character && P.new_character.mind)
 			SSticker.minds += P.new_character.mind
 		CHECK_TICK
@@ -434,40 +526,40 @@ SUBSYSTEM_DEF(ticker)
 			CHECK_TICK
 			continue
 		var/datum/job/player_assigned_role = new_player_living.mind.assigned_role
-		//if(ishuman(new_player_living) && CONFIG_GET(flag/roundstart_traits)) // for quirks
 		if(player_assigned_role.job_flags & JOB_EQUIP_RANK)
 			SSjob.EquipRank(new_player_living, player_assigned_role, new_player_mob.client)
 		CHECK_TICK
 
 /datum/controller/subsystem/ticker/proc/transfer_characters()
 	var/list/livings = list()
-	for(var/i in GLOB.new_player_list)
-		var/mob/dead/new_player/player = i
+	for(var/mob/dead/new_player/player as anything in GLOB.new_player_list)
 		var/mob/living = player.transfer_character()
-		if(living)
-			qdel(player)
-			living.notransform = TRUE
-			livings += living
-			GLOB.character_ckey_list[living.real_name] = living.ckey
-		if(ishuman(living))
-			try_apply_character_post_equipment(living)
+		if(!living)
+			continue
 
-	if(livings.len)
+		qdel(player)
+		ADD_TRAIT(living, TRAIT_NO_TRANSFORM, SS_TICKER_TRAIT)
+		livings += living
+		GLOB.character_ckey_list[living.real_name] = living.ckey
+
+		if(ishuman(living))
+			try_apply_character_post_equipment(living, living.client)
+
+	if(length(livings))
 		addtimer(CALLBACK(src, PROC_REF(release_characters), livings), 30, TIMER_CLIENT_TIME)
 
 /datum/controller/subsystem/ticker/proc/release_characters(list/livings)
-	for(var/I in livings)
-		var/mob/living/L = I
-		L.notransform = FALSE
+	for(var/mob/living/L as anything in livings)
+		REMOVE_TRAIT(L, TRAIT_NO_TRANSFORM, SS_TICKER_TRAIT)
+
 
 /datum/controller/subsystem/ticker/proc/send_tip_of_the_round()
-	return
 /*	var/m
 	if(selected_tip)
 		m = selected_tip
 	else
-		var/list/randomtips = world.file2list("strings/tips.txt")
-//		var/list/memetips = world.file2list("strings/sillytips.txt")
+		var/list/randomtips = file2list("strings/tips.txt")
+//		var/list/memetips = file2list("strings/sillytips.txt")
 //		if(randomtips.len && prob(95))
 		m = pick(randomtips)
 //		else if(memetips.len)
@@ -480,10 +572,9 @@ SUBSYSTEM_DEF(ticker)
 		return
 	var/hpc = CONFIG_GET(number/hard_popcap)
 	if(!hpc)
-		listclearnulls(queued_players)
+		list_clear_nulls(queued_players)
 		for (var/mob/dead/new_player/NP in queued_players)
-			to_chat(NP, "<span class='danger'>The alive players limit has been released!<br><a href='byond://?src=[REF(NP)];late_join=override'>[html_encode(">>Join Game<<")]</a></span>")
-			SEND_SOUND(NP, sound('sound/blank.ogg'))
+			to_chat(NP, span_danger("The alive players limit has been released!<br><a href='byond://?src=[REF(NP)];late_join=override'>[html_encode(">>Join Game<<")]</a>"))
 			NP.LateChoices()
 		queued_players.len = 0
 		queue_delay = 0
@@ -494,11 +585,10 @@ SUBSYSTEM_DEF(ticker)
 
 	switch(queue_delay)
 		if(5) //every 5 ticks check if there is a slot available
-			listclearnulls(queued_players)
+			list_clear_nulls(queued_players)
 			if(living_player_count() < hpc)
 				if(next_in_line && next_in_line.client)
 					to_chat(next_in_line, "<span class='danger'>A slot has opened! You have approximately 20 seconds to join. <a href='byond://?src=[REF(next_in_line)];late_join=override'>\>\>Join Game\<\<</a></span>")
-					SEND_SOUND(next_in_line, sound('sound/blank.ogg'))
 					next_in_line.LateChoices()
 					return
 				queued_players -= next_in_line //Client disconnected, remove he
@@ -565,52 +655,6 @@ SUBSYSTEM_DEF(ticker)
 		if(GAME_STATE_FINISHED)
 			Master.SetRunLevel(RUNLEVEL_POSTGAME)
 
-/datum/controller/subsystem/ticker/proc/send_news_report()
-	var/news_message
-	var/news_source = "Nanotrasen News Network"
-	switch(news_report)
-		if(NUKE_SYNDICATE_BASE)
-			news_message = "In a daring raid, the heroic crew of [station_name()] detonated a nuclear device in the heart of a terrorist base."
-		if(STATION_DESTROYED_NUKE)
-			news_message = "We would like to reassure all employees that the reports of a Syndicate backed nuclear attack on [station_name()] are, in fact, a hoax. Have a secure day!"
-		if(STATION_EVACUATED)
-			news_message = "The crew of [station_name()] has been evacuated amid unconfirmed reports of enemy activity."
-		if(BLOB_WIN)
-			news_message = "[station_name()] was overcome by an unknown biological outbreak, killing all crew on board. Don't let it happen to you! Remember, a clean work station is a safe work station."
-		if(BLOB_NUKE)
-			news_message = "[station_name()] is currently undergoing decontanimation after a controlled burst of radiation was used to remove a biological ooze. All employees were safely evacuated prior, and are enjoying a relaxing vacation."
-		if(BLOB_DESTROYED)
-			news_message = "[station_name()] is currently undergoing decontamination procedures after the destruction of a biological hazard. As a reminder, any crew members experiencing cramps or bloating should report immediately to security for incineration."
-		if(CULT_ESCAPE)
-			news_message = "Security Alert: A group of religious fanatics have escaped from [station_name()]."
-		if(CULT_FAILURE)
-			news_message = "Following the dismantling of a restricted cult aboard [station_name()], we would like to remind all employees that worship outside of the Chapel is strictly prohibited, and cause for termination."
-		if(CULT_SUMMON)
-			news_message = "Company officials would like to clarify that [station_name()] was scheduled to be decommissioned following meteor damage earlier this year. Earlier reports of an unknowable eldritch horror were made in error."
-		if(NUKE_MISS)
-			news_message = "The Syndicate have bungled a terrorist attack [station_name()], detonating a nuclear weapon in empty space nearby."
-		if(OPERATIVES_KILLED)
-			news_message = "Repairs to [station_name()] are underway after an elite Syndicate death squad was wiped out by the crew."
-		if(OPERATIVE_SKIRMISH)
-			news_message = "A skirmish between security forces and Syndicate agents aboard [station_name()] ended with both sides bloodied but intact."
-		if(REVS_WIN)
-			news_message = "Company officials have reassured investors that despite a union led revolt aboard [station_name()] there will be no wage increases for workers."
-		if(REVS_LOSE)
-			news_message = "[station_name()] quickly put down a misguided attempt at mutiny. Remember, unionizing is illegal!"
-		if(WIZARD_KILLED)
-			news_message = "Tensions have flared with the Space Wizard Federation following the death of one of their members aboard [station_name()]."
-		if(STATION_NUKED)
-			news_message = "[station_name()] activated its self destruct device for unknown reasons. Attempts to clone the Captain so he can be arrested and executed are underway."
-		if(CLOCK_SUMMON)
-			news_message = "The garbled messages about hailing a mouse and strange energy readings from [station_name()] have been discovered to be an ill-advised, if thorough, prank by a clown."
-		if(CLOCK_SILICONS)
-			news_message = "The project started by [station_name()] to upgrade their silicon units with advanced equipment have been largely successful, though they have thus far refused to release schematics in a violation of company policy."
-		if(CLOCK_PROSELYTIZATION)
-			news_message = "The burst of energy released near [station_name()] has been confirmed as merely a test of a new weapon. However, due to an unexpected mechanical error, their communications system has been knocked offline."
-
-	if(news_message)
-		send2otherserver(news_source, news_message,"News_Report")
-
 /datum/controller/subsystem/ticker/proc/GetTimeLeft()
 	if(isnull(SSticker.timeLeft))
 		return max(0, start_at - world.time)
@@ -621,14 +665,6 @@ SUBSYSTEM_DEF(ticker)
 		start_at = world.time + newtime
 	else
 		timeLeft = newtime
-
-//Everyone who wanted to be an observer gets made one now
-/datum/controller/subsystem/ticker/proc/create_observers()
-	for(var/i in GLOB.new_player_list)
-		var/mob/dead/new_player/player = i
-		if(player.ready == PLAYER_READY_TO_OBSERVE && player.mind)
-			//Break chain since this has a sleep input in it
-			addtimer(CALLBACK(player, TYPE_PROC_REF(/mob/dead/new_player, make_me_an_observer)), 1)
 
 /datum/controller/subsystem/ticker/proc/load_mode()
 	var/mode = trim(file2text("data/mode.txt"))
@@ -664,23 +700,10 @@ SUBSYSTEM_DEF(ticker)
 
 	var/skip_delay = check_rights()
 	if(delay_end && !skip_delay)
-		to_chat(world, span_boldannounce("A game master has delayed the round end."))
+		to_chat(world, span_boldannounce("An admin has delayed the round end."))
 		return
 
-	SStriumphs.end_triumph_saving_time()
 	to_chat(world, span_boldannounce("Rebooting World in [DisplayTimeText(delay)]. [reason]"))
-
-	round_end = TRUE
-	var/start_wait = world.time
-	UNTIL(round_end_sound_sent || (world.time - start_wait) > (delay * 2))	//don't wait forever
-	sleep(delay - (world.time - start_wait))
-
-	if(delay_end && !skip_delay)
-		to_chat(world, span_boldannounce("Reboot was cancelled by an admin."))
-		round_end = FALSE
-		return
-	if(end_string)
-		end_state = end_string
 
 	var/statspage = CONFIG_GET(string/roundstatsurl)
 	var/gamelogloc = CONFIG_GET(string/gamelogurl)
@@ -689,16 +712,44 @@ SUBSYSTEM_DEF(ticker)
 	else if(gamelogloc)
 		to_chat(world, span_info("Round logs can be located <a href=\"[gamelogloc]\">at this website!</a>"))
 
-	log_game("Rebooting World. [reason]")
+	var/start_wait = world.time
+	UNTIL(round_end_sound_sent || (world.time - start_wait) > (delay * 2)) //don't wait forever
+	reboot_timer = addtimer(CALLBACK(src, PROC_REF(reboot_callback), reason, end_string), delay - (world.time - start_wait), TIMER_STOPPABLE)
 
-	if(end_party)
-		to_chat(world, span_boldannounce("It's over!"))
-		world.Del()
-	else
-		world.Reboot()
+/datum/controller/subsystem/ticker/proc/reboot_callback(reason, end_string)
+	if(end_string)
+		end_state = end_string
+
+	SStriumphs.end_triumph_saving_time()
+
+	log_game(span_boldannounce("Rebooting World. [reason]"))
+
+	world.Reboot()
+
+/**
+ * Deletes the current reboot timer and nulls the var
+ *
+ * Arguments:
+ * * user - the user that cancelled the reboot, may be null
+ */
+/datum/controller/subsystem/ticker/proc/cancel_reboot(mob/user)
+	if(!reboot_timer)
+		to_chat(user, span_warning("There is no pending reboot!"))
+		return FALSE
+	to_chat(world, span_boldannounce("An admin has delayed the round end."))
+	deltimer(reboot_timer)
+	reboot_timer = null
+	return TRUE
 
 /datum/controller/subsystem/ticker/Shutdown()
 	save_admin_data()
 	update_everything_flag_in_db()
 
 	text2file(login_music, "data/last_round_lobby_music.txt")
+
+/datum/controller/subsystem/ticker/proc/revoke_antag_perms()
+	GLOB.midround_antag_permission = FALSE
+	message_admins("ANTAGS: Global Midround Antag Rolling now DISABLED. Antagonists will now roll according to their own settings.")
+
+#undef ROUND_START_MUSIC_LIST
+#undef SS_TICKER_TRAIT

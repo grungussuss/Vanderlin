@@ -11,30 +11,32 @@
 	slot_flags = ITEM_SLOT_SHIRT
 	body_parts_covered = CHEST|VITALS
 	prevent_crits = list(BCLASS_LASHING)
-	armor = list("blunt" = 0, "slash" = 0, "stab" = 0,  "piercing" = 0, "fire" = 0, "acid" = 0)
+	armor_type = /datum/armor/none
 
 	edelay_type = 1
 	equip_delay_self = 25
 
 	equip_sound = 'sound/foley/equip/cloak_equip.ogg'
-	pickup_sound = 'sound/foley/equip/cloak_take_off.ogg'
-	break_sound = 'sound/foley/cloth_rip.ogg'
-	drop_sound = 'sound/foley/dropsound/cloth_drop.ogg'
+	pickup_sound = /datum/sound_effect/cloth_pickup
+	break_sound = /datum/sound_effect/cloth_rip
+	drop_sound = /datum/sound_effect/cloth_drop
 
-	sewrepair = TRUE
+	sewrepair = /datum/attribute/skill/misc/sewing/mending
+	dyeable = TRUE
 	anvilrepair = null
-	smeltresult = /obj/item/ash
+	smeltresult = /obj/item/fertilizer/ash
 
 	grid_width = 64
 	grid_height = 64
-	item_weight = 3
+	item_weight = 150 GRAMS
 
 	var/fire_resist = T0C+100
 	var/blood_overlay_type = "suit"
 	var/togglename = null
+	abstract_type = /obj/item/clothing/shirt
 
-/obj/item/clothing/shirt/worn_overlays(isinhands = FALSE)
-	. = list()
+/obj/item/clothing/shirt/worn_overlays(mutable_appearance/standing, isinhands = FALSE, icon_file, dummy_block = FALSE)
+	. = ..()
 	if(!isinhands)
 		var/mob/living/carbon/human/M = loc
 		if(ishuman(M) && M.wear_pants)

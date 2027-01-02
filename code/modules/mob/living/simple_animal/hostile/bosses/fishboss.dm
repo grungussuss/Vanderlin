@@ -1,10 +1,10 @@
 /mob/living/simple_animal/hostile/boss/fishboss
 	name = "Duke of the Deep"
 	desc = "An enormous, bloated deep one, pulsating with ancient power from the abyss."
-	mob_biotypes = MOB_ORGANIC|MOB_HUMANOID
-	faction = list("deepone")
 	icon = 'icons/roguetown/mob/monster/pufferboss.dmi'
 	icon_state = "pufferman"
+	mob_biotypes = MOB_ORGANIC|MOB_HUMANOID
+	faction = list(FACTION_DEEP)
 	vision_range = 16
 	aggro_vision_range = 24
 	ranged = 1
@@ -31,10 +31,10 @@
 	base_speed = 15
 	base_fortune = 14
 	projectiletype = /obj/projectile/bullet/reusable/deepone
-	projectilesound = 'sound/combat/wooshes/punch/punchwoosh (1).ogg'
+	projectilesound = /datum/sound_effect/punchwoosh
 	patron = /datum/patron/divine/abyssor
 
-
+	animal_type = /datum/blood_type/human/triton
 	stat_attack = SOFT_CRIT
 	loot = list(/obj/item/weapon/mace/goden/deepduke)
 	ai_controller = /datum/ai_controller/fishboss
@@ -104,7 +104,7 @@
 
 	// Visual effects
 	color = phase_colors[phase_number]
-	add_filter("rage_glow", 2, list("type" = "outline", "color" = "#3366FF", "size" = phase_number))
+	add_filter("rage_glow", 2, outline_filter(phase_number, "#3366FF"))
 	playsound(src, 'sound/misc/explode/explosion.ogg', 100, TRUE) // Replace with appropriate sound
 
 	// Particle effects based on phase
@@ -160,6 +160,8 @@
 	flag = "piercing"
 	speed = 10
 
+/obj/projectile/bullet/reusable/deepone/handle_drop()
+	return
 
 /mob/living/simple_animal/hostile/boss/fishboss/death()
 	visible_message("<span class='warning'>[src] convulses violently as eldritch energy pours from its wounds! The bloated, grotesque fishman explodes in a cataclysmic shower of gore and sea water!</span>")
@@ -219,12 +221,14 @@
 	icon_state = "frozen"
 
 /datum/status_effect/abyssal_chill/on_apply()
-	owner.add_movespeed_modifier("abyssal_chill", 1.5)
+	. = ..()
+	owner.add_movespeed_modifier(MOVESPEED_ID_STATUS_EFFECT(id), multiplicative_slowdown = 1.5)
 	owner.color = "#AADDFF"
 	return TRUE
 
 /datum/status_effect/abyssal_chill/on_remove()
-	owner.remove_movespeed_modifier("abyssal_chill")
+	. = ..()
+	owner.remove_movespeed_modifier(MOVESPEED_ID_STATUS_EFFECT(id))
 	owner.color = initial(owner.color)
 
 /obj/effect/temp_visual/guardian/phase
@@ -268,4 +272,4 @@
 			icon_state = "scale"
 
 	// Add a unique glow
-	add_filter("artifact_glow", 2, list("type" = "outline", "color" = "#3366FF", "size" = 1))
+	add_filter("artifact_glow", 2, outline_filter(1, "#3366FF"))

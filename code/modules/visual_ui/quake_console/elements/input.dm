@@ -3,7 +3,7 @@
 	icon = 'icons/visual_ui/quake_console.dmi'
 	icon_state = "quake_input"
 	layer = VISUAL_UI_BUTTON
-	mouse_opacity = 1
+	mouse_opacity = MOUSE_OPACITY_ICON
 	offset_x = -190
 	offset_y = -215
 
@@ -101,7 +101,7 @@
 
 	// Input text
 	var/image/text_image = image(icon = null)
-	text_image.maptext = {"<span style='color:#00FF00;font-size:8pt;font-family:\"Pixelify Sans\";'>>[display_text]</span>"}
+	text_image.maptext = MAPTEXT_VATICANUS("<span style='color:#00FF00'>>[display_text]</span>")
 	text_image.maptext_width = 380
 	text_image.maptext_height = 32
 	text_image.maptext_x = 8
@@ -138,6 +138,8 @@
 	ctrl_down = FALSE
 	alt_down = FALSE
 	var/mob/user_mob = get_user()
+	if(!user_mob)
+		return
 	user_mob.focus = user_mob
 	if(user_mob.client)
 		user_mob.client.set_macros(skip_macro_mode = TRUE)
@@ -486,7 +488,7 @@
 					if("`") char_to_add = "~"
 					else char_to_add = uppertext(char_to_add)
 			else
-				char_to_add = lowertext(char_to_add)
+				char_to_add = LOWER_TEXT(char_to_add)
 
 		if(key == "Space")
 			char_to_add = " "
@@ -508,7 +510,6 @@
 	return FALSE
 
 /obj/abstract/visual_ui_element/console_input/Destroy()
-	deltimer(cursor_blink_timer)
 	unfocus()
 	return ..()
 

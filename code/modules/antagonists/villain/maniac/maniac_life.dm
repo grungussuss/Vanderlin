@@ -15,10 +15,8 @@
 
 
 /proc/handle_maniac_visions(mob/living/target, atom/movable/screen/fullscreen/maniac/hallucinations)
-	if(prob(4))
-		hallucinations.jumpscare(target)
 	//Random laughter
-	else if(prob(2))
+	if(prob(2))
 		var/static/list/funnies = list(
 			'sound/villain/comic1.ogg',
 			'sound/villain/comic2.ogg',
@@ -27,18 +25,17 @@
 		)
 		target.playsound_local(target, pick(funnies), vol = 100, vary = FALSE)
 
-/proc/handle_maniac_hallucinations(mob/living/target)
+/proc/handle_maniac_hallucinations(mob/living/target, modifier = 1)
 	//Chasing mob
-	if(prob(1))
+	if(prob(1 * modifier) && prob(2 * modifier))
 		INVOKE_ASYNC(target, GLOBAL_PROC_REF(handle_maniac_mob_hallucination), target)
 	//Talking objects
-	else if(prob(4))
+	else if(prob(4 * modifier))
 		INVOKE_ASYNC(target, GLOBAL_PROC_REF(handle_maniac_object_hallucination), target)
-	//Meta hallucinations
-	else if(prob(1) && prob(5))
-		INVOKE_ASYNC(target, GLOBAL_PROC_REF(handle_maniac_admin_bwoink_hallucination), target)
-	else if(prob(1) && prob(2))
-		INVOKE_ASYNC(target, GLOBAL_PROC_REF(handle_maniac_admin_ban_hallucination), target)
+	//Inner Thoughts..Or is it?
+	if(prob(5 * modifier))
+		INVOKE_ASYNC(target, GLOBAL_PROC_REF(handle_maniac_blurbs_hallucination), target)
+
 /proc/handle_maniac_object_hallucination(mob/living/target)
 	var/list/objects = list()
 	for(var/obj/object in view(target))
@@ -76,16 +73,16 @@
 		speech = pick_list_replacements("maniac.json", "dreamer_object")
 		speech = replacetext(speech, "%OWNER", "[target.real_name]")
 	var/language = target.get_random_understood_language()
-	var/message = target.compose_message(speaker, language, speech)
+	var/message = target.compose_message(speaker, language, speech, face_name=TRUE)
 	target.playsound_local(target, pick(speech_sounds), vol = 60, vary = FALSE)
-	if(target.client?.prefs?.chat_on_map)
+	if(!(target.client?.prefs?.read_preference(/datum/preference/bitwise/toggles_maptext) & DISABLE_RUNECHAT))
 		target.create_chat_message(speaker, language, speech, spans = list(target.speech_span))
 	to_chat(target, message)
 
 /proc/handle_maniac_mob_hallucination(mob/living/target)
 	if(!target.client)
 		return
-	var/mob_message = pick("It's mom!", "I have to HURRY UP!", "They are CLOSE!","They are NEAR!")
+	var/mob_message = pick("I have to HURRY UP!", "They are CLOSE!","They are NEAR!")
 	var/turf/spawning_turf
 	var/list/turf/spawning_turfs = list()
 	for(var/turf/turf in view(target))
@@ -94,9 +91,7 @@
 		spawning_turf = pick(spawning_turfs)
 	if(!spawning_turf)
 		return
-	var/mob_state = pick("mom", "shadow", "deepone")
-	if(mob_message == "It's mom!")
-		mob_state = "mom"
+	var/mob_state = pick("shadow", "deepone")
 	var/image/mob_image = image('icons/roguetown/maniac/dreamer_mobs.dmi', spawning_turf, mob_state, FLOAT_LAYER, get_dir(spawning_turf, target))
 	mob_image.plane = GAME_PLANE_UPPER
 	target.client.images += mob_image
@@ -133,7 +128,7 @@
 		return
 	if(caught_dreamer)
 		var/datum/antagonist/maniac/maniac = target.mind.has_antag_datum(/datum/antagonist/maniac)
-		target.Stun(rand(0.5, 1) SECONDS)
+		target.Stun(rand(1, 1.5) SECONDS)
 		var/pain_message = pick("NO!", "THEY GOT ME!", "AGH!")
 		to_chat(target, span_userdanger("[pain_message]"))
 		if(!maniac) //If they're a maniac, they don't freak out and get knocked down, they still get stunned.
@@ -194,30 +189,17 @@
 	sleep(disappearsecond)
 	dreamer.client?.images -= fake_floor
 
-/proc/handle_maniac_admin_bwoink_hallucination(mob/living/target)
-	var/fakemin = "Trey Liam"
-	if(length(GLOB.admin_datums))
-		var/datum/admins/badmin = GLOB.admin_datums[pick(GLOB.admin_datums)]
-		if(badmin?.owner?.key)
-			fakemin = badmin.owner.key
-	var/message = ""
-	message = pick_list_replacements("maniac.json", "dreamer_ahelp")
-	to_chat(target, "<font color='red' size='4'><b>-- Administrator private message --</b></font>")
-	to_chat(target, span_adminsay("Admin PM from-<b><span style='color: #0b4990;'>[fakemin]</span></b>: [message]"))
-	to_chat(target, span_adminsay("<i>Click on the administrator's name to [pick("die", "WAKE UP")].</i>"))
-	SEND_SOUND(target, sound('sound/adminhelp.ogg'))
+/proc/handle_maniac_blurbs_hallucination(mob/living/target)
+	if(!target.client)
+		return
+	var/text = ""
+	var/screen_location = "WEST+[rand(2,13)], SOUTH+[rand(1,12)]"
+	var/text_align = pick("left", "right", "center")
 
-/proc/handle_maniac_admin_ban_hallucination(mob/living/target)
-	var/fakemin = "Trey Liam"
-	if(length(GLOB.admin_datums))
-		var/datum/admins/badmin = GLOB.admin_datums[pick(GLOB.admin_datums)]
-		if(badmin?.owner?.key)
-			fakemin = badmin.owner.key
-	var/message = ""
-	var/ban_appeal = pick("your grave", "WAKE UP WAKE UP WAKE UP")
-	message = pick_list_replacements("maniac.json", "dreamer_ban")
-	to_chat(target, span_boldannounce("<BIG>You have been banned by [fakemin] from the server.\nReason: [message]</BIG>"))
-	to_chat(target, span_boldannounce("This is a permanent ban. The round ID is [GLOB.rogue_round_id]."))
-	to_chat(target, span_boldannounce("To appeal this ban go to <span style='color: #0099cc;'>[ban_appeal].</span>"))
-	to_chat(target, "<div class='connectionClosed internal'>You are either AFK, experiencing lag or the connection has closed.</div>")
-	SEND_SOUND(target, sound(null))
+	if(prob(0.1)) //has a chance to spawn a mob hallucination, gg to those who get the reference
+		text = pick_list_replacements("maniac.json", "dreamer_blurb_incoming")
+		show_blurb(target, duration = 3 SECONDS, message = text, fade_time = 3 SECONDS, screen_position = "CENTER, BOTTOM+1", text_alignment = "center", text_color = "white", outline_color = "black", speed = 0)
+		addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(handle_maniac_mob_hallucination), target), rand(8 SECONDS, 15 SECONDS))
+		return
+	text = pick_list_replacements("maniac.json", "dreamer_blurb")
+	show_blurb(target, duration = 3 SECONDS, message = text, fade_time = 3 SECONDS, screen_position = screen_location, text_alignment = text_align, text_color = "white", outline_color = "black")

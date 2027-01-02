@@ -1,193 +1,252 @@
+/datum/attribute_holder/sheet/job/servant
+	raw_attribute_list = list(
+		STAT_SPEED = 2,
+		STAT_ENDURANCE = 1,
+
+		/datum/attribute/skill/combat/knives = 20,
+		/datum/attribute/skill/craft/cooking = 30,
+		/datum/attribute/skill/craft/crafting = 10,
+		/datum/attribute/skill/labor/butchering = 10,
+		/datum/attribute/skill/labor/farming = 10,
+		/datum/attribute/skill/misc/athletics = 20,
+		/datum/attribute/skill/combat/wrestling = 10,
+		/datum/attribute/skill/combat/unarmed = 10,
+		/datum/attribute/skill/misc/swimming = 10,
+		/datum/attribute/skill/misc/climbing = 10,
+		/datum/attribute/skill/misc/medicine = 10,
+		/datum/attribute/skill/educated/reading = 10,
+		/datum/attribute/skill/misc/sewing = 30,
+		/datum/attribute/skill/misc/sneaking = 20,
+		/datum/attribute/skill/misc/stealing = 30
+	)
+
+	attribute_variance = list(
+		/datum/attribute/skill/craft/crafting = list(0,10),
+		/datum/attribute/skill/misc/music = list(0,10)
+	)
+
+/datum/attribute_holder/sheet/job/servant/old
+	raw_attribute_list = list(
+		STAT_SPEED = 2,
+		STAT_ENDURANCE = 1,
+
+		/datum/attribute/skill/combat/knives = 30,
+		/datum/attribute/skill/craft/cooking = 40,
+		/datum/attribute/skill/craft/crafting = 10,
+		/datum/attribute/skill/craft/carpentry = 10,
+		/datum/attribute/skill/labor/butchering = 10,
+		/datum/attribute/skill/labor/farming = 10,
+		/datum/attribute/skill/misc/athletics = 20,
+		/datum/attribute/skill/combat/wrestling = 10,
+		/datum/attribute/skill/combat/unarmed = 10,
+		/datum/attribute/skill/misc/swimming = 10,
+		/datum/attribute/skill/misc/climbing = 10,
+		/datum/attribute/skill/misc/medicine = 10,
+		/datum/attribute/skill/educated/reading = 10,
+		/datum/attribute/skill/misc/sewing = 30,
+		/datum/attribute/skill/misc/sneaking = 20,
+		/datum/attribute/skill/misc/stealing = 30
+	)
+
 /datum/job/servant
-	title = "Servant"
+	is_quest_giver = TRUE
+	title = JOB_SERVANT
+	unique_alt_titles = TRUE
+	alt_titles_female = list("Maid")
 	tutorial = "You are the faceless, nameless labor that keeps the royal court fed, washed, and attended to. \
 	You work your fingers to the bone nearly every dae, \
 	and have naught to show for it but boney fingers. \
 	Perhaps this week you will finally be recognized, or allowed some respite?"
-	flag = SERVANT
 	department_flag = APPRENTICES
 	job_flags = (JOB_ANNOUNCE_ARRIVAL | JOB_SHOW_IN_CREDITS | JOB_EQUIP_RANK | JOB_NEW_PLAYER_JOINABLE)
 	display_order = JDO_SERVANT
-	faction = FACTION_STATION
+	factions = list(FACTION_TOWN, SUB_FACTION_KEEP)
 	total_positions = 5
 	spawn_positions = 5
-	min_pq = -20
-	bypass_lastclass = TRUE
+	give_bank_account = TRUE
+	knows_the_town = TRUE
+	known_by_the_town = TRUE
+	jobs_i_always_know = KNOW_COURT_LIST
+	jobs_always_know_me = KNOW_COURT_AGENT_LIST
+	cmode_music = 'sound/music/cmode/towner/CombatPrisoner.ogg'
+	can_have_apprentices = FALSE
+	starting_wage = 35
 
-	allowed_ages = list(AGE_CHILD, AGE_ADULT, AGE_IMMORTAL)
+	allowed_ages = ALL_AGES_LIST_CHILD
 	allowed_races = RACES_PLAYER_ALL
 
-	outfit = /datum/outfit/job/servant
-	give_bank_account = TRUE
+	outfit = /datum/outfit/servant
+	attribute_sheet = /datum/attribute_holder/sheet/job/servant
+	attribute_sheet_old = /datum/attribute_holder/sheet/job/servant/old
 
-	can_have_apprentices = FALSE
+	mind_traits = list(
+		TRAIT_ROYALSERVANT
+	)
+	traits = list(
+		TRAIT_CAREFUL_CHAIRS,
+		TRAIT_INGREDIENT_INSIGHT
+	)
+	book_type = /obj/item/recipe_book/cooking
 
-/datum/outfit/job/servant/pre_equip(mob/living/carbon/human/H)
-	..()
-	shoes = /obj/item/clothing/shoes/simpleshoes
-	pants = /obj/item/clothing/pants/tights/uncolored
-	shirt = /obj/item/clothing/shirt/undershirt/uncolored
-	belt = /obj/item/storage/belt/leather/rope
-	beltl = /obj/item/storage/belt/pouch/coins/poor
-	neck = /obj/item/key/manor
-	if(H.gender == MALE)
-		armor = /obj/item/clothing/armor/leather/vest/black
+/datum/outfit/servant
+	name = JOB_SERVANT
+	neck = /obj/item/key/servant
+	backl = /obj/item/storage/backpack/satchel
+	backpack_contents = list(
+		/obj/item/recipe_book/cooking = 1,
+		/obj/item/storage/belt/pouch/coins/poor = 1
+	)
+
+/datum/outfit/servant/pre_equip(mob/living/carbon/human/equipped_human, visuals_only)
+	. = ..()
+	if(equipped_human.gender == MALE)
+		shirt = /obj/item/clothing/shirt/undershirt/formal
+		if(equipped_human.age == AGE_OLD)
+			pants = /obj/item/clothing/pants/trou/formal
+		else
+			pants = /obj/item/clothing/pants/trou/formal/shorts
+		belt = /obj/item/storage/belt/leather/suspenders
+		shoes = /obj/item/clothing/shoes/boots/darkboots
 	else
-		cloak = /obj/item/clothing/cloak/apron
-	H.adjust_skillrank(/datum/skill/combat/knives, 2, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/reading, 1, TRUE)
-	H.adjust_skillrank(/datum/skill/craft/cooking, 3, TRUE)
-	H.adjust_skillrank(/datum/skill/labor/butchering, 1, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/medicine, 1, TRUE)
-	H.adjust_skillrank(/datum/skill/labor/farming, 1, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/sewing, 3, TRUE)
-	H.adjust_skillrank(/datum/skill/craft/crafting, 1, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/sneaking, 2, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/stealing, 3, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/music, pick(0,1,1), TRUE)
-	H.change_stat(STATKEY_SPD, 1)
-	H.change_stat(STATKEY_END, 1)
-	backpack_contents = list(/obj/item/recipe_book/cooking = 1)
+		armor = /obj/item/clothing/shirt/dress/maid/servant
+		shoes = /obj/item/clothing/shoes/simpleshoes
+		belt = /obj/item/storage/belt/leather/cloth_belt
+		pants = /obj/item/clothing/pants/tights/colored/white
+		cloak = /obj/item/clothing/cloak/apron/maid
+		head = /obj/item/clothing/head/maidband
+
+/datum/attribute_holder/sheet/job/tapster
+	raw_attribute_list = list(
+		STAT_SPEED = 2,
+		STAT_ENDURANCE = 1,
+
+		/datum/attribute/skill/combat/knives = 20,
+		/datum/attribute/skill/educated/reading = 10,
+		/datum/attribute/skill/craft/cooking = 30,
+		/datum/attribute/skill/labor/butchering = 10,
+		/datum/attribute/skill/misc/athletics = 10,
+		/datum/attribute/skill/combat/wrestling = 20,
+		/datum/attribute/skill/combat/unarmed = 20,
+		/datum/attribute/skill/misc/swimming = 10,
+		/datum/attribute/skill/misc/climbing = 10,
+		/datum/attribute/skill/misc/medicine = 10,
+		/datum/attribute/skill/labor/farming = 10,
+		/datum/attribute/skill/misc/sewing = 20,
+		/datum/attribute/skill/craft/crafting = 10,
+		/datum/attribute/skill/misc/sneaking = 20,
+		/datum/attribute/skill/misc/stealing = 30
+	)
+
+	attribute_variance = list(
+		/datum/attribute/skill/misc/music = list(0,10)
+	)
 
 /datum/job/tapster
-	title = "Tapster"
+	title = JOB_TAPSTER
 	f_title = "Alemaid"
 	tutorial = "The Innkeeper needed waiters and extra hands. So here am I, serving the food and drinks while ensuring the tavern rooms are kept clean."
-	flag = SERVANT
 	department_flag = APPRENTICES
 	job_flags = (JOB_ANNOUNCE_ARRIVAL | JOB_SHOW_IN_CREDITS | JOB_EQUIP_RANK | JOB_NEW_PLAYER_JOINABLE)
 	display_order = JDO_SERVANT
-	faction = FACTION_STATION
+	factions = list(FACTION_TOWN)
 	total_positions = 2
 	spawn_positions = 2
-	min_pq = -20
-	bypass_lastclass = TRUE
+
 
 	allowed_races = RACES_PLAYER_ALL
 
-	outfit = /datum/outfit/job/tapster
+	outfit = /datum/outfit/tapster
 	give_bank_account = TRUE
-
+	knows_the_town = TRUE
+	known_by_the_town = TRUE
 	can_have_apprentices = FALSE
+	cmode_music = 'sound/music/cmode/towner/CombatInn.ogg'
 
-/datum/outfit/job/tapster/pre_equip(mob/living/carbon/human/H)
-	..()
+	allowed_races = RACES_PLAYER_ALL
+
+	outfit = /datum/outfit/tapster
+
+	attribute_sheet = /datum/attribute_holder/sheet/job/tapster
+
+	traits = list(
+		TRAIT_BOOZE_SLIDER,
+		TRAIT_CAREFUL_CHAIRS
+	)
+
+/datum/outfit/tapster
+	name = "Tapster Base"
 	shoes = /obj/item/clothing/shoes/simpleshoes
-	pants = /obj/item/clothing/pants/tights/uncolored
-	shirt = /obj/item/clothing/shirt/undershirt/uncolored
+	pants = /obj/item/clothing/pants/tights/colored/uncolored
+	shirt = /obj/item/clothing/shirt/undershirt/colored/uncolored
 	belt = /obj/item/storage/belt/leather/rope
 	beltl = /obj/item/storage/belt/pouch/coins/poor
+	backl = /obj/item/storage/backpack/satchel/cloth
+	backpack_contents = list(/obj/item/recipe_book/cooking = 1)
 	neck = /obj/item/key/tavern
-	if(H.gender == MALE)
-		armor = /obj/item/clothing/armor/leather/vest/black
+
+/datum/outfit/tapster/pre_equip(mob/living/carbon/human/equipped_human, visuals_only)
+	. = ..()
+	if(equipped_human.gender == MALE)
+		armor = /obj/item/clothing/armor/leather/vest/colored/black
 	else
 		cloak = /obj/item/clothing/cloak/apron
-	if(H.mind)
-		H.adjust_skillrank(/datum/skill/combat/knives, 2, TRUE)
-		H.adjust_skillrank(/datum/skill/misc/reading, 1, TRUE)
-		H.adjust_skillrank(/datum/skill/craft/cooking, 3, TRUE)
-		H.adjust_skillrank(/datum/skill/labor/butchering, 1, TRUE)
-		H.adjust_skillrank(/datum/skill/misc/medicine, 1, TRUE)
-		H.adjust_skillrank(/datum/skill/labor/farming, 1, TRUE)
-		H.adjust_skillrank(/datum/skill/misc/sewing, 2, TRUE)
-		H.adjust_skillrank(/datum/skill/craft/crafting, 1, TRUE)
-		H.adjust_skillrank(/datum/skill/misc/sneaking, 2, TRUE)
-		H.adjust_skillrank(/datum/skill/misc/stealing, 3, TRUE)
-		H.adjust_skillrank(/datum/skill/misc/music, pick(0,1,1), TRUE)
-		H.change_stat(STATKEY_SPD, 1)
-		H.change_stat(STATKEY_END, 1)
+
+/datum/attribute_holder/sheet/job/matron_assistant
+	raw_attribute_list = list(
+		STAT_SPEED = 1,
+		STAT_ENDURANCE = 1,
+
+		/datum/attribute/skill/combat/knives = 20,
+		/datum/attribute/skill/educated/reading = 10,
+		/datum/attribute/skill/craft/cooking = 30,
+		/datum/attribute/skill/labor/butchering = 10,
+		/datum/attribute/skill/misc/medicine = 10,
+		/datum/attribute/skill/labor/farming = 10,
+		/datum/attribute/skill/misc/sewing = 20,
+		/datum/attribute/skill/craft/crafting = 10,
+		/datum/attribute/skill/misc/sneaking = 20,
+		/datum/attribute/skill/misc/stealing = 30
+	)
+
+	attribute_variance = list(
+		/datum/attribute/skill/misc/music = list(0,10)
+	)
 
 /datum/job/matron_assistant
 	title = "Orphanage Assistant"
 	tutorial = "I once was an orphan, the matron took me in and now I am forever in her debt. \
 	That orphanage, those who were like me need guidance, I shall assist the matron in her tasks."
-	flag = SERVANT
 	department_flag = APPRENTICES
 	job_flags = (JOB_ANNOUNCE_ARRIVAL | JOB_SHOW_IN_CREDITS | JOB_EQUIP_RANK | JOB_NEW_PLAYER_JOINABLE)
 	display_order = JDO_SERVANT
-	faction = FACTION_STATION
+	factions = list(FACTION_TOWN)
 	total_positions = 0
 	spawn_positions = 0
-	min_pq = -20
-	bypass_lastclass = TRUE
+	give_bank_account = TRUE
+	knows_the_town = TRUE
+	known_by_the_town = TRUE
+	can_have_apprentices = FALSE
 
 	allowed_races = RACES_PLAYER_ALL
 
-	outfit = /datum/outfit/job/matron_assistant
-	give_bank_account = TRUE
+	outfit = /datum/outfit/matron_assistant
 
-	can_have_apprentices = FALSE
+	attribute_sheet = /datum/attribute_holder/sheet/job/matron_assistant
 
-/datum/outfit/job/matron_assistant/pre_equip(mob/living/carbon/human/H)
-	..()
+/datum/outfit/matron_assistant
+	name = "Orphanage Assistant Base"
 	shoes = /obj/item/clothing/shoes/simpleshoes
-	pants = /obj/item/clothing/pants/tights/uncolored
-	shirt = /obj/item/clothing/shirt/undershirt/uncolored
+	pants = /obj/item/clothing/pants/tights/colored/uncolored
+	shirt = /obj/item/clothing/shirt/undershirt/colored/uncolored
 	belt = /obj/item/storage/belt/leather/rope
 	beltl = /obj/item/storage/belt/pouch/coins/poor
 	neck = /obj/item/key/matron
-	if(H.gender == MALE)
-		armor = /obj/item/clothing/armor/leather/vest/black
+	backl = /obj/item/storage/backpack/satchel
+	backpack_contents = list(/obj/item/recipe_book/cooking = 1)
+
+/datum/outfit/matron_assistant/pre_equip(mob/living/carbon/human/equipped_human, visuals_only)
+	. = ..()
+	if(equipped_human.gender == MALE)
+		armor = /obj/item/clothing/armor/leather/vest/colored/black
 	else
 		cloak = /obj/item/clothing/cloak/apron
-	if(H.mind)
-		H.adjust_skillrank(/datum/skill/combat/knives, 2, TRUE)
-		H.adjust_skillrank(/datum/skill/misc/reading, 1, TRUE)
-		H.adjust_skillrank(/datum/skill/craft/cooking, 3, TRUE)
-		H.adjust_skillrank(/datum/skill/labor/butchering, 1, TRUE)
-		H.adjust_skillrank(/datum/skill/misc/medicine, 1, TRUE)
-		H.adjust_skillrank(/datum/skill/labor/farming, 1, TRUE)
-		H.adjust_skillrank(/datum/skill/misc/sewing, 2, TRUE)
-		H.adjust_skillrank(/datum/skill/craft/crafting, 1, TRUE)
-		H.adjust_skillrank(/datum/skill/misc/sneaking, 2, TRUE)
-		H.adjust_skillrank(/datum/skill/misc/stealing, 3, TRUE)
-		H.adjust_skillrank(/datum/skill/misc/music, pick(0,1,1), TRUE)
-		H.change_stat(STATKEY_SPD, 1)
-		H.change_stat(STATKEY_END, 1)
-
-/datum/job/gaffer_assistant
-	title = "Ring Servant"
-	tutorial = "I never had what it took to be a mercenary, but I offered my service to the Guild regardless. \
-	My vow is to serve whomever holds the ring of Burden while avoiding its curse from befalling me."
-	flag = SERVANT
-	department_flag = APPRENTICES
-	job_flags = (JOB_ANNOUNCE_ARRIVAL | JOB_SHOW_IN_CREDITS | JOB_EQUIP_RANK | JOB_NEW_PLAYER_JOINABLE)
-	display_order = JDO_SERVANT
-	faction = FACTION_STATION
-	total_positions = 1
-	spawn_positions = 1
-	min_pq = 8
-	bypass_lastclass = TRUE
-
-	allowed_races = RACES_PLAYER_ALL
-
-	outfit = /datum/outfit/job/gaffer_assistant
-	give_bank_account = TRUE
-
-/datum/outfit/job/gaffer_assistant/pre_equip(mob/living/carbon/human/H)
-	..()
-	shoes = /obj/item/clothing/shoes/simpleshoes
-	pants = /obj/item/clothing/pants/tights/uncolored
-	shirt = /obj/item/clothing/shirt/undershirt/uncolored
-	belt = /obj/item/storage/belt/leather/rope
-	beltl = /obj/item/storage/belt/pouch/coins/poor
-	beltr = /obj/item/storage/keyring/gaffer_assistant
-	if(H.gender == MALE)
-		armor = /obj/item/clothing/armor/leather/vest/black
-	else
-		cloak = /obj/item/clothing/cloak/apron
-	if(H.mind)
-		H.adjust_skillrank(/datum/skill/combat/knives, 2, TRUE)
-		H.adjust_skillrank(/datum/skill/misc/reading, 1, TRUE)
-		H.adjust_skillrank(/datum/skill/craft/cooking, 3, TRUE)
-		H.adjust_skillrank(/datum/skill/labor/butchering, 1, TRUE)
-		H.adjust_skillrank(/datum/skill/misc/medicine, 1, TRUE)
-		H.adjust_skillrank(/datum/skill/labor/farming, 1, TRUE)
-		H.adjust_skillrank(/datum/skill/misc/sewing, 2, TRUE)
-		H.adjust_skillrank(/datum/skill/craft/crafting, 1, TRUE)
-		H.adjust_skillrank(/datum/skill/misc/sneaking, 2, TRUE)
-		H.adjust_skillrank(/datum/skill/misc/stealing, 3, TRUE)
-		H.adjust_skillrank(/datum/skill/labor/mathematics, 1, TRUE)
-		H.adjust_skillrank(/datum/skill/misc/music, pick(0,1,1), TRUE)
-		H.change_stat(STATKEY_SPD, 1)
-		H.change_stat(STATKEY_END, 1)

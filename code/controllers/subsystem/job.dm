@@ -7,15 +7,21 @@ SUBSYSTEM_DEF(job)
 	var/list/all_occupations = list()
 	/// List of jobs that can be joined through the starting menu.
 	var/list/joinable_occupations = list()
-	var/list/datum/job/name_occupations = list()	//Dict of all jobs, keys are titles
-	var/list/type_occupations = list()	//Dict of all jobs, keys are types
-	var/list/unassigned = list()		//Players who need jobs
-	var/initial_players_to_assign = 0 	//used for checking against population caps
+	/// assoc list of all jobs, keys are titles
+	var/list/datum/job/name_occupations = list()
+	/// assoc list of all jobs, keys are types
+	var/list/type_occupations = list()
+	/// list of players who need jobs
+	var/list/unassigned = list()
+	/// used for checking against population caps
+	var/initial_players_to_assign = 0
 
 	var/list/prioritized_jobs = list()
-	var/list/latejoin_trackers = list()
+	var/list/backup_join_landmarks = list()
 
 	var/list/level_order = list(JP_HIGH,JP_MEDIUM,JP_LOW)
+	/// Map of jobs indexed by the experience type they grant.
+	var/list/experience_jobs_map = list()
 
 /datum/controller/subsystem/job/Initialize(timeofday)
 	if(!length(all_occupations))
@@ -25,7 +31,7 @@ SUBSYSTEM_DEF(job)
 /datum/controller/subsystem/job/proc/SetupOccupations()
 	all_occupations = list()
 	joinable_occupations = list()
-	var/list/all_jobs = subtypesof(/datum/job)
+	var/list/all_jobs = sortList(subtypesof(/datum/job), GLOBAL_PROC_REF(cmp_typepaths_asc))
 	if(!length(all_jobs))
 		to_chat(world, span_boldannounce("Error setting up jobs, no job datums found."))
 		to_chat(world, span_boldannounce("You should start panicking."))
@@ -39,6 +45,10 @@ SUBSYSTEM_DEF(job)
 		if(job.job_flags & JOB_NEW_PLAYER_JOINABLE)
 			joinable_occupations += job
 
+		for(var/t in job.exp_types_granted)
+			if(!(t in experience_jobs_map))
+				experience_jobs_map[t] = list()
+			experience_jobs_map[t] += job
 	if(SSmapping.map_adjustment)
 		SSmapping.map_adjustment.job_change()
 	return TRUE
@@ -58,7 +68,9 @@ SUBSYSTEM_DEF(job)
 	if(!player || !player.mind || !job)
 		JobDebug("AR has failed, Player: [player], Rank: [job.get_informed_title(player)]")
 		return FALSE
-	if(is_banned_from(player.ckey, job.title) || QDELETED(player))
+	if(QDELETED(player))
+		return FALSE
+	if(is_role_banned(player.ckey, job.title) || is_banned_from(player.ckey, job.title))
 		return FALSE
 	if(!job.player_old_enough(player.client))
 		return FALSE
@@ -68,6 +80,8 @@ SUBSYSTEM_DEF(job)
 	if(!latejoin)
 		position_limit = job.spawn_positions
 	JobDebug("Player: [player] is now Rank: [job.get_informed_title(player)], JCP:[job.current_positions], JPL:[position_limit]")
+	if(istype(player) && player?.client?.prefs.read_preference(/datum/preference/toggle/multi_char_ready))
+		player.finalize_multi_ready_character()
 	player.mind.set_assigned_role(job)
 	unassigned -= player
 	job.adjust_current_positions(1)
@@ -75,7 +89,7 @@ SUBSYSTEM_DEF(job)
 
 	if(!latejoin)
 		if(player.client)
-			if(job.bypass_lastclass)
+			if(!job.block_sequential_rounds)
 				player.client.prefs.lastclass = null
 			else
 				player.client.prefs.lastclass = job.title
@@ -87,211 +101,151 @@ SUBSYSTEM_DEF(job)
 	if(player.client && player.client.prefs)
 		player.client.prefs.has_spawned = TRUE
 
-/datum/controller/subsystem/job/proc/FindOccupationCandidates(datum/job/job, level, flag)
-	JobDebug("Running FOC, Job: [job], Level: [level], Flag: [flag]")
-	var/list/candidates = list()
-	for(var/mob/dead/new_player/player in unassigned)
-		if(is_role_banned(player.ckey, job.title) || QDELETED(player))
-			JobDebug("FOC isbanned failed, Player: [player]")
-			continue
-		if(!job.player_old_enough(player.client))
-			JobDebug("FOC player not old enough, Player: [player]")
-			continue
-		if(job.required_playtime_remaining(player.client))
-			JobDebug("FOC player not enough xp, Player: [player]")
-			continue
-		if(flag && (!(flag in player.client.prefs.be_special)))
-			JobDebug("FOC flag failed, Player: [player], Flag: [flag], ")
-			continue
-		if(player.mind && (job.title in player.mind.restricted_roles))
-			JobDebug("FOC incompatible with antagonist role, Player: [player]")
-			continue
-		if(length(job.allowed_races) && !(player.client.prefs.pref_species.name in job.allowed_races))
-			if(!(player.client.triumph_ids.Find("race_all")))
-				JobDebug("FOC incompatible with species, Player: [player], Job: [job.title], Race: [player.client.prefs.pref_species.name]")
-				continue
-		if(length(job.allowed_patrons) && !(player.client.prefs.selected_patron.type in job.allowed_patrons))
-			JobDebug("FOC incompatible with patron, Player: [player], Job: [job.title], Race: [player.client.prefs.pref_species.name]")
-			continue
-		if(get_playerquality(player.ckey) < job.min_pq)
-			continue
-		if(length(job.allowed_sexes) && !(player.client.prefs.gender in job.allowed_sexes))
-			JobDebug("FOC incompatible with sex, Player: [player], Job: [job.title]")
-			continue
-		if(length(job.allowed_ages) && !(player.client.prefs.age in job.allowed_ages))
-			JobDebug("FOC incompatible with age, Player: [player], Job: [job.title], Age: [player.client.prefs.age]")
-			continue
-		if(job.banned_leprosy && is_misc_banned(player.client.ckey, BAN_MISC_LEPROSY))
-			JobDebug("FOC incompatible with leprosy, Player: [player], Job: [job.title]")
-			continue
-		if(job.banned_lunatic && is_misc_banned(player.client.ckey, BAN_MISC_LUNATIC))
-			JobDebug("FOC incompatible with lunatic, Player: [player], Job: [job.title]")
-			continue
-		if((player.client.prefs.lastclass == job.title) && !job.bypass_lastclass)
-			JobDebug("FOC incompatible with lastclass, Player: [player], Job: [job.title]")
-			continue
-		if(!job.special_job_check(player))
-			JobDebug("FOC player did not pass special check, Player: [player], Job:[job.title]")
-			continue
-		if(CONFIG_GET(flag/usewhitelist))
-			if(job.whitelist_req && (!player.client.whitelisted()))
-				continue
-		if(player.client.prefs.job_preferences[job.title] == level)
-			JobDebug("FOC pass, Player: [player], Level:[level]")
-			candidates += player
-	return candidates
+/// Consolidated job eligibility check
+/datum/controller/subsystem/job/proc/check_job_eligibility(mob/dead/new_player/player, datum/job/job)
+	if(QDELETED(player))
+		return FALSE
 
-/datum/controller/subsystem/job/proc/GiveRandomJob(mob/dead/new_player/player)
-	JobDebug("GRJ Giving random job, Player: [player]")
-	. = FALSE
-	for(var/datum/job/job as anything in shuffle(joinable_occupations))
-		if(job.title in GLOB.noble_positions) //If you want a command position, select it!
-			continue
+	var/datum/preferences/player_prefs = player.client.prefs
 
-		if(is_role_banned(player.ckey, job.title) || QDELETED(player))
-			if(QDELETED(player))
-				JobDebug("GRJ isbanned failed, Player deleted")
-				break
-			JobDebug("GRJ isbanned failed, Player: [player], Job: [job.title]")
-			continue
+	if(is_role_banned(player.ckey, job.title) || is_banned_from(player.ckey, job.title))
+		JobDebug("Eligibility failed: role banned, Player: [player], Job: [job.title]")
+		return FALSE
 
-		if(!job.can_random)
-			JobDebug("GRJ can't random into this job, Job: [job.title], Player: [player]")
-			continue
+	if(is_race_banned(player.ckey, player_prefs.pref_species.id))
+		JobDebug("Eligibility failed: race banned, Player: [player], Job: [job.title]")
+		return FALSE
 
-		if(!job.player_old_enough(player.client))
-			JobDebug("GRJ player not old enough, Player: [player]")
-			continue
+	if(!job.player_old_enough(player.client))
+		JobDebug("Eligibility failed: not old enough, Player: [player], Job: [job.title]")
+		return FALSE
 
-		if(job.required_playtime_remaining(player.client))
-			JobDebug("GRJ player not enough xp, Player: [player]")
-			continue
+	if(job.required_playtime_remaining(player.client))
+		JobDebug("Eligibility failed: playtime, Player: [player], Job: [job.title]")
+		return FALSE
 
-		if(player.mind && (job.title in player.mind.restricted_roles))
-			JobDebug("GRJ incompatible with antagonist role, Player: [player], Job: [job.title]")
-			continue
+	if(player.mind && (job.title in player.mind.restricted_roles))
+		JobDebug("Eligibility failed: restricted role, Player: [player], Job: [job.title]")
+		return FALSE
 
-		if(length(job.allowed_races) && !(player.client.prefs.pref_species.name in job.allowed_races))
-			JobDebug("GRJ incompatible with species, Player: [player], Job: [job.title], Race: [player.client.prefs.pref_species.name]")
-			continue
+	var/dominated_species_check = FALSE
+	var/heretic_noble_check = FALSE
+	var/player_species_id_job = player_prefs.pref_species.id_override ? player_prefs.pref_species.id_override : player_prefs.pref_species.id
 
-		if(length(job.allowed_patrons) && !(player.client.prefs.selected_patron.type in job.allowed_patrons))
-			JobDebug("GRJ incompatible with patron, Player: [player], Job: [job.title], Race: [player.client.prefs.pref_species.name]")
-			continue
+	if(length(job.allowed_races) && !(player_species_id_job in job.allowed_races))
+		if(player.client?.has_triumph_buy(TRIUMPH_BUY_RACE_ALL))
+			dominated_species_check = TRUE
+		else
+			JobDebug("Eligibility failed: species not allowed, Player: [player], Job: [job.title]")
+			return FALSE
 
-		if(get_playerquality(player.ckey) < job.min_pq)
-			continue
+	if(length(job.blacklisted_species) && (player_species_id_job in job.blacklisted_species))
+		JobDebug("Eligibility failed: species blacklisted, Player: [player], Job: [job.title]")
+		return FALSE
 
-		if(length(job.allowed_ages) && !(player.client.prefs.age in job.allowed_ages))
-			JobDebug("GRJ incompatible with age, Player: [player], Job: [job.title], Race: [player.client.prefs.pref_species.name]")
-			continue
+	var/datum/patron/pref_patron = player_prefs.read_preference(/datum/preference/choiced/patron)
+	if(length(job.allowed_patrons) && !(pref_patron?.type in job.allowed_patrons))
+		JobDebug("Eligibility failed: patron, Player: [player], Job: [job.title]")
+		return FALSE
 
-		if(length(job.allowed_sexes) && !(player.client.prefs.gender in job.allowed_sexes))
-			JobDebug("GRJ incompatible with sex, Player: [player], Job: [job.title]")
-			continue
+	if(job.tennite_triumph_exclusive && !(pref_patron?.type in UNDIVIDED_TEMPLE_PATRONS))
+		if(player.client?.has_triumph_buy(TRIUMPH_BUY_HERETIC_NOBLE))
+			heretic_noble_check = TRUE
+		else
+			JobDebug("Eligibility failed: noble patron, Player: [player], Job: [job.title]")
+			return FALSE
 
-		if(get_playerquality(player.ckey) < job.min_pq)
-			JobDebug("GRJ incompatible with minPQ, Player: [player], Job: [job.title]")
-			continue
+	if(length(job.banned_patrons) && (pref_patron?.type in job.banned_patrons))
+		JobDebug("Eligibility failed: patron, Player: [player], Job: [job.title]")
+		return FALSE
 
-		if(job.banned_leprosy && is_misc_banned(player.client.ckey, BAN_MISC_LEPROSY))
-			JobDebug("GRJ incompatible with leprosy, Player: [player], Job: [job.title]")
-			continue
+	if((player_prefs.lastclass == job.title) && (job.block_sequential_rounds))
+		JobDebug("Eligibility failed: sequential round, Player: [player], Job: [job.title]")
+		return FALSE
 
-		if(job.banned_lunatic && is_misc_banned(player.client.ckey, BAN_MISC_LUNATIC))
-			JobDebug("GRJ incompatible with lunatic, Player: [player], Job: [job.title]")
-			continue
+	if(job.banned_leprosy && is_misc_banned(player.client.ckey, BAN_MISC_LEPROSY))
+		JobDebug("Eligibility failed: leprosy, Player: [player], Job: [job.title]")
+		return FALSE
 
-		if(!job.special_job_check(player))
-			JobDebug("GRJ player did not pass special check, Player: [player], Job:[job.title]")
-			continue
+	if(job.banned_lunatic && is_misc_banned(player.client.ckey, BAN_MISC_LUNATIC))
+		JobDebug("Eligibility failed: lunatic, Player: [player], Job: [job.title]")
+		return FALSE
 
-		if(CONFIG_GET(flag/usewhitelist))
-			if(job.whitelist_req && (!player.client.whitelisted()))
-				continue
+	if(length(job.allowed_ages) && !(player_prefs.read_preference(/datum/preference/choiced/age) in job.allowed_ages))
+		JobDebug("Eligibility failed: age, Player: [player], Job: [job.title]")
+		return FALSE
 
-		if((job.current_positions < job.spawn_positions) || job.spawn_positions == -1)
-			JobDebug("GRJ Random job given, Player: [player], Job: [job]")
-			if(AssignRole(player, job))
-				return TRUE
+	if(length(job.allowed_sexes) && !(player_prefs.read_preference(/datum/preference/choiced/gender) in job.allowed_sexes))
+		JobDebug("Eligibility failed: sex, Player: [player], Job: [job.title]")
+		return FALSE
 
-/datum/controller/subsystem/job/proc/ResetOccupations()
-	JobDebug("Occupations reset.")
-	for(var/mob/dead/new_player/player as anything in GLOB.new_player_list)
-		if(!player?.mind)
-			continue
-		player.mind.set_assigned_role(/datum/job/unassigned)
-		player.mind.special_role = null
-		player.mind.job_bitflag = NONE
-		SSpersistence.antag_rep_change[player.ckey] = 0
-	SetupOccupations()
-	unassigned = list()
-	return
+	if(!job.special_job_check(player))
+		JobDebug("Eligibility failed: special check, Player: [player], Job: [job.title]")
+		return FALSE
+
+	if(!job.enabled)
+		JobDebug("Eligibility failed: disabled, Player: [player], Job: [job.title]")
+		return FALSE
+
+	if(length(job.whitelisted_ckeys) && !(player.ckey in job.whitelisted_ckeys))
+		JobDebug("Eligibility failed: event whitelist, Player: [player], Job: [job.title]")
+		return FALSE
+
+	if((job.job_flags & JOB_REQUIRE_WHITELIST) && player.client?.is_whitelisted(initial(job.title)))
+		JobDebug("Eligibility failed: whitelist, Player: [player], Job: [job.title]")
+		return FALSE
 
 
-//This proc is called before the level loop of DivideOccupations() and will try to select a head, ignoring ALL non-head preferences for every level until
-//it locates a head or runs out of levels to check
-//This is basically to ensure that there's atleast a few heads in the round
-/datum/controller/subsystem/job/proc/FillHeadPosition()
-	for(var/level in level_order)
-		for(var/noble_position in GLOB.noble_positions)
-			var/datum/job/job = GetJob(noble_position)
-			if(!job)
-				continue
-			if(job.current_positions >= job.spawn_positions)
-				continue
-			var/list/candidates = FindOccupationCandidates(job, level)
-			if(!candidates.len)
-				continue
-			var/mob/dead/new_player/candidate = pick(candidates)
-			if(AssignRole(candidate, job))
-				return TRUE
-	return FALSE
+	// Activate triumph if we passed with it
+	if(dominated_species_check)
+		player.client?.activate_triumph_buy(TRIUMPH_BUY_RACE_ALL)
+	if(heretic_noble_check)
+		player.client?.activate_triumph_buy(TRIUMPH_BUY_HERETIC_NOBLE)
 
+	return TRUE
 
-//This proc is called at the start of the level loop of DivideOccupations() and will cause head jobs to be checked before any other jobs of the same level
-//This is also to ensure we get as many heads as possible
-/datum/controller/subsystem/job/proc/CheckHeadPositions(level)
-	for(var/noble_position in GLOB.noble_positions)
-		var/datum/job/job = GetJob(noble_position)
-		if(!job)
-			continue
-		if(job.current_positions >= job.spawn_positions)
-			continue
-		var/list/candidates = FindOccupationCandidates(job, level)
-		if(!candidates.len)
-			continue
-		var/mob/dead/new_player/candidate = pick(candidates)
-		AssignRole(candidate, job)
+/// Get job preferences for a player, considering multi-char
+/datum/controller/subsystem/job/proc/get_player_job_prefs(mob/dead/new_player/player, char_index = 0)
+	return player.client.prefs.job_preferences
 
-/datum/controller/subsystem/job/proc/sort_male_female(inputlist)
-	if(!inputlist)
-		return null
-	var/list/putty = inputlist
-	var/list/newlist = list()
-	for(var/mob/dead/new_player/player in putty)
-		if(player.client.prefs.gender == MALE)
-			newlist += player
-			putty -= player
-	for(var/mob/dead/new_player/player in putty)
-		if(player.client.prefs.gender == FEMALE)
-			newlist += player
-			putty -= player
-	return newlist
+/// Lock in the current character selection - call this after job assignment succeeds
+/mob/dead/new_player/proc/finalize_multi_ready_character()
+	if(!length(multi_ready_characters) || !client?.prefs)
+		return
+
+	var/list/char_data = multi_ready_characters[multi_ready_index]
+	if(!char_data)
+		return
+
+	// Make sure we've loaded the correct slot
+	var/target_slot = char_data["slot"]
+
+	multi_ready_assigned_slot = target_slot
+
+	if(client.prefs.default_slot != target_slot)
+		client.prefs.load_character(target_slot)
+		client.prefs.default_slot = target_slot
+
+/// Returns the weighted priority score for a specific player+job pair.
+/// Boosts with applicable_jobs set only contribute weight toward matching jobs.
+/datum/controller/subsystem/job/proc/get_player_job_weight(mob/dead/new_player/player, datum/job/job)
+	var/weight = 1
+	for(var/datum/job_priority_boost/boost in get_player_boosts(player))
+		if(boost.can_boost_job(job))
+			weight += boost.boost_amount
+	return weight
 
 /** Proc DivideOccupations
  *  fills var "assigned_role" for all ready players.
  *  This proc must not have any side effect besides of modifying "assigned_role".
  **/
 /datum/controller/subsystem/job/proc/DivideOccupations(list/required_jobs)
-	//Setup new player list and get the jobs list
 	JobDebug("Running DO")
 
-	//Get the players who are ready
-	for(var/i in GLOB.new_player_list)
-		var/mob/dead/new_player/player = i
+	for(var/mob/dead/new_player/player as anything in GLOB.new_player_list)
 		if(player.ready == PLAYER_READY_TO_PLAY && player.check_preferences() && player.mind && is_unassigned_job(player.mind.assigned_role))
 			unassigned += player
+			player.cache_multi_ready_characters()
 
 	initial_players_to_assign = unassigned.len
 
@@ -299,7 +253,6 @@ SUBSYSTEM_DEF(job)
 	if(unassigned.len == 0)
 		return validate_required_jobs(required_jobs)
 
-	//Jobs will have fewer access permissions if the number of players exceeds the threshold defined in game_options.txt
 	var/mat = CONFIG_GET(number/minimal_access_threshold)
 	if(mat)
 		if(mat > unassigned.len)
@@ -307,120 +260,68 @@ SUBSYSTEM_DEF(job)
 		else
 			CONFIG_SET(flag/jobs_have_minimal_access, TRUE)
 
-	//Shuffle players and jobs
 	unassigned = shuffle(unassigned)
 
 	HandleFeedbackGathering()
 
-
-	//Select one head
 	JobDebug("DO, Running Head Check")
 	do_required_jobs()
 	JobDebug("DO, Head Check end")
 
-	//Other jobs are now checked
 	JobDebug("DO, Running Standard Check")
 
-
-	// New job giving system by Donkie
-	// This will cause lots of more loops, but since it's only done once it shouldn't really matter much at all.
-	// Hopefully this will add more randomness and fairness to job giving.
-
-	// Loop through all levels from high to low
 	var/list/shuffledoccupations = shuffle(joinable_occupations)
+
 	for(var/level in level_order)
-		//Check the head jobs first each level
-		//CheckHeadPositions(level)
+		for(var/datum/job/job in shuffledoccupations)
+			if(!job)
+				continue
 
-		// Loop through all unassigned players
-		for(var/mob/dead/new_player/player in unassigned)
-			if(PopcapReached())
-				RejectPlayer(player)
-
-			// Loop through all jobs
-			for(var/datum/job/job in shuffledoccupations) // SHUFFLE ME BABY
-				if(!job)
-					continue
-
-				if(is_role_banned(player.ckey, job.title))
-					JobDebug("DO isbanned failed, Player: [player], Job:[job.title]")
-					continue
-
+			// Build a weighted pool of players who want this specific job at this level.
+			// Built once per job; players are removed as they are picked so we never
+			// retry someone who already failed assignment for this job this round.
+			var/list/pool = list()
+			for(var/mob/dead/new_player/player in unassigned)
 				if(QDELETED(player))
-					JobDebug("DO player deleted during job ban check")
-					break
-
-				if(!job.player_old_enough(player.client))
-					JobDebug("DO player not old enough, Player: [player], Job:[job.title]")
+					continue
+				if(PopcapReached())
+					RejectPlayer(player)
 					continue
 
-				if(job.required_playtime_remaining(player.client))
-					JobDebug("DO player not enough xp, Player: [player], Job:[job.title]")
+				if(player.client.prefs.job_preferences[job.title] != level)
+					continue
+				if(!check_job_eligibility(player, job))
+					continue
+				pool[player] = get_player_job_weight(player, job)
+
+			while(length(pool) && ((job.current_positions < job.spawn_positions) || job.spawn_positions == -1))
+				var/mob/dead/new_player/picked = pickweight(pool)
+				var/weight_value = pool[picked]
+				pool -= picked
+
+				if(!picked || QDELETED(picked) || !(picked in unassigned))
 					continue
 
-				if(player.mind && (job.title in player.mind.restricted_roles))
-					JobDebug("DO incompatible with antagonist role, Player: [player], Job:[job.title]")
-					continue
+				var/assigned = FALSE
 
-				if(length(job.allowed_races) && !(player.client.prefs.pref_species.name in job.allowed_races))
-					if(!(player.client.triumph_ids.Find("race_all")))
-						JobDebug("DO incompatible with species, Player: [player], Job: [job.title], Race: [player.client.prefs.pref_species.name]")
-						continue
+				JobDebug("Single-char DO: Player [picked], Job [job.title], Weight: [weight_value]")
+				if(AssignRole(picked, job))
+					for(var/datum/job_priority_boost/boost in get_player_boosts(picked))
+						if(boost.can_boost_job(job))
+							boost.use_boost()
+							JobDebug("DO boost used, Player: [picked], Job: [job.title], Weight: [weight_value]")
+					assigned = TRUE
 
-				if(length(job.allowed_patrons) && !(player.client.prefs.selected_patron.type in job.allowed_patrons))
-					JobDebug("DO incompatible with patron, Player: [player], Job: [job.title], Race: [player.client.prefs.pref_species.name]")
-					continue
-
-				if(get_playerquality(player.ckey) < job.min_pq)
-					JobDebug("DO player lacks Quality. Player: [player], Job: [job.title]")
-					continue
-
-				if((player.client.prefs.lastclass == job.title) && (!job.bypass_lastclass))
-					JobDebug("DO player already played class, Player: [player], Job: [job.title]")
-					continue
-
-				if(job.banned_leprosy && is_misc_banned(player.client.ckey, BAN_MISC_LEPROSY))
-					JobDebug("DO incompatible with leprosy, Player: [player], Job: [job.title]")
-					continue
-
-				if(job.banned_lunatic && is_misc_banned(player.client.ckey, BAN_MISC_LUNATIC))
-					JobDebug("DO incompatible with lunatic, Player: [player], Job: [job.title]")
-					continue
-
-				if(CONFIG_GET(flag/usewhitelist))
-					if(job.whitelist_req && (!player.client.whitelisted()))
-						continue
-
-				if(length(job.allowed_ages) && !(player.client.prefs.age in job.allowed_ages))
-					JobDebug("DO incompatible with age, Player: [player], Job: [job.title]")
-					continue
-
-				if(length(job.allowed_sexes) && !(player.client.prefs.gender in job.allowed_sexes))
-					JobDebug("DO incompatible with gender preference, Player: [player], Job: [job.title]")
-					continue
-
-				if(!job.special_job_check(player))
-					JobDebug("DO player did not pass special check, Player: [player], Job:[job.title]")
-					continue
-
-				// If the player wants that job on this level, then try give it to him.
-				if(player.client.prefs.job_preferences[job.title] == level)
-					// If the job isn't filled
-					if((job.current_positions < job.spawn_positions) || job.spawn_positions == -1)
-						AssignRole(player, job)
-						unassigned -= player
-						break
+				if(assigned)
+					unassigned -= picked
 
 
 	JobDebug("DO, Handling unassigned.")
-	// Hand out random jobs to the people who didn't get any in the last check
-	// Also makes sure that they got their preference correct
 	for(var/mob/dead/new_player/player in unassigned)
 		HandleUnassigned(player)
 
 	JobDebug("DO, Handling unrejectable unassigned")
-	//Mop up people who can't leave.
-	for(var/mob/dead/new_player/player in unassigned) //Players that wanted to back out but couldn't because they're antags (can you feel the edge case?)
+	for(var/mob/dead/new_player/player in unassigned)
 		RejectPlayer(player)
 
 	return validate_required_jobs(required_jobs)
@@ -429,63 +330,223 @@ SUBSYSTEM_DEF(job)
 /datum/controller/subsystem/job/proc/do_required_jobs()
 	var/amt_picked = 0
 	var/list/require = list(/datum/job/lord, /datum/job/merchant)
+
 	for(var/job_type in require)
 		var/datum/job/job = GetJobType(job_type)
+
+		var/list/pool = list()
 		for(var/mob/dead/new_player/player in unassigned)
-			if(is_role_banned(player.ckey, job.title))
-				continue
-
 			if(QDELETED(player))
-				break
-
-			if(!job.player_old_enough(player.client))
 				continue
 
-			if(job.required_playtime_remaining(player.client))
+			if(player.client.prefs.job_preferences[job.title] != JP_HIGH)
+				continue
+			if(!check_job_eligibility(player, job))
+				continue
+			pool[player] = get_player_job_weight(player, job)
+
+		while(length(pool) && ((job.current_positions < job.spawn_positions) || job.spawn_positions == -1))
+			var/mob/dead/new_player/picked = pickweight(pool)
+			var/weight_value = pool[picked]
+			pool -= picked
+
+			if(!picked || QDELETED(picked) || !(picked in unassigned))
 				continue
 
-			if(player.mind && (job.title in player.mind.restricted_roles))
-				continue
+			JobDebug("Required job single-char: Player [picked], Job [job.title], Weight [weight_value]")
+			if(AssignRole(picked, job))
+				unassigned -= picked
+				amt_picked++
 
-			if(length(job.allowed_races) && !(player.client.prefs.pref_species.name in job.allowed_races))
-				continue
-
-			if(length(job.allowed_patrons) && !(player.client.prefs.selected_patron.type in job.allowed_patrons))
-				continue
-
-			if(get_playerquality(player.ckey) < job.min_pq)
-				continue
-
-			if((player.client.prefs.lastclass == job.title) && (!job.bypass_lastclass))
-				continue
-
-			if(job.banned_leprosy && is_misc_banned(player.client.ckey, BAN_MISC_LEPROSY))
-				continue
-
-			if(job.banned_lunatic && is_misc_banned(player.client.ckey, BAN_MISC_LUNATIC))
-				continue
-
-			if(CONFIG_GET(flag/usewhitelist))
-				if(job.whitelist_req && (!player.client.whitelisted()))
-					continue
-
-			if(length(job.allowed_ages) && !(player.client.prefs.age in job.allowed_ages))
-				continue
-
-			if(length(job.allowed_sexes) && !(player.client.prefs.gender in job.allowed_sexes))
-				continue
-
-			if(!job.special_job_check(player))
-				continue
-
-			// If the player wants that job on this level, then try give it to him.
-			if(player.client.prefs.job_preferences[job.title] == JP_HIGH)
-				// If the job isn't filled
-				if((job.current_positions < job.spawn_positions) || job.spawn_positions == -1)
-					AssignRole(player, job)
-					unassigned -= player
-					amt_picked++
 	return amt_picked
+
+
+/datum/controller/subsystem/job/proc/GiveRandomJob(mob/dead/new_player/player)
+	JobDebug("GRJ Giving random job, Player: [player]")
+	. = FALSE
+	var/client/player_client = player.client
+	var/datum/preferences/player_prefs = player_client.prefs
+
+	var/list/weighted_jobs = list()
+
+	var/datum/patron/pref_patron = player_prefs.read_preference(/datum/preference/choiced/patron)
+	for(var/datum/job/job as anything in joinable_occupations)
+		if(QDELETED(player))
+			return
+
+		if(job.title in GLOB.noble_positions)
+			continue
+		if(is_role_banned(player.ckey, job.title))
+			continue
+		if(is_race_banned(player.ckey, player_prefs.pref_species.id))
+			continue
+		if(!job.can_random)
+			continue
+		if(!job.player_old_enough(player_client))
+			continue
+		if(job.required_playtime_remaining(player_client))
+			continue
+		if(player.mind && (job.title in player.mind.restricted_roles))
+			continue
+		if(!job.prefs_species_check(player_prefs))
+			continue
+		if(length(job.allowed_patrons) && !(pref_patron.type in job.allowed_patrons))
+			continue
+		if(length(job.banned_patrons) && (pref_patron.type in job.banned_patrons))
+			continue
+		if(job.tennite_triumph_exclusive && !(pref_patron.type in UNDIVIDED_TEMPLE_PATRONS))
+			continue
+		if(length(job.allowed_ages) && !(player_prefs.read_preference(/datum/preference/choiced/age) in job.allowed_ages))
+			continue
+		if(length(job.allowed_sexes) && !(player_prefs.read_preference(/datum/preference/choiced/gender) in job.allowed_sexes))
+			continue
+		if(job.banned_leprosy && is_misc_banned(player.client.ckey, BAN_MISC_LEPROSY))
+			continue
+		if(job.banned_lunatic && is_misc_banned(player.client.ckey, BAN_MISC_LUNATIC))
+			continue
+		if(!job.special_job_check(player))
+			continue
+		if(!job.enabled)
+			continue
+		if(!((job.current_positions < job.spawn_positions) || job.spawn_positions == -1))
+			continue
+
+		weighted_jobs[job] = get_player_job_weight(player, job)
+
+	while(length(weighted_jobs))
+		if(QDELETED(player))
+			return FALSE
+
+		var/datum/job/job = pickweight(weighted_jobs)
+		weighted_jobs -= job
+
+		if(!((job.current_positions < job.spawn_positions) || job.spawn_positions == -1))
+			JobDebug("GRJ slot gone for [job.title], trying next")
+			continue
+
+		JobDebug("GRJ Random job given, Player: [player], Job: [job]")
+		if(AssignRole(player, job))
+			for(var/datum/job_priority_boost/boost in get_player_boosts(player))
+				if(boost.can_boost_job(job))
+					boost.use_boost()
+			return TRUE
+
+	return FALSE
+
+/datum/controller/subsystem/job/proc/get_player_boosts(mob/dead/new_player/player)
+	var/list/boosts = list()
+	if(player.client && islist(player.client.job_priority_boosts))
+		boosts = player.client.job_priority_boosts
+	return boosts
+
+/datum/controller/subsystem/job/proc/save_player_boosts(ckey)
+	var/datum/save_manager/SM = get_save_manager(ckey)
+	if(!SM)
+		return FALSE
+
+	var/client/C = GLOB.directory[ckey]
+	if(!C || !islist(C.job_priority_boosts))
+		return FALSE
+
+	var/list/boost_data = list()
+	for(var/datum/job_priority_boost/boost in C.job_priority_boosts)
+		if(!boost.is_valid())
+			continue
+
+		var/list/boost_save = list(
+			"type" = boost.type,
+			"name" = boost.name,
+			"desc" = boost.desc,
+			"boost_amount" = boost.boost_amount,
+			"applicable_jobs" = boost.applicable_jobs?.Copy(),
+			"expiry_time" = boost.expiry_time,
+			"uses_remaining" = boost.uses_remaining,
+			"boost_type" = boost.boost_type
+		)
+		boost_data += list(boost_save)
+
+	SM.set_data("job_boosts", "active_boosts", boost_data)
+	return TRUE
+
+/datum/controller/subsystem/job/proc/load_player_boosts(ckey)
+	var/datum/save_manager/SM = get_save_manager(ckey)
+	if(!SM)
+		return FALSE
+
+	var/client/C = GLOB.directory[ckey]
+	if(!C)
+		return FALSE
+
+	var/list/boost_data = SM.get_data("job_boosts", "active_boosts", list())
+	if(!islist(boost_data) || !length(boost_data))
+		return FALSE
+
+	C.job_priority_boosts = list()
+
+	for(var/list/boost_info in boost_data)
+		if(!islist(boost_info))
+			continue
+
+		var/boost_type = boost_info["type"]
+		if(!boost_type)
+			continue
+
+		var/datum/job_priority_boost/boost = new boost_type()
+		if(!boost)
+			continue
+
+		// Restore saved properties
+		if(boost_info["name"])
+			boost.name = boost_info["name"]
+		if(boost_info["desc"])
+			boost.desc = boost_info["desc"]
+		if(boost_info["boost_amount"])
+			boost.boost_amount = boost_info["boost_amount"]
+		if(boost_info["applicable_jobs"])
+			boost.applicable_jobs = boost_info["applicable_jobs"]
+		if(boost_info["expiry_time"])
+			boost.expiry_time = boost_info["expiry_time"]
+		if(boost_info["uses_remaining"])
+			boost.uses_remaining = boost_info["uses_remaining"]
+		if(boost_info["boost_type"])
+			boost.boost_type = boost_info["boost_type"]
+
+		// Only add valid boosts
+		if(boost.is_valid())
+			C.job_priority_boosts += boost
+		else
+			qdel(boost)
+
+	return TRUE
+
+/datum/controller/subsystem/job/proc/give_job_boost(client/target_client, datum/job_priority_boost/boost)
+	if(!target_client || !boost)
+		return FALSE
+
+	if(!islist(target_client.job_priority_boosts))
+		target_client.job_priority_boosts = list()
+
+	target_client.job_priority_boosts += boost
+	to_chat(target_client, "<span class='notice'>You have received a job priority boost: [boost.name] - [boost.desc]</span>")
+
+	save_player_boosts(target_client.ckey)
+
+	return TRUE
+
+/datum/controller/subsystem/job/proc/remove_expired_boosts(client/target_client)
+	if(!target_client || !islist(target_client.job_priority_boosts))
+		return
+
+	var/removed_any = FALSE
+	for(var/datum/job_priority_boost/boost in target_client.job_priority_boosts)
+		if(!boost.is_valid())
+			target_client.job_priority_boosts -= boost
+			qdel(boost)
+			removed_any = TRUE
+
+	// Update save file if we removed any boosts
+	if(removed_any)
+		save_player_boosts(target_client.ckey)
 
 /datum/controller/subsystem/job/proc/validate_required_jobs(list/required_jobs)
 	if(!required_jobs.len || SSticker.start_immediately == TRUE) //start_immediately triggers when the world is doing a test run or an admin hits start now, we don't need to check for king
@@ -509,7 +570,7 @@ SUBSYSTEM_DEF(job)
 		RejectPlayer(player)
 		return
 
-	switch(player.client.prefs.joblessrole)
+	switch(player.client.prefs.read_preference(/datum/preference/choiced/joblessrole))
 		if(BERANDOMJOB)
 			if(!GiveRandomJob(player))
 				RejectPlayer(player)
@@ -525,18 +586,24 @@ SUBSYSTEM_DEF(job)
 			RejectPlayer(player)
 
 /// Gives the player the stuff they should have with their rank
-/datum/controller/subsystem/job/proc/EquipRank(mob/living/equipping, datum/job/job, client/player_client)
-	equipping.job = job.title
+/datum/controller/subsystem/job/proc/EquipRank(mob/living/equipping, datum/job/job, client/player_client, reset_job_stats = TRUE)
+	SHOULD_NOT_SLEEP(TRUE)
 
-	SEND_SIGNAL(equipping, COMSIG_JOB_RECEIVED, job)
+	equipping.job = job.title
+	equipping.job_type = job.type
+	if(job.parent_job)
+		equipping.job_type = job.parent_job.type
+
+	SEND_SIGNAL(equipping, COMSIG_HUMAN_JOB_RECEIVED, job)
 
 	equipping.mind?.set_assigned_role(job)
+	equipping.set_faction(job.factions)
+	job.pre_outfit_equip(equipping, player_client) // sigh
 	equipping.on_job_equipping(job)
 	addtimer(CALLBACK(job, TYPE_PROC_REF(/datum/job, greet), equipping), 5 SECONDS) //TODO: REFACTOR OUT
-	job.announce_job(equipping)
 
-	if(player_client.holder)
-		if(CONFIG_GET(flag/auto_deadmin_players) || (player_client.prefs?.toggles & DEADMIN_ALWAYS))
+	if(player_client?.holder)
+		if(CONFIG_GET(flag/auto_deadmin_players) || (player_client.prefs?.read_preference(/datum/preference/bitwise/toggles) & DEADMIN_ALWAYS))
 			player_client.holder.auto_deadmin()
 		else
 			handle_auto_deadmin_roles(player_client, job.title)
@@ -549,7 +616,31 @@ SUBSYSTEM_DEF(job)
 		if(related_policy)
 			to_chat(player_client, related_policy)
 
-	job.after_spawn(equipping, player_client)
+	job.after_spawn(equipping, player_client, reset_job_stats)
+
+	SSticker.OnRoundstart(CALLBACK(job, TYPE_PROC_REF(/datum/job, on_roundstart), equipping, player_client))
+
+	if(length(job.advclass_cat_rolls) || !ishuman(equipping))
+		return
+
+	var/mob/living/carbon/human/equipping_human = equipping
+	for(var/datum/quirk/quirk in equipping_human.quirks)
+		quirk.after_job_spawn(job)
+	// Ready up bonus
+	if(!equipping.islatejoin && player_client)
+		equipping.apply_status_effect(/datum/status_effect/buff/foodbuff)
+		equipping.set_hydration(HYDRATION_LEVEL_WELL_HYDRATED)
+		equipping.set_nutrition(NUTRITION_LEVEL_WELL_FED)
+		var/triumphs = 1
+		if(is_lord_job(job)) //monarch bonus
+			to_chat(player_client, span_notice("Heavy is the weight of the crown. But you have the resolve to wear it high. In this, you TRIUMPH."))
+			triumphs++
+			if(length(GLOB.clients) < LOWPOP_THRESHOLD) // every 5 players below lowpop racks the monarch another triumph
+				triumphs += ceil((LOWPOP_THRESHOLD - length(GLOB.clients)) / 5)
+		else
+			to_chat(player_client, span_notice("Rising early, you made sure to eat a hearty meal before starting your dae. A true TRIUMPH!"))
+		player_client.adjust_triumphs(triumphs)
+
 
 /datum/job/proc/greet(mob/player)
 	//! TODO: Refactor this out... Look at how TG handles job greetings or implement our own method
@@ -566,11 +657,11 @@ SUBSYSTEM_DEF(job)
 	var/datum/job/job = GetJob(rank)
 	if(!job)
 		return
-	if((job.auto_deadmin_role_flags & DEADMIN_POSITION_HEAD) && (CONFIG_GET(flag/auto_deadmin_heads) || (C.prefs?.toggles & DEADMIN_POSITION_HEAD)))
+	if((job.auto_deadmin_role_flags & DEADMIN_POSITION_HEAD) && (CONFIG_GET(flag/auto_deadmin_heads) || (C.prefs?.read_preference(/datum/preference/bitwise/toggles) & DEADMIN_POSITION_HEAD)))
 		return C.holder.auto_deadmin()
-	else if((job.auto_deadmin_role_flags & DEADMIN_POSITION_SECURITY) && (CONFIG_GET(flag/auto_deadmin_security) || (C.prefs?.toggles & DEADMIN_POSITION_SECURITY)))
+	else if((job.auto_deadmin_role_flags & DEADMIN_POSITION_SECURITY) && (CONFIG_GET(flag/auto_deadmin_security) || (C.prefs?.read_preference(/datum/preference/bitwise/toggles) & DEADMIN_POSITION_SECURITY)))
 		return C.holder.auto_deadmin()
-	else if((job.auto_deadmin_role_flags & DEADMIN_POSITION_SILICON) && (CONFIG_GET(flag/auto_deadmin_silicons) || (C.prefs?.toggles & DEADMIN_POSITION_SILICON))) //in the event there's ever psuedo-silicon roles added, ie synths.
+	else if((job.auto_deadmin_role_flags & DEADMIN_POSITION_SILICON) && (CONFIG_GET(flag/auto_deadmin_silicons) || (C.prefs?.read_preference(/datum/preference/bitwise/toggles) & DEADMIN_POSITION_SILICON))) //in the event there's ever psuedo-silicon roles added, ie synths.
 		return C.holder.auto_deadmin()
 
 /datum/controller/subsystem/job/proc/HandleFeedbackGathering()
@@ -581,18 +672,20 @@ SUBSYSTEM_DEF(job)
 		var/never = 0 //never
 		var/banned = 0 //banned
 		var/young = 0 //account too young
-		for(var/i in GLOB.new_player_list)
-			var/mob/dead/new_player/player = i
-			if(!(player.ready == PLAYER_READY_TO_PLAY && player.mind && !player.mind.assigned_role))
+		for(var/mob/dead/new_player/player as anything in GLOB.new_player_list)
+			if(!(player.ready == PLAYER_READY_TO_PLAY))
 				continue //This player is not ready
 			if(is_role_banned(player.ckey, job.title) || QDELETED(player))
+				banned++
+				continue
+			if(is_race_banned(player.ckey, player.client.prefs.pref_species.id))
 				banned++
 				continue
 			if(!job.player_old_enough(player.client))
 				young++
 				continue
 			if(job.required_playtime_remaining(player.client))
-				young++
+				never++
 				continue
 			switch(player.client.prefs.job_preferences[job.title])
 				if(JP_HIGH)
@@ -603,12 +696,16 @@ SUBSYSTEM_DEF(job)
 					low++
 				else
 					never++
-		SSblackbox.record_feedback("nested tally", "job_preferences", high, list("[job.title]", "high"))
-		SSblackbox.record_feedback("nested tally", "job_preferences", medium, list("[job.title]", "medium"))
-		SSblackbox.record_feedback("nested tally", "job_preferences", low, list("[job.title]", "low"))
-		SSblackbox.record_feedback("nested tally", "job_preferences", never, list("[job.title]", "never"))
-		SSblackbox.record_feedback("nested tally", "job_preferences", banned, list("[job.title]", "banned"))
-		SSblackbox.record_feedback("nested tally", "job_preferences", young, list("[job.title]", "young"))
+
+		record_job_preferences_full(
+			job.title,
+			high,
+			medium,
+			low,
+			never,
+			banned,
+			young,
+		)
 
 /datum/controller/subsystem/job/proc/PopcapReached()
 	var/hpc = CONFIG_GET(number/hard_popcap)
@@ -625,7 +722,13 @@ SUBSYSTEM_DEF(job)
 	if(PopcapReached())
 		JobDebug("Popcap overflow Check observer located, Player: [player]")
 	JobDebug("Player rejected :[player]")
-	to_chat(player, "<b>I couldn't find a job to be..</b>")
+	to_chat(player, span_danger("<b>I couldn't find a job to be..</b>"))
+
+	var/list/client_triumphs = SStriumphs.triumph_buy_owners[player.ckey]
+	if(islist(client_triumphs))
+		for(var/datum/triumph_buy/race_all_jobs/R in client_triumphs)
+			SStriumphs.attempt_to_unbuy_triumph_condition(player.client, R, reason = "FAILING TO GET A JOB", force = TRUE)
+
 	unassigned -= player
 	player.ready = PLAYER_NOT_READY
 
@@ -656,36 +759,44 @@ SUBSYSTEM_DEF(job)
 		return
 	..()
 
-/datum/controller/subsystem/job/proc/SendToLateJoin(mob/M, buckle = TRUE)
+/datum/controller/subsystem/job/proc/SendToBackupPoint(mob/M, buckle = TRUE)
 	var/atom/destination
-	if(M.mind && !is_unassigned_job(M.mind.assigned_role) && length(GLOB.jobspawn_overrides[M.mind.assigned_role.title])) //We're doing something special today.
-		destination = pick(GLOB.jobspawn_overrides[M.mind.assigned_role.title])
-		destination.JoinPlayerHere(M, FALSE)
-		return
 
-	if(!length(latejoin_trackers))
-		destination = pick(latejoin_trackers)
+	if(length(backup_join_landmarks))
+		destination = pick(backup_join_landmarks)
 		destination.JoinPlayerHere(M, buckle)
 		return
 
 	destination = get_last_resort_spawn_points()
 	destination.JoinPlayerHere(M, buckle)
 
-/datum/controller/subsystem/proc/get_last_resort_spawn_points()
+/datum/controller/subsystem/job/proc/get_last_resort_spawn_points()
 	//bad mojo
 
-	stack_trace("Unable to find last resort spawn point.")
 	//fuck you
-	return pick(world.contents)
+	if(length(backup_join_landmarks))
+		return pick(backup_join_landmarks)
+
+	if(length(GLOB.latejoin_landmarks))
+		return pick(GLOB.latejoin_landmarks)
+
+	if(length(GLOB.roundstart_landmarks))
+		return pick(GLOB.roundstart_landmarks)
+	stack_trace("Unable to find last resort spawn point.")
 	//return GET_ERROR_ROOM
 
 /datum/controller/subsystem/job/proc/CanPickJob(mob/living/player, datum/job/job)
+	if(QDELETED(player))
+		return
+
 	. = FALSE
+
+	var/datum/preferences/player_prefs = player.client.prefs
 
 	if(is_role_banned(player.ckey, job.title))
 		return
 
-	if(QDELETED(player))
+	if(is_race_banned(player.ckey, player_prefs.pref_species.id))
 		return
 
 	if(!job.player_old_enough(player.client))
@@ -697,16 +808,10 @@ SUBSYSTEM_DEF(job)
 	if(player.mind && (job.title in player.mind.restricted_roles))
 		return
 
-	if(length(job.allowed_races) && !(player.client.prefs.pref_species.name in job.allowed_races))
+	if(!job.prefs_species_check(player_prefs))
 		return
 
-	if(length(job.allowed_patrons) && !(player.client.prefs.selected_patron.type in job.allowed_patrons))
-		return
-
-	if(get_playerquality(player.ckey) < job.min_pq)
-		return
-
-	if((player.client.prefs.lastclass == job.title) && (!job.bypass_lastclass))
+	if((player_prefs.lastclass == job.title) && (job.block_sequential_rounds))
 		return
 
 	if(job.banned_leprosy && is_misc_banned(player.client.ckey, BAN_MISC_LEPROSY))
@@ -715,14 +820,10 @@ SUBSYSTEM_DEF(job)
 	if(job.banned_lunatic && is_misc_banned(player.client.ckey, BAN_MISC_LUNATIC))
 		return
 
-	if(CONFIG_GET(flag/usewhitelist))
-		if(job.whitelist_req && (!player.client.whitelisted()))
-			return
-
-	if(length(job.allowed_ages) && !(player.client.prefs.age in job.allowed_ages))
+	if(length(job.allowed_ages) && !(player_prefs.read_preference(/datum/preference/choiced/age) in job.allowed_ages))
 		return
 
-	if(length(job.allowed_sexes) && !(player.client.prefs.gender in job.allowed_sexes))
+	if(length(job.allowed_sexes) && !(player_prefs.read_preference(/datum/preference/choiced/gender) in job.allowed_sexes))
 		return
 
 	if(!job.special_job_check(player))

@@ -1,0 +1,16 @@
+{
+    "map_name": "Minimum",
+    "map_path": "map_files/debug",
+    "map_file": "minimal.dmm",
+	"immigrant_origin": "Psydonia",
+	"monarch_title": "God",
+	"monarch_title_f": "Goddess",
+	"traits": [
+		{
+			"Leylines": true
+		}
+	],
+	"minetype": null,
+	"space_empty_levels": 0,
+	"space_ruin_levels": 0
+}

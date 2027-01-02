@@ -1,21 +1,59 @@
-/datum/advclass/pilgrim/rare/grenzelhoft
-	name = "Grenzelhoft Count"
+/datum/attribute_holder/sheet/job/pilgrim/grenzelhoft
+	raw_attribute_list = list(
+		STAT_INTELLIGENCE = 1,
+		STAT_ENDURANCE = 2,
+		/datum/attribute/skill/misc/swimming = 20,
+		/datum/attribute/skill/misc/climbing = 30,
+		/datum/attribute/skill/misc/riding = 30,
+		/datum/attribute/skill/educated/reading = 40,
+		/datum/attribute/skill/misc/music = 10,
+		/datum/attribute/skill/craft/cooking = 20,
+		/datum/attribute/skill/combat/bows = 10,
+		/datum/attribute/skill/combat/crossbows = 20,
+		/datum/attribute/skill/combat/wrestling = 20,
+		/datum/attribute/skill/combat/unarmed = 20,
+		/datum/attribute/skill/combat/swords = 30,
+		/datum/attribute/skill/combat/knives = 20,
+		/datum/attribute/skill/educated/mathematics = 30,
+	)
+
+/datum/job/advclass/pilgrim/rare/grenzelhoft
+	title = "Grenzelhoft Count"
 	tutorial = "A Count hailing from the Grenzelhoft Imperiate, here on an official visit to Vanderlin."
-	allowed_sexes = list(MALE, FEMALE)
 	allowed_races = RACES_PLAYER_GRENZ
-	outfit = /datum/outfit/job/adventurer/grenzelhoft
+	outfit = /datum/outfit/pilgrim/grenzelhoft
 	category_tags = list(CTAG_PILGRIM)
-	maximum_possible_slots = 1
-	pickprob = 30
-	min_pq = 0
-
+	total_positions = 1
+	is_recognized = TRUE
 	cmode_music = 'sound/music/cmode/combat_grenzelhoft.ogg'
+	honorary = "Count"
+	honorary_f = "Countess"
 
-/datum/outfit/job/adventurer/grenzelhoft/pre_equip(mob/living/carbon/human/H)
-	..()
-	shoes = /obj/item/clothing/shoes/grenzelhoft
+	attribute_sheet = /datum/attribute_holder/sheet/job/pilgrim/grenzelhoft
+
+	traits = list(
+		TRAIT_MEDIUMARMOR,
+		TRAIT_NOBLE_BLOOD,
+		TRAIT_NOBLE_POWER,
+		TRAIT_FOREIGNER
+	)
+
+
+	spells = list(
+		/datum/action/cooldown/spell/undirected/call_bird/grenzel
+	)
+
+	languages = list(/datum/language/newpsydonic)
+
+/datum/job/advclass/pilgrim/rare/grenzelhoft/after_spawn(mob/living/carbon/human/spawned, client/player_client)
+	. = ..()
+	spawned.set_accent(ACCENT_GRENZ)
+
+/datum/outfit/pilgrim/grenzelhoft
+	name = "Grenzelhoft Count (Pilgrim)"
+	shoes = /obj/item/clothing/shoes/rare/grenzelhoft
 	gloves = /obj/item/clothing/gloves/angle/grenzel
-	wrists = /obj/item/clothing/neck/psycross/g
+	wrists = /obj/item/clothing/neck/psycross/gold
 	head = /obj/item/clothing/head/helmet/skullcap/grenzelhoft
 	armor = /obj/item/clothing/armor/brigandine
 	belt = /obj/item/storage/belt/leather/plaquesilver
@@ -26,36 +64,10 @@
 	shirt = /obj/item/clothing/shirt/grenzelhoft
 	pants = /obj/item/clothing/pants/grenzelpants
 	neck = /obj/item/clothing/neck/gorget
-	backpack_contents = list(/obj/item/storage/belt/pouch/coins/veryrich)
-	if(H.gender == FEMALE)
+	backpack_contents = list(/obj/item/storage/belt/pouch/coins/veryrich = 1)
+
+/datum/outfit/pilgrim/grenzelhoft/pre_equip(mob/living/carbon/human/equipped_human, visuals_only)
+	. = ..()
+	if(equipped_human.gender == FEMALE)
 		armor = /obj/item/clothing/armor/gambeson/heavy/dress/alt
 		beltl = /obj/item/weapon/sword/rapier/dec
-	if(H.mind)
-		H.adjust_skillrank(/datum/skill/misc/swimming, 2, TRUE)
-		H.adjust_skillrank(/datum/skill/misc/climbing, 3, TRUE)
-		H.adjust_skillrank(/datum/skill/misc/riding, 3, TRUE)
-		H.adjust_skillrank(/datum/skill/misc/reading, 4, TRUE)
-		H.adjust_skillrank(/datum/skill/misc/music, 1, TRUE)
-		H.adjust_skillrank(/datum/skill/craft/cooking, 2, TRUE)
-		H.adjust_skillrank(/datum/skill/combat/bows, 1, TRUE)
-		H.adjust_skillrank(/datum/skill/combat/crossbows, 2, TRUE)
-		H.adjust_skillrank(/datum/skill/combat/wrestling, 3, TRUE)
-		H.adjust_skillrank(/datum/skill/combat/unarmed, 2, TRUE)
-		H.adjust_skillrank(/datum/skill/combat/swords, 3, TRUE)
-		H.adjust_skillrank(/datum/skill/combat/knives, 2, TRUE)
-		H.adjust_skillrank(/datum/skill/labor/mathematics, 3, TRUE)
-		var/prev_real_name = H.real_name
-		var/prev_name = H.name
-		var/honorary = "Count"
-		if(H.gender == FEMALE)
-			honorary = "Countess"
-		H.real_name = "[honorary] [prev_real_name]"
-		H.name = "[honorary] [prev_name]"
-		if(!H.has_language(/datum/language/oldpsydonic))
-			H.grant_language(/datum/language/oldpsydonic)
-			to_chat(H, "<span class='info'>I can speak Old Psydonic with ,m before my speech.</span>")
-		H.change_stat(STATKEY_INT, 1)
-		H.change_stat(STATKEY_END, 2)
-		ADD_TRAIT(H, TRAIT_MEDIUMARMOR, TRAIT_GENERIC)
-		ADD_TRAIT(H, TRAIT_NOBLE, TRAIT_GENERIC)
-		ADD_TRAIT(H, TRAIT_FOREIGNER, TRAIT_GENERIC)

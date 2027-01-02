@@ -1,4 +1,5 @@
 /datum/controller
+	abstract_type = /datum/controller
 	var/name
 	// The object used for the clickable stat() button.
 	var/obj/effect/statclick/statclick
@@ -16,4 +17,4 @@
 
 /datum/controller/proc/Recover()
 
-/datum/controller/proc/stat_entry()
+/datum/controller/proc/stat_entry(msg)

@@ -5,12 +5,13 @@
 	crit_message = list(
 		"The %BODYPART jolts painfully!",
 		"The %BODYPART is twisted out of place!",
-		"The %BODYPART is wrenched out of it's socket!",
+		"The %BODYPART is wrenched out of its socket!",
 		"The %BODYPART is dislocated!",
 	)
-	sound_effect = "fracturedry"
+	sound_effect = /datum/sound_effect/fracturedry
 	whp = 40
-	woundpain = 40
+	woundpain = 20
+	splint_suppression = TRUE
 	mob_overlay = ""
 	sewn_overlay = ""
 	can_sew = FALSE
@@ -20,7 +21,8 @@
 	passive_healing = 0.25
 	qdel_on_droplimb = TRUE
 
-	werewolf_infection_probability = 0
+	associated_bclasses = DISLOCATION_BCLASSES
+	min_damage_dividend = 0.4
 	/// Whether or not we can be surgically relocated
 	var/can_relocate = TRUE
 
@@ -28,6 +30,11 @@
 	if(istype(other, /datum/wound/dislocation) && (type == other.type))
 		return FALSE
 	return TRUE
+
+/datum/wound/dislocation/can_apply_to_bodypart(obj/item/bodypart/affected)
+	if(HAS_TRAIT(affected, TRAIT_BRITTLE))
+		return FALSE
+	return ..()
 
 /datum/wound/dislocation/on_bodypart_gain(obj/item/bodypart/affected)
 	. = ..()
@@ -69,22 +76,24 @@
 	crit_message = list(
 		"The spine slips!",
 		"The spine twists!",
-		"The %BODYPART is wrenched out of it's socket!",
+		"The %BODYPART is wrenched out of its socket!",
 	)
 	whp = 80
-	woundpain = 100
+	woundpain = 0 // you can't feel anything
+	min_damage_dividend = 1.0
+	viable_zones = list(BODY_ZONE_PRECISE_NECK)
+
+/datum/wound/dislocation/neck/can_apply_to_mob(mob/living/affected)
+	if(!QDELETED(affected) && istype(affected, /mob/living/carbon/human/species/skeleton/death_arena))
+		return FALSE
+	if(HAS_TRAIT(affected, TRAIT_BRITTLE))
+		return FALSE
+	. = ..()
 
 /datum/wound/dislocation/neck/on_mob_gain(mob/living/affected)
 	. = ..()
-	if(!istype(affected, /mob/living/carbon/human/species/skeleton/death_arena))
-		ADD_TRAIT(affected, TRAIT_PARALYSIS, "[type]")
-	// if(iscarbon(affected))
-	// 	var/mob/living/carbon/carbon_affected = affected
-		// carbon_affected.update_disabled_bodyparts()
+	ADD_TRAIT(affected, TRAIT_PARALYSIS, "[type]")
 
 /datum/wound/dislocation/neck/on_mob_loss(mob/living/affected)
 	. = ..()
 	REMOVE_TRAIT(affected, TRAIT_PARALYSIS, "[type]")
-	// if(iscarbon(affected))
-	// 	var/mob/living/carbon/carbon_affected = affected
-		// carbon_affected.update_disabled_bodyparts()

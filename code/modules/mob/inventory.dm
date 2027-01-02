@@ -5,6 +5,8 @@
 /mob/proc/get_active_held_item()
 	return get_item_for_held_index(active_hand_index)
 
+/mob/proc/get_active_held_items()
+	return list(get_item_for_held_index(active_hand_index), get_item_for_held_index(get_inactive_hand_index()))
 
 //Finds the opposite limb for the active one (eg: upper left arm will find the item in upper right arm)
 //So we're treating each "pair" of limbs as a team, so "both" refers to them
@@ -26,9 +28,8 @@
 
 
 /mob/proc/get_item_for_held_index(i)
-	if(i > 0 && i <= held_items.len)
+	if(i > 0 && i <= length(held_items))
 		return held_items[i]
-	return FALSE
 
 
 //Odd = left. Even = right
@@ -159,23 +160,26 @@
 //		dropItemToGround(get_item_for_held_index(hand_index), force = TRUE)
 	I.forceMove(src)
 	held_items[hand_index] = I
-	I.layer = ABOVE_HUD_LAYER
 	I.plane = ABOVE_HUD_PLANE
-	I.equipped(src, SLOT_HANDS)
+	I.equipped(src, ITEM_SLOT_HANDS)
 	if(QDELETED(I)) // this is here because some ABSTRACT items like slappers and circle hands could be moved from hand to hand then delete, which meant you'd have a null in your hand until you cleared it (say, by dropping it)
 		held_items[hand_index] = null
 		return FALSE
 	if(I.possible_item_intents)
+		// Start the new item on its first action without changing the saved unarmed intent.
+		if(hand_index == LEFT_HANDS)
+			l_index = 1
+		else if(hand_index == RIGHT_HANDS)
+			r_index = 1
 		update_a_intents()
 	if(I.pulledby)
 		I.pulledby.stop_pulling()
 	update_inv_hands()
-	I.pixel_x = initial(I.pixel_x)
-	I.pixel_y = initial(I.pixel_y)
+	I.pixel_x = I.base_pixel_x
+	I.pixel_y = I.base_pixel_y
 	if(hud_used)
-		hud_used.throw_icon?.update_icon()
-		hud_used.give_intent?.update_icon()
-	givingto = null
+		hud_used.throw_icon?.update_appearance(UPDATE_ICON_STATE)
+		hud_used.give_intent?.update_appearance(UPDATE_ICON_STATE)
 	if((istype(I, /obj/item/weapon) || istype(I, /obj/item/gun) || I.force >= 15) && !forced && client)
 		// is this the right hand?
 		var/right_hand = FALSE
@@ -196,9 +200,8 @@
 	return FALSE					//nonliving mobs don't have hands
 
 /mob/living/put_in_hand_check(obj/item/I)
-	if(I.twohands_required && get_inactive_held_item())
-		return FALSE
-	if(istype(I) && ((mobility_flags & MOBILITY_PICKUP) || (I.item_flags & ABSTRACT)))
+	if(istype(I) && !QDELETED(I) && (((mobility_flags & MOBILITY_PICKUP) || (I.item_flags & ABSTRACT)) \
+		&& !(SEND_SIGNAL(src, COMSIG_LIVING_TRY_PUT_IN_HAND, I) & COMPONENT_LIVING_CANT_PUT_IN_HAND)))
 		return TRUE
 	return FALSE
 
@@ -237,7 +240,7 @@
 	I.dropped(src)
 	return FALSE
 
-/mob/proc/drop_all_held_items()
+/mob/proc/drop_all_held_items(silent=TRUE)
 	. = FALSE
 	for(var/obj/item/I in held_items)
 		. |= dropItemToGround(I)
@@ -270,29 +273,30 @@
  * * Will pass FALSE if the item can not be dropped due to TRAIT_NODROP via doUnEquip()
  * If the item can be dropped, it will be forceMove()'d to the ground and the turf's Entered() will be called.
 */
-/mob/proc/dropItemToGround(obj/item/I, force = FALSE, silent = TRUE)
-	. = doUnEquip(I, force, drop_location(), FALSE, silent = silent)
+/mob/proc/dropItemToGround(obj/item/I, force = FALSE, silent = TRUE, atom/source)
+	. = doUnEquip(I, force, drop_location(), FALSE, silent = silent, source = source)
 	if(. && I) //ensure the item exists and that it was dropped properly.
-		I.pixel_x = initial(I.pixel_x) + rand(-6,6)
-		I.pixel_y = initial(I.pixel_x) + rand(-6,6)
+		I.pixel_x = I.base_pixel_x + rand(-6,6)
+		I.pixel_y = I.base_pixel_x + rand(-6,6)
 		I.afterdrop()
+		SEND_SIGNAL(I, COMSIG_ATOM_TEMPORARY_ANIMATION_START, 3)
 
 //for when the item will be immediately placed in a loc other than the ground
-/mob/proc/transferItemToLoc(obj/item/I, newloc = null, force = FALSE, silent = TRUE)
-	return doUnEquip(I, force, newloc, FALSE, silent = silent)
+/mob/proc/transferItemToLoc(obj/item/I, newloc = null, force = FALSE, silent = TRUE, atom/source)
+	return doUnEquip(I, force, newloc, FALSE, silent = silent, source = source)
 
 //visibly unequips I but it is NOT MOVED AND REMAINS IN SRC
 //item MUST BE FORCEMOVE'D OR QDEL'D
-/mob/proc/temporarilyRemoveItemFromInventory(obj/item/I, force = FALSE, idrop = TRUE)
-	return doUnEquip(I, force, null, TRUE, idrop, silent = TRUE)
+/mob/proc/temporarilyRemoveItemFromInventory(obj/item/I, force = FALSE, idrop = TRUE, atom/source)
+	return doUnEquip(I, force, null, TRUE, idrop, silent = TRUE, source = source)
 
 //DO NOT CALL THIS PROC
 //use one of the above 3 helper procs
 //you may override it, but do not modify the args
-/mob/proc/doUnEquip(obj/item/I, force, newloc, no_move, invdrop = TRUE, silent = FALSE) //Force overrides TRAIT_NODROP for things like wizarditis and admin undress.
+/mob/proc/doUnEquip(obj/item/I, force, newloc, no_move, invdrop = TRUE, silent = FALSE, atom/source) //Force overrides TRAIT_NODROP for things like wizarditis and admin undress.
 													//Use no_move if the item is just gonna be immediately moved afterward
 													//Invdrop is used to prevent stuff in pockets dropping. only set to false if it's going to immediately be replaced
-	if(!I) //If there's nothing to drop, the drop is automatically succesfull. If(unEquip) should generally be used to check for TRAIT_NODROP.
+	if(!I) //If there's nothing to drop, the drop is automatically successful. If(unEquip) should generally be used to check for TRAIT_NODROP.
 		update_inv_hands()
 		update_a_intents()
 		return TRUE
@@ -300,7 +304,7 @@
 	if(HAS_TRAIT(I, TRAIT_NODROP) && !force)
 		return FALSE
 
-	if((SEND_SIGNAL(I, COMSIG_ITEM_PRE_UNEQUIP, force, newloc, no_move, invdrop, silent) & COMPONENT_ITEM_BLOCK_UNEQUIP) && !force)
+	if((SEND_SIGNAL(I, COMSIG_ITEM_PRE_UNEQUIP, force, newloc, no_move, invdrop, silent, source) & COMPONENT_ITEM_BLOCK_UNEQUIP) && !force)
 		return FALSE
 
 	var/hand_index = get_held_index_of_item(I)
@@ -309,6 +313,7 @@
 		update_inv_hands()
 	if(atkswinging)
 		stop_attack(FALSE)
+
 	if(I)
 		if(client)
 			client.screen -= I
@@ -322,75 +327,50 @@
 				I.forceMove(newloc)
 		I.dropped(src, silent)
 	if(hud_used)
-		hud_used.throw_icon?.update_icon()
-		hud_used.give_intent?.update_icon()
-	givingto = null
+		hud_used.throw_icon?.update_appearance(UPDATE_ICON_STATE)
+		hud_used.give_intent?.update_appearance(UPDATE_ICON_STATE)
 	update_a_intents()
 	SEND_SIGNAL(I, COMSIG_ITEM_POST_UNEQUIP, force, newloc, no_move, invdrop, silent)
 	SEND_SIGNAL(src, COMSIG_MOB_UNEQUIPPED_ITEM, I, force, newloc, no_move, invdrop, silent)
 	return TRUE
 
-//Outdated but still in use apparently. This should at least be a human proc.
-//Daily reminder to murder this - Remie.
-/mob/living/proc/get_equipped_items(include_pockets = FALSE)
-	return
+/mob/living/doUnEquip(obj/item/I, force, newloc, no_move, invdrop, silent, atom/source)
+	. = ..()
+	if(I)
+		if(IS_WEAKREF_OF(I, offered_item_ref))
+			stop_offering_item()
 
-/mob/living/carbon/get_equipped_items(include_pockets = FALSE)
+/**
+ * Used to return a list of equipped items on a mob; does not include held items (use get_all_gear)
+ *
+ * Argument(s):
+ * * Optional - include_flags, (see obj.flags.dm) describes which optional things to include or not (pockets, accessories, held items)
+ * * Optional - ignore_skin, whether the returned list ignores /obj/item/clothing/armor/regenerating/skin
+ */
+
+/mob/living/proc/get_equipped_items(include_flags = NONE, ignore_skin = FALSE)
 	var/list/items = list()
-	if(backr)
-		items += backr
-	if(backl)
-		items += backl
-	if(head)
-		items += head
-	if(wear_mask)
-		items += wear_mask
-	if(wear_neck)
-		items += wear_neck
+	for(var/obj/item/item_contents in contents)
+		if(item_contents.item_flags & IN_INVENTORY)
+			if(!(include_flags & INCLUDE_ABSTRACT) && (item_contents.item_flags & ABSTRACT)) //not really flavoured as items
+				continue
+			if(ignore_skin && istype(item_contents, /obj/item/clothing/armor/regenerating/skin))
+				return
+			items += item_contents
+	if (!(include_flags & INCLUDE_HELD))
+		items -= held_items
+
 	return items
 
-/mob/living/carbon/human/get_equipped_items(include_pockets = FALSE)
-	var/list/items = ..()
-	if(belt)
-		items += belt
-	if(beltr)
-		items += beltr
-	if(beltl)
-		items += beltl
-	if(backr)
-		items += backr
-	if(backl)
-		items += backl
-	if(gloves)
-		items += gloves
-	if(shoes)
-		items += shoes
-	if(wear_ring)
-		items += wear_ring
-	if(wear_wrists)
-		items += wear_wrists
-	if(wear_armor)
-		items += wear_armor
-	if(wear_pants)
-		items += wear_pants
-	if(cloak)
-		items += cloak
-	if(mouth)
-		items += mouth
-	if(wear_shirt)
-		items += wear_shirt
-	return items
-
-/mob/living/proc/unequip_everything()
+/mob/living/proc/unequip_everything(silent = TRUE)
 	var/list/items = list()
-	items |= get_equipped_items(TRUE)
+	items |= get_equipped_items(INCLUDE_POCKETS)
 	for(var/I in items)
-		dropItemToGround(I)
-	drop_all_held_items()
-
+		dropItemToGround(I, TRUE, silent)
+	drop_all_held_items(silent)
 
 /mob/living/carbon/proc/check_obscured_slots(transparent_protection)
-	var/list/obscured = list()
+	var/obscured = NONE
 	var/hidden_slots = NONE
 
 	for(var/obj/item/I in get_equipped_items())
@@ -399,25 +379,42 @@
 			hidden_slots |= I.transparent_protection
 
 	if(hidden_slots & HIDENECK)
-		obscured |= SLOT_NECK
+		obscured |= ITEM_SLOT_NECK
 	if(hidden_slots & HIDEMASK)
-		obscured |= SLOT_WEAR_MASK
+		obscured |= ITEM_SLOT_MASK
+		obscured |= ITEM_SLOT_MOUTH
 	if(hidden_slots & HIDEGLOVES)
-		obscured |= SLOT_GLOVES
-	if(hidden_slots & HIDEJUMPSUIT)
-		obscured |= SLOT_PANTS
-	if(hidden_slots & HIDESHOES)
-		obscured |= SLOT_SHOES
+		obscured |= ITEM_SLOT_GLOVES
+		obscured |= ITEM_SLOT_RING
+	if(hidden_slots & HIDERING)
+		obscured |= ITEM_SLOT_RING
+	if(hidden_slots & HIDESHIRTPANTS)
+		obscured |= ITEM_SLOT_PANTS
+		obscured |= ITEM_SLOT_SHIRT
 	if(hidden_slots & HIDEBELT)
-		obscured |= SLOT_BELT_R
-		obscured |= SLOT_BELT_L
-		obscured |= SLOT_BELT
+		obscured |= ITEM_SLOT_BELT_R
+		obscured |= ITEM_SLOT_BELT_L
+		obscured |= ITEM_SLOT_BELT
 
 	return obscured
 
+/// Returns an associative list of items to the slot they are in.
+/mob/living/carbon/proc/get_unobscured_items(transparent_protection)
+	var/list/items = list()
+	var/obscured_slots = check_obscured_slots(transparent_protection)
+	for(var/slot in SLOT_DISPLAY_PRIORITY)
+		if(obscured_slots & slot)
+			continue
+		var/obj/item/the_item = get_item_by_slot(slot)
+		if(the_item)
+			if(HAS_TRAIT(the_item, TRAIT_CONCEALED_ITEM))
+				continue
+			items[the_item] = slot
+	return items
+
 /obj/item/proc/equip_to_best_slot(mob/M)
 	if(src != M.get_active_held_item())
-		to_chat(M, "<span class='warning'>I are not holding anything to equip!</span>")
+		to_chat(M, span_warning("I am not holding anything to equip!"))
 		return FALSE
 
 	if(M.equip_to_appropriate_slot(src))
@@ -430,7 +427,7 @@
 	if(M.active_storage && M.active_storage.parent && SEND_SIGNAL(M.active_storage.parent, COMSIG_TRY_STORAGE_INSERT, src,M))
 		return TRUE
 
-	var/list/obj/item/possible = list(M.get_inactive_held_item(), M.get_item_by_slot(SLOT_BELT))
+	var/list/obj/item/possible = list(M.get_inactive_held_item(), M.get_item_by_slot(ITEM_SLOT_BELT))
 	for(var/i in possible)
 		if(!i)
 			continue
@@ -438,7 +435,7 @@
 		if(SEND_SIGNAL(I, COMSIG_TRY_STORAGE_INSERT, src, M))
 			return TRUE
 
-	to_chat(M, "<span class='warning'>I couldn't equip that.</span>")
+	to_chat(M, span_warning("I couldn't equip that."))
 	return FALSE
 
 
@@ -455,7 +452,7 @@
 		I.equip_to_best_slot(src)
 
 /mob/proc/getBeltSlot()
-	return SLOT_BELT
+	return ITEM_SLOT_BELT
 
 //Inventory.dm is -kind of- an ok place for this I guess
 

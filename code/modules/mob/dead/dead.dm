@@ -6,6 +6,9 @@ INITIALIZE_IMMEDIATE(/mob/dead)
 	sight = SEE_TURFS | SEE_MOBS | SEE_OBJS | SEE_SELF
 	move_resist = INFINITY
 	throwforce = 0
+	attributes = null //please don't remove this...
+	/// For instant transfer once the round is set up
+	var/mob/living/new_character
 
 /mob/dead/Initialize()
 	SHOULD_CALL_PARENT(FALSE)
@@ -18,8 +21,9 @@ INITIALIZE_IMMEDIATE(/mob/dead)
 	prepare_huds()
 
 	if(length(CONFIG_GET(keyed_list/cross_server)))
-		verbs += /mob/dead/proc/server_hop
+		add_verb(src, /mob/dead/proc/server_hop)
 	set_focus(src)
+	become_hearing_sensitive()
 	return INITIALIZE_HINT_NORMAL
 
 /mob/dead/Destroy()
@@ -29,24 +33,14 @@ INITIALIZE_IMMEDIATE(/mob/dead)
 /mob/dead/canUseStorage()
 	return FALSE
 
-/mob/dead/dust(just_ash, drop_items, force)	//ghosts can't be vaporised.
-	return
-
-/mob/dead/gib()		//ghosts can't be gibbed.
-	return
-
-/mob/dead/ConveyorMove()	//lol
-	return
-
 /mob/dead/forceMove(atom/destination)
 	var/turf/old_turf = get_turf(src)
 	var/turf/new_turf = get_turf(destination)
 	if (old_turf?.z != new_turf?.z)
-		onTransitZ(old_turf?.z, new_turf?.z)
+		onTransitZ(old_turf, new_turf)
 	var/oldloc = loc
 	loc = destination
 	Moved(oldloc, NONE, TRUE)
-
 
 /mob/dead/new_player/proc/lobby_refresh()
 	set waitfor = 0
@@ -88,9 +82,7 @@ INITIALIZE_IMMEDIATE(/mob/dead)
 			if(!player)
 				continue
 			if(player.client.prefs.job_preferences[job.title] != JP_HIGH)
-				//i'm sorry for doing this
-				if(!is_adventurer_job(job) || player.client.prefs.job_preferences["Court Agent"] != JP_HIGH)
-					continue
+				continue
 			if(player.ready != PLAYER_READY_TO_PLAY)
 				continue
 
@@ -99,8 +91,8 @@ INITIALIZE_IMMEDIATE(/mob/dead)
 			// But do we show them?
 
 			// We will show them
-			if(player.client.prefs.real_name)
-				var/thing = "[player.client.prefs.real_name]"
+			if(player.client.prefs.read_preference(/datum/preference/text/real_name))
+				var/thing = "[player.client.prefs.read_preference(/datum/preference/text/real_name)]"
 				PL += thing
 
 		var/list/PL2 = list()
@@ -134,13 +126,13 @@ INITIALIZE_IMMEDIATE(/mob/dead)
 	set name = "Server Hop!"
 	set desc= "Jump to the other server"
 	set hidden = 1
-	if(notransform)
+	if(HAS_TRAIT(src, TRAIT_NO_TRANSFORM))
 		return
 	var/list/csa = CONFIG_GET(keyed_list/cross_server)
 	var/pick
 	switch(csa.len)
 		if(0)
-			verbs -= /mob/dead/proc/server_hop
+			add_verb(src, /mob/dead/proc/server_hop)
 			to_chat(src, "<span class='notice'>Server Hop has been disabled.</span>")
 		if(1)
 			pick = csa[1]
@@ -152,16 +144,16 @@ INITIALIZE_IMMEDIATE(/mob/dead)
 
 	var/addr = csa[pick]
 
-	if(alert(src, "Jump to server [pick] ([addr])?", "Server Hop", "Yes", "No") != "Yes")
+	if(tgui_alert(src, "Jump to server [pick] ([addr])?", "Server Hop", list("Yes", "No")) != "Yes")
 		return
 
 	var/client/C = client
 	to_chat(C, "<span class='notice'>Sending you to [pick].</span>")
-	new /atom/movable/screen/splash(C)
+	new /atom/movable/screen/splash(null, null, C, FALSE, FALSE)
 
-	notransform = TRUE
+	ADD_TRAIT(src, TRAIT_NO_TRANSFORM, "server_hop")
 	sleep(29)	//let the animation play
-	notransform = FALSE
+	REMOVE_TRAIT(src, TRAIT_NO_TRANSFORM, "server_hop")
 
 	if(!C)
 		return
@@ -171,15 +163,20 @@ INITIALIZE_IMMEDIATE(/mob/dead)
 	C << link("[addr]?server_hop=[key]")
 
 /mob/dead/proc/update_z(new_z) // 1+ to register, null to unregister
-	if (registered_z != new_z)
-		if (registered_z)
-			SSmobs.dead_players_by_zlevel[registered_z] -= src
-		if (client)
-			if (new_z)
-				SSmobs.dead_players_by_zlevel[new_z] += src
-			registered_z = new_z
-		else
-			registered_z = null
+	if(registered_z == new_z)
+		return
+
+	if(registered_z)
+		SSmobs.dead_players_by_zlevel[registered_z] -= src
+
+	if(!client)
+		registered_z = null
+		return
+
+	if(new_z)
+		SSmobs.dead_players_by_zlevel[new_z] += src
+
+	registered_z = new_z
 
 /mob/dead/Login()
 	. = ..()
@@ -194,6 +191,56 @@ INITIALIZE_IMMEDIATE(/mob/dead)
 	update_z(null)
 	return ..()
 
-/mob/dead/onTransitZ(old_z,new_z)
-	..()
-	update_z(new_z)
+/mob/dead/onTransitZ(turf/old_turf, turf/new_turf)
+	. = ..()
+	update_z(new_turf.z)
+
+/// Creates a new playable mob for this client.
+/mob/dead/proc/create_character(atom/destination)
+	if(!client || QDELETED(src))
+		return
+	if(!mind?.assigned_role)
+		return
+	mind.active = FALSE
+	close_spawn_windows()
+	var/mob/living/spawning_mob = mind.assigned_role.get_spawn_mob(client, destination, islatejoin)
+	var/client/client_obj = client
+	mind.transfer_to(spawning_mob)
+	client_obj.prefs.apply_post_mind_preferences(spawning_mob)
+	spawning_mob.after_creation()
+	GLOB.chosen_names += spawning_mob.real_name
+	new_character = spawning_mob
+	return spawning_mob
+
+/// Transfers the player client to the new mob.
+/mob/dead/proc/transfer_character()
+	. = new_character
+	if(!.)
+		return
+	new_character.key = key
+	new_character.stop_sound_channel(CHANNEL_LOBBYMUSIC)
+	var/area/joined_area = get_area(new_character.loc)
+	if(joined_area)
+		joined_area.on_joining_game(new_character)
+	if(new_character.client)
+		var/atom/movable/screen/splash/Spl = new(null, null, new_character.client, TRUE, FALSE)
+		Spl.Fade(TRUE)
+	SEND_GLOBAL_SIGNAL(COMSIG_GLOB_MEMBER_JOINED, new_character, new_character.mind.assigned_role)
+	new_character = null
+	qdel(src)
+
+// This is pretty awful, we should be having specific windows close themselves upon spawning in
+/mob/dead/proc/close_spawn_windows()
+
+	src << browse(null, "window=latechoices") //closes late choices window
+	src << browse(null, "window=playersetup") //closes the player setup window
+	src << browse(null, "window=preferences") //closes job selection
+	src << browse(null, "window=mob_occupation")
+	src << browse(null, "window=latechoices") //closes late job selection
+	src << browse(null, "window=culinary_customization")
+	src << browse(null, "window=food_selection")
+	src << browse(null, "window=drink_selection")
+
+	winshow(src, "stonekeep_prefwin", FALSE)
+	src << browse(null, "window=preferences_browser")
+	src << browse(null, "window=lobby_window")

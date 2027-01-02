@@ -1,12 +1,13 @@
 /datum/forecast/vanderlin
-	day_weather = list(/datum/particle_weather/rain_gentle = 10)
-	dawn_weather = list(/datum/particle_weather/rain_gentle = 10)
-	dusk_weather = list(/datum/particle_weather/rain_gentle = 20, /datum/particle_weather/rain_storm = 12, /datum/particle_weather/fog = 4)
-	night_weather = list(/datum/particle_weather/rain_gentle = 20, /datum/particle_weather/rain_storm = 12, /datum/particle_weather/fog = 4)
+	day_weather = list(/datum/particle_weather/rain/rain_gentle = 1)
+	dawn_weather = list(/datum/particle_weather/rain/rain_gentle = 1)
+	dusk_weather = list(/datum/particle_weather/rain/rain_gentle = 20, /datum/particle_weather/rain/rain_storm = 12)
+	night_weather = list(/datum/particle_weather/rain/rain_gentle = 20, /datum/particle_weather/rain/rain_storm = 12)
 
 	temp_ranges = list(
-		"dawn" = list(2, 12),
-		"day" = list(12, 22),
-		"dusk" = list(7, 22),
-		"night" = list(2, 7),
+		DAWN = list(10, 20),      // Cool morning
+		DAY = list(20, 30),       // Warm day
+		DUSK = list(15, 25),      // Warm evening
+		NIGHT = list(8, 15),      // Cool night
 	)
+

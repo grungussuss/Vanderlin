@@ -1,13 +1,10 @@
 GLOBAL_LIST_EMPTY(vampire_objects)
 
-#define VITAE_LEVEL_STARVING 20
-#define VITAE_LEVEL_HUNGRY 100
-#define VITAE_LEVEL_FED 200
-
 /datum/antagonist/vampire
 	name = "Vampire"
 	roundend_category = "Vampires"
 	antagpanel_category = "Vampire"
+	show_name_in_check_antagonists = TRUE
 	job_rank = ROLE_VAMPIRE
 	antag_hud_type = ANTAG_HUD_VAMPIRE
 	antag_hud_name = "vamp"
@@ -16,76 +13,177 @@ GLOBAL_LIST_EMPTY(vampire_objects)
 		"DRINK THE BLOOD!",
 		"CHILD OF KAIN!",
 	)
+	var/datum/clan/default_clan = /datum/clan/nosferatu
+	// New variables for clan selection
+	var/clan_selected = FALSE
+	var/custom_clan_name = ""
+	var/list/selected_covens = list()
+	var/forced = FALSE
+	var/datum/clan/forcing_clan
+	antag_flags = FLAG_ANTAG_CAP_TEAM
+	innate_traits = list(TRAIT_BLOOD_SENSE, TRAIT_VITAE_USER)
 
-	/// This vampire's Team.
-	var/datum/team/vampires/team = null
-	/// If the vampire will autojoin on spawn.
-	var/autojoin_team = FALSE //! shouldn't exist, need to find a better method
+/datum/antagonist/vampire/New(datum/clan/incoming_clan, forced_clan = FALSE)
+	. = ..()
+	if(forced_clan)
+		if(!istype(incoming_clan) && ispath(incoming_clan))
+			incoming_clan = new incoming_clan()
+		forced = forced_clan
+		forcing_clan = incoming_clan
+	else if(incoming_clan)
+		default_clan = incoming_clan
 
-	/// TRAITs that the datum will grant.
-	innate_traits = list(
-		TRAIT_STRONGBITE,
-		TRAIT_NOSTAMINA,
-		TRAIT_NOHUNGER,
-		TRAIT_NOBREATH,
-		TRAIT_NOPAIN,
-		TRAIT_TOXIMMUNE,
-		TRAIT_STEELHEARTED,
-		TRAIT_NOSLEEP,
-		TRAIT_VAMPMANSION,
-		TRAIT_VAMP_DREAMS,
-		TRAIT_NOAMBUSH,
-		TRAIT_DARKVISION,
-	)
+/datum/antagonist/vampire/outcast
+	name = "Outcast Vampire"
+	antag_hud_type = ANTAG_HUD_VAMPIRE
+	antag_hud_name = "vamplesser"
 
-	var/vitae = 1000
-	var/vmax = 3000
-
-	COOLDOWN_DECLARE(last_transform)
-	var/disguised = FALSE //! spawn
-	var/cache_skin
-	var/cache_eyes
-	var/cache_hair
+	clan_selected = TRUE
+	default_clan = /datum/clan/caitiff
 
 /datum/antagonist/vampire/examine_friendorfoe(datum/antagonist/examined_datum, mob/examiner, mob/examined)
+	if(!isliving(examiner))
+		return
+	var/mob/living/the_examiner = examiner
+	if(istype(examined_datum, /datum/antagonist/vampire/lord/daewalker))
+		examiner.add_stress(/datum/stress_event/its_the_fucking_daewalker)
+		return span_phobia("THE DIABLERIST OF THE SUN QUEEN!!")
+	if(istype(examined_datum, /datum/antagonist/vampire/lord/nitewarden) && !istype(the_examiner?.clan, /datum/clan/niteguard))
+		examiner.add_stress(/datum/stress_event/its_the_nitewarden)
+		return span_phobia("THE DIABLERIST OF THE MOON PRINCE!!")
 	if(istype(examined_datum, /datum/antagonist/vampire/lord))
 		return span_boldnotice("Kaine's firstborn!")
+	if(istype(examined_datum, /datum/antagonist/vampire/lords_spawn))
+		return span_boldnotice("The spawn of the firstborn.")
 	if(istype(examined_datum, /datum/antagonist/vampire))
 		return span_boldnotice("A child of Kaine.")
+	if(istype(examined_datum, /datum/antagonist/vampire/outcast))
+		return span_boldnotice("An outcast child of Kaine.")
 	if(istype(examined_datum, /datum/antagonist/zombie))
-		return span_boldnotice("Another deadite.")
+		return span_boldnotice("A deadite.")
 	if(istype(examined_datum, /datum/antagonist/skeleton))
-		return span_boldnotice("Another deadite.")
+		return span_boldnotice("A deadite.")
+	if(istype(examined_datum, /datum/antagonist/blood_mage/sorcerer))
+		return span_boldnotice("A formidable Blood Sorcerer.")
+	if(istype(examined_datum, /datum/antagonist/blood_mage/herald))
+		return span_boldnotice("Blood Herald of The Archdevils, bringer of ruin and death.")
 
 /datum/antagonist/vampire/on_gain()
-	owner.current.has_reflection = FALSE
-	owner.current.cut_overlay(owner.current.reflective_icon)
 	SSmapping.retainer.vampires |= owner
 	move_to_spawnpoint()
 	owner.special_role = name
+	owner.current.adjust_bloodpool()
 
 	if(ishuman(owner.current))
 		var/mob/living/carbon/human/vampdude = owner.current
-		vampdude.adv_hugboxing_cancel()
+		vampdude.hud_used?.set_bloody_bloodpool()
+		vampdude.grant_language(/datum/language/sanguine)
+		vampdude.grant_undead_eyes()
 
-	owner.current.cmode_music = 'sound/music/cmode/antag/CombatThrall.ogg'
-	owner.current.AddSpell(new /obj/effect/proc_holder/spell/targeted/transfix)
-	vamp_look()
+		if(!vampdude.clan && !forced)
+			if(clan_selected)
+				vampdude.set_clan(default_clan)
+		else if(forced)
+			vampdude.set_clan_direct(forcing_clan)
+			forcing_clan = null
+		if(!vampdude.clan)
+			message_admins(span_red("ERROR: Vampire Setup - No clan set"))
+
+	// The clan system now handles most of the setup, but we can still do antagonist-specific things
+	after_gain()
 	. = ..()
 	equip()
-	after_gain()
 
-/datum/antagonist/vampire/lord/on_gain()
-	. = ..()
-	owner.special_role = span_redtext("[name]")
+/datum/antagonist/vampire/proc/show_clan_selection(mob/living/carbon/human/vampdude)
+	var/list/clan_options = list()
+	var/list/available_clans = list()
+
+	for(var/clan_type in subtypesof(/datum/clan))
+		var/datum/clan/temp_clan = new clan_type
+		if(temp_clan.selectable_by_vampires)
+			available_clans += clan_type
+			clan_options[temp_clan.name] = clan_type
+		qdel(temp_clan)
+
+	clan_options["Create Custom Clan"] = "custom"
+
+	var/choice = input(vampdude, "Choose your vampire clan:", "Clan Selection") as null|anything in clan_options
+
+	if(!choice)
+		// Default to nosferatu if no choice made
+		default_clan = /datum/clan/nosferatu
+		vampdude.set_clan(default_clan)
+		clan_selected = TRUE
+		return
+
+	if(clan_options[choice] == "custom")
+		create_custom_clan(vampdude)
+	else
+		default_clan = clan_options[choice]
+		vampdude.set_clan(default_clan)
+		clan_selected = TRUE
+
+/datum/antagonist/vampire/proc/create_custom_clan(mob/living/carbon/human/vampdude)
+	// Get custom clan name
+	custom_clan_name = browser_input_text(vampdude, "Enter your custom clan name", max_length = MAX_NAME_LEN)
+	if(!custom_clan_name)
+		custom_clan_name = "Custom Clan"
+
+	// Show coven selection
+	show_coven_selection(vampdude)
+
+/datum/antagonist/vampire/proc/show_coven_selection(mob/living/carbon/human/vampdude)
+	selected_covens += /datum/coven/bloodheal
+	var/list/coven_options = list()
+
+	// Get all available covens
+	for(var/coven_type in subtypesof(/datum/coven))
+		var/datum/coven/temp_coven = new coven_type
+		// Only show covens that aren't clan-restricted or can be used by custom clans
+		if(!temp_coven.clan_restricted && !istype(temp_coven, /datum/coven/bloodheal))
+			coven_options[temp_coven.name] = coven_type
+		qdel(temp_coven)
+
+	if(!length(coven_options))
+		to_chat(vampdude, span_warning("No covens available for selection."))
+		finalize_custom_clan(vampdude)
+		return
+
+	// Select second coven
+	if(length(coven_options))
+		var/second_choice = input(vampdude, "Choose your second coven:", "Coven Selection") as null|anything in coven_options
+		if(second_choice)
+			selected_covens += coven_options[second_choice]
+			coven_options -= second_choice
+
+	if(length(coven_options))
+		var/third_choice = input(vampdude, "Choose your third coven:", "Coven Selection") as null|anything in coven_options
+		if(third_choice)
+			selected_covens += coven_options[third_choice]
+			coven_options -= third_choice
+
+	finalize_custom_clan(vampdude)
+
+/datum/antagonist/vampire/proc/finalize_custom_clan(mob/living/carbon/human/vampdude)
+	// Create a custom clan instance
+	var/datum/clan/custom/new_clan = new /datum/clan/custom()
+	new_clan.name = custom_clan_name
+	new_clan.clan_covens = selected_covens.Copy()
+
+	// Apply the custom clan
+	vampdude.set_clan_direct(new_clan)
+	clan_selected = TRUE
+
+	to_chat(vampdude, span_notice("You are now a member of the [custom_clan_name] clan with [length(selected_covens)] coven(s)."))
 
 /datum/antagonist/vampire/proc/after_gain()
-	owner.current.verbs |= /mob/living/carbon/human/proc/disguise_button
+	return
 
 /datum/antagonist/vampire/on_removal()
-	owner.current.has_reflection = TRUE
-	owner.current.create_reflection()
-	owner.current.update_reflection()
+	if(ishuman(owner.current))
+		var/mob/living/carbon/human/vampdude = owner.current
+		// Remove the clan when losing antagonist status
+		vampdude.set_clan(null)
 	if(!silent && owner.current)
 		to_chat(owner.current, span_danger("I am no longer a [job_rank]!"))
 	owner.special_role = null
@@ -94,111 +192,10 @@ GLOBAL_LIST_EMPTY(vampire_objects)
 /datum/antagonist/vampire/proc/equip()
 	return
 
-/datum/antagonist/vampire/greet()
-	SHOULD_CALL_PARENT(TRUE)
-	owner.current.playsound_local(get_turf(owner.current), 'sound/music/vampintro.ogg', 80, FALSE, pressure_affected = FALSE)
-	. = ..()
-
-/datum/antagonist/vampire/proc/vamp_look()
-	var/mob/living/carbon/human/V = owner.current
-	var/obj/item/organ/eyes/eyes = V.getorganslot(ORGAN_SLOT_EYES)
-	cache_skin = V.skin_tone
-	cache_eyes = V.get_eye_color()
-	cache_hair = V.get_hair_color()
-	V.skin_tone = "c9d3de"
-	V.set_hair_color("#181a1d", FALSE)
-	V.set_facial_hair_color("#181a1d", FALSE)
-
-	eyes.heterochromia = FALSE
-	eyes.eye_color = "#FF0000"
-
-	V.update_body()
-	V.update_body_parts(redraw = TRUE)
-	V.mob_biotypes = MOB_UNDEAD
-
-/datum/antagonist/vampire/on_life(mob/user)
-	if(!user)
-		return
-	var/mob/living/carbon/human/H = user
-	if(H.stat == DEAD)
-		return
-	if(H.advsetup)
-		return
-	if(world.time % 5)
-		if(GLOB.tod != "night")
-			if(isturf(H.loc))
-				var/turf/T = H.loc
-				if(T.can_see_sky())
-					if(T.get_lumcount() > 0.15)
-						exposed_to_sunlight()
-
-	if(H.on_fire)
-		if(disguised)
-			last_transform = world.time
-			H.vampire_undisguise(src)
-		H.freak_out()
-
-	if(H.stat)
-		if(istype(H.loc, /obj/structure/closet/crate/coffin))
-			H.fully_heal()
-
-	if(vitae > 0)
-		H.blood_volume = BLOOD_VOLUME_NORMAL
-		if(vitae < 200)
-			if(disguised)
-				to_chat(H, span_warning("My disguise fails!"))
-				H.vampire_undisguise(src)
-	adjust_vitae(-1)
-	handle_vitae()
-
-/datum/antagonist/vampire/proc/exposed_to_sunlight()
-	var/mob/living/H = owner.current
-	if(!disguised)
-		H.fire_act(1, 5)
-		adjust_vitae(-10)
-
-/datum/antagonist/vampire/proc/has_vitae(change)
-	return (vitae >= change)
-
-/datum/antagonist/vampire/proc/adjust_vitae(change, tribute)
-	if(tribute)
-		team?.vitae_pool?.update_pool(tribute)
-	vitae = clamp(vitae + change, 0, vmax)
-
-/datum/antagonist/vampire/proc/handle_vitae()
-	//copy-paste from hunger code
-	switch(vitae)
-		if(VITAE_LEVEL_HUNGRY to VITAE_LEVEL_FED)
-			owner.current.apply_status_effect(/datum/status_effect/debuff/thirstyt1)
-			owner.current.remove_status_effect(/datum/status_effect/debuff/thirstyt2)
-			owner.current.remove_status_effect(/datum/status_effect/debuff/thirstyt3)
-		if(VITAE_LEVEL_STARVING to VITAE_LEVEL_HUNGRY)
-			owner.current.apply_status_effect(/datum/status_effect/debuff/thirstyt2)
-			owner.current.remove_status_effect(/datum/status_effect/debuff/thirstyt1)
-			owner.current.remove_status_effect(/datum/status_effect/debuff/thirstyt3)
-		if(-INFINITY to VITAE_LEVEL_STARVING)
-			owner.current.apply_status_effect(/datum/status_effect/debuff/thirstyt3)
-			owner.current.remove_status_effect(/datum/status_effect/debuff/thirstyt1)
-			owner.current.remove_status_effect(/datum/status_effect/debuff/thirstyt2)
-			if(prob(3))
-				playsound(get_turf(owner.current), pick('sound/vo/hungry1.ogg','sound/vo/hungry2.ogg','sound/vo/hungry3.ogg'), 100, TRUE, -1)
-
-/datum/antagonist/vampire/create_team(datum/team/vampires/new_team)
-	var/static/datum/team/vampires/vampire_team //only one team for now
-	if(!new_team)
-		if(!vampire_team)
-			vampire_team = new()
-		if(autojoin_team)
-			new_team = vampire_team
-
-	if(istype(new_team) && (new_team != vampire_team))
-		message_admins("[owner.name] just revealed that a second vampire team exists, this is pretty bad, should notify coders")
-		stack_trace("two vampire teams were created, and the wrong one tried to be assigned")
-
-	team = new_team
-
-/datum/antagonist/vampire/get_team()
-	return team
+// Custom clan datum for player-created clans
+/datum/clan/custom
+	name = "Custom Clan"
+	selectable_by_vampires = FALSE
 
 /obj/structure/vampire
 	icon = 'icons/roguetown/topadd/death/vamp-lord.dmi'
@@ -213,11 +210,10 @@ GLOBAL_LIST_EMPTY(vampire_objects)
 	return ..()
 
 // LANDMARKS
-
 /obj/effect/landmark/start/vampirelord
 	name = "Vampire Lord"
-	icon_state = "arrow"
-	delete_after_roundstart = FALSE
+	icon_state = "arrow_purple"
+	custom_handling = TRUE
 
 /obj/effect/landmark/start/vampirelord/Initialize()
 	. = ..()
@@ -225,8 +221,8 @@ GLOBAL_LIST_EMPTY(vampire_objects)
 
 /obj/effect/landmark/start/vampirespawn
 	name = "Vampire Spawn"
-	icon_state = "arrow"
-	delete_after_roundstart = FALSE
+	icon_state = "arrow_purple"
+	custom_handling = TRUE
 
 /obj/effect/landmark/start/vampirespawn/Initialize()
 	. = ..()
@@ -234,9 +230,9 @@ GLOBAL_LIST_EMPTY(vampire_objects)
 
 /obj/effect/landmark/start/vampireknight
 	name = "Death Knight"
-	icon_state = "arrow"
-	jobspawn_override = list("Death Knight")
-	delete_after_roundstart = FALSE
+	icon_state = "arrow_purple"
+	jobs_to_spawn = list("Death Knight")
+	custom_handling = TRUE
 
 /obj/effect/landmark/vteleport
 	name = "Teleport Destination"

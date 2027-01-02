@@ -15,35 +15,61 @@
 	dropshrink = 0.6
 	drop_sound = 'sound/foley/dropsound/book_drop.ogg'
 	attack_verb = list("bashed", "whacked", "educated")
-	drop_sound = 'sound/blank.ogg'
-	pickup_sound =  'sound/blank.ogg'
+	drop_sound = null
+	pickup_sound =  null
 	firefuel = 2 MINUTES
 	obj_flags = CAN_BE_HIT
+	item_weight = 493 GRAMS
 
 	var/exppercycle = 0
+	var/INTneeded = 0
 	var/minskill
 	var/maxskill
 	var/skilltoteach
-	var/skill_name = ""
+	var/skill_name = "nobody"
 	var/static/list/teachable_skills = list(
-		"Reading" = /datum/skill/misc/reading,
-		"Mathematics" = /datum/skill/labor/mathematics)
+		"Reading" = /datum/attribute/skill/educated/reading,
+		"Mathematics" = /datum/attribute/skill/educated/mathematics,
+		"Engineering" = /datum/attribute/skill/craft/engineering,
+		"Alchemy" = /datum/attribute/skill/craft/alchemy,
+		"Medicine" = /datum/attribute/skill/misc/medicine,
+		)
 
 /obj/item/textbook/Initialize()
 	. = ..()
 	if(skilltoteach)
-		update_name()
+		update_appearance(UPDATE_DESC | UPDATE_NAME)
 
-/obj/item/textbook/proc/update_name()
-	var/title = "something"
+/obj/item/textbook/update_name()
+	. = ..()
+	var/title = "nothing"
 	switch(skilltoteach)
-		if(/datum/skill/misc/reading)
+		if(/datum/attribute/skill/educated/reading)
 			title = "literature"
-			desc = "A textbook that teaches the alphabet, sentences of varying complexity, and common symbols, allowing readers to train their reading skills. The higher the complexity, the more skilled the reader must be to study it."
-		if(/datum/skill/labor/mathematics)
+		if(/datum/attribute/skill/educated/mathematics)
 			title = "mathematics"
-			desc = "A textbook focused on teaching mathematic notation and the applications for arithmetic, calculus, and other areas of math. The higher the complexity, the more skilled the reader must be to study it."
+		if(/datum/attribute/skill/craft/engineering)
+			title = "engineering"
+		if(/datum/attribute/skill/craft/alchemy)
+			title = "alchemy"
+		if(/datum/attribute/skill/misc/medicine)
+			title = "medicine"
 	name = "[skill_name]'s guide to [title]"
+
+/obj/item/textbook/update_desc()
+	. = ..()
+	switch(skilltoteach)
+		if(/datum/attribute/skill/educated/reading)
+			desc = "A textbook that teaches the alphabet, sentences of varying complexity, and common symbols, allowing readers to train their reading skills."
+		if(/datum/attribute/skill/educated/mathematics)
+			desc = "A textbook focused on teaching mathematic notation and the applications for arithmetic, calculus, and other areas of math."
+		if(/datum/attribute/skill/craft/engineering)
+			desc = "A textbook focused on teaching about engineering, the physical laws that govern our mortal world, and their application."
+		if(/datum/attribute/skill/craft/alchemy)
+			desc = "A textbook that teaches all about alchemy. Ranging from simple differences between mentha and paris, to complex potion brewing."
+		if(/datum/attribute/skill/misc/medicine)
+			desc = "A textbook that teaches medicine. The book is rich in illustrations and notes on how the body functions and how to treat various illnesses and wounds."
+	desc += " The higher the complexity, the more skilled the reader must be to study it."
 
 /obj/item/textbook/attacked_by(obj/item/I, mob/living/user)
 	if(istype(I, /obj/item/natural/feather))
@@ -52,9 +78,9 @@
 		var/skill = input(user, "What kind of textbook will you write", "NOC") as null|anything in teachable_skills
 		if(!skill)
 			return
-		var/userskill = user.get_skill_level(teachable_skills[skill])
+		var/userskill = GET_MOB_SKILL_VALUE_OLD(user, teachable_skills[skill])
 		if(userskill <= 1)
-			to_chat(user, span_warning("You aren't skilled enough to write a textbook about [lowertext(skill)]!"))
+			to_chat(user, span_warning("You aren't skilled enough to write a textbook about [LOWER_TEXT(skill)]!"))
 			return
 		var/list/possible_skill_levels = list()
 		var/list/skill_names = list("Novice", "Apprentice", "Journeyman", "Expert", "Master", "Legend")
@@ -71,23 +97,23 @@
 			return
 		if(!user.CanReach(src))
 			return
-		to_chat(user, span_notice("You begin writing in [src] concepts about [lowertext(skill)] of [lowertext(level_name)] difficulty."))
-		playsound(src, 'sound/items/write.ogg', 50, FALSE, ignore_walls = FALSE)
+		to_chat(user, span_notice("You begin writing in [src] concepts about [LOWER_TEXT(skill)] of [LOWER_TEXT(level_name)] difficulty."))
+		playsound(src, /datum/sound_effect/writing_pen, 50, FALSE, ignore_walls = FALSE)
 		skilltoteach = teachable_skills[skill]
 		if(do_after(user, 10 SECONDS, src))
-			skill_name = lowertext(level_name)
+			skill_name = LOWER_TEXT(level_name)
 			maxskill = possible_skill_levels[level_name]
 			minskill = maxskill - 1
-			update_name()
+			update_appearance(UPDATE_DESC | UPDATE_NAME)
 			to_chat(user, span_notice("You finish writing [src]."))
 			icon_state = "basic_book_1"
-			playsound(src, 'sound/items/write.ogg', 50, FALSE, ignore_walls = FALSE)
+			playsound(src, /datum/sound_effect/writing_pen, 50, FALSE, ignore_walls = FALSE)
 		else
 			skilltoteach = null
 		return TRUE
 	. = ..()
 
-/obj/item/textbook/attack_self(mob/user)
+/obj/item/textbook/attack_self(mob/user, list/modifiers)
 	. = ..()
 	attemptlearn(user)
 
@@ -96,11 +122,12 @@
 		return
 	if(user.mind && ishuman(user))
 		var/mob/living/carbon/human/H = user
-		var/userskill = H.get_skill_level(skilltoteach)
-		var/intbonus = H.STAINT - 10
+		var/userskill = GET_MOB_SKILL_VALUE_OLD(H, skilltoteach)
+		var/intbonus = GET_MOB_ATTRIBUTE_VALUE(H, STAT_INTELLIGENCE) / 2
 		var/true_experience = exppercycle + intbonus
-		if(true_experience <= 0)
-			to_chat(user, span_warning("Your intellect is too low to understand anything from this!"))
+		if(true_experience <= INTneeded)
+			to_chat(user, span_warning("I can't understand anything from this theory! Practice should do me better."))
+			return
 		if(userskill < minskill)
 			to_chat(user, span_warning("This textbook is too advanced for me to study!"))
 			return
@@ -119,68 +146,134 @@
 
 /obj/item/textbook/novice
 	icon_state = "book_1"
-	minskill = SKILL_LEVEL_NONE
-	maxskill = SKILL_LEVEL_NOVICE
+	minskill = SKILL_RANK_NONE
+	maxskill = SKILL_RANK_NOVICE
 	exppercycle = 5
-	skilltoteach = /datum/skill/misc/reading
+	skilltoteach = /datum/attribute/skill/educated/reading
 	skill_name = "novice"
+	INTneeded = 2
 
 /obj/item/textbook/apprentice
 	icon_state = "book2_1"
-	minskill = SKILL_LEVEL_NOVICE
-	maxskill = SKILL_LEVEL_APPRENTICE
+	minskill = SKILL_RANK_NOVICE
+	maxskill = SKILL_RANK_APPRENTICE
 	exppercycle = 10
-	skilltoteach = /datum/skill/misc/reading
+	skilltoteach = /datum/attribute/skill/educated/reading
 	skill_name = "apprentice"
+	INTneeded = 5
 
 /obj/item/textbook/journeyman
 	icon_state = "book3_1"
-	minskill = SKILL_LEVEL_APPRENTICE
-	maxskill = SKILL_LEVEL_JOURNEYMAN
+	minskill = SKILL_RANK_APPRENTICE
+	maxskill = SKILL_RANK_JOURNEYMAN
 	exppercycle = 25
-	skilltoteach = /datum/skill/misc/reading
+	skilltoteach = /datum/attribute/skill/educated/reading
 	skill_name = "journeyman"
+	INTneeded = 10
 
 /obj/item/textbook/expert
 	icon_state = "book4_1"
-	minskill = SKILL_LEVEL_JOURNEYMAN
-	maxskill = SKILL_LEVEL_EXPERT
+	minskill = SKILL_RANK_JOURNEYMAN
+	maxskill = SKILL_RANK_EXPERT
 	exppercycle = 40
-	skilltoteach = /datum/skill/misc/reading
+	skilltoteach = /datum/attribute/skill/educated/reading
 	skill_name = "expert"
+	INTneeded = 13
 
 /obj/item/textbook/master
 	icon_state = "book5_1"
-	minskill = SKILL_LEVEL_EXPERT
-	maxskill = SKILL_LEVEL_MASTER
+	minskill = SKILL_RANK_EXPERT
+	maxskill = SKILL_RANK_MASTER
 	exppercycle = 55
-	skilltoteach = /datum/skill/misc/reading
+	skilltoteach = /datum/attribute/skill/educated/reading
 	skill_name = "master"
+	INTneeded = 15
 
 /obj/item/textbook/legendary //uncraftable
 	icon_state = "book6_1"
-	minskill = SKILL_LEVEL_MASTER
-	maxskill = SKILL_LEVEL_LEGENDARY
+	minskill = SKILL_RANK_MASTER
+	maxskill = SKILL_RANK_LEGENDARY
 	exppercycle = 70
-	skilltoteach = /datum/skill/misc/reading
+	skilltoteach = /datum/attribute/skill/educated/reading
 	skill_name = "legend"
+	INTneeded = 18
 
 /*.............. MATHEMATICS ..............*/
 
 /obj/item/textbook/novice/mathematics
-	skilltoteach = /datum/skill/labor/mathematics
+	skilltoteach = /datum/attribute/skill/educated/mathematics
 
 /obj/item/textbook/apprentice/mathematics
-	skilltoteach = /datum/skill/labor/mathematics
+	skilltoteach = /datum/attribute/skill/educated/mathematics
 
 /obj/item/textbook/journeyman/mathematics
-	skilltoteach = /datum/skill/labor/mathematics
+	skilltoteach = /datum/attribute/skill/educated/mathematics
 
 /obj/item/textbook/expert/mathematics
-	skilltoteach = /datum/skill/labor/mathematics
+	skilltoteach = /datum/attribute/skill/educated/mathematics
 
 /obj/item/textbook/master/mathematics
-	skilltoteach = /datum/skill/labor/mathematics
+	skilltoteach = /datum/attribute/skill/educated/mathematics
 
 /obj/item/textbook/legendary/mathematics
-	skilltoteach = /datum/skill/labor/mathematics
+	skilltoteach = /datum/attribute/skill/educated/mathematics
+
+/*.............. ENGINEERING ..............*/
+
+/obj/item/textbook/novice/engineering
+	skilltoteach = /datum/attribute/skill/craft/engineering
+
+/obj/item/textbook/apprentice/engineering
+	skilltoteach = /datum/attribute/skill/craft/engineering
+
+/obj/item/textbook/journeyman/engineering
+	skilltoteach = /datum/attribute/skill/craft/engineering
+
+/obj/item/textbook/expert/engineering
+	skilltoteach = /datum/attribute/skill/craft/engineering
+
+/obj/item/textbook/master/engineering
+	skilltoteach = /datum/attribute/skill/craft/engineering
+
+/obj/item/textbook/legendary/engineering
+	skilltoteach = /datum/attribute/skill/craft/engineering
+
+/*.............. ALCHEMY ..............*/
+
+/obj/item/textbook/novice/alchemy
+	skilltoteach = /datum/attribute/skill/craft/alchemy
+
+/obj/item/textbook/apprentice/alchemy
+	skilltoteach = /datum/attribute/skill/craft/alchemy
+
+/obj/item/textbook/journeyman/alchemy
+	skilltoteach = /datum/attribute/skill/craft/alchemy
+
+/obj/item/textbook/expert/alchemy
+	skilltoteach = /datum/attribute/skill/craft/alchemy
+
+/obj/item/textbook/master/alchemy
+	skilltoteach = /datum/attribute/skill/craft/alchemy
+
+/obj/item/textbook/legendary/alchemy
+	skilltoteach = /datum/attribute/skill/craft/alchemy
+
+/*.............. MEDICINE ..............*/
+
+/obj/item/textbook/novice/medicine
+	skilltoteach = /datum/attribute/skill/misc/medicine
+
+/obj/item/textbook/apprentice/medicine
+	skilltoteach = /datum/attribute/skill/misc/medicine
+
+/obj/item/textbook/journeyman/medicine
+	skilltoteach = /datum/attribute/skill/misc/medicine
+
+/obj/item/textbook/expert/medicine
+	skilltoteach = /datum/attribute/skill/misc/medicine
+
+/obj/item/textbook/master/medicine
+	skilltoteach = /datum/attribute/skill/misc/medicine
+
+/obj/item/textbook/legendary/medicine
+	skilltoteach = /datum/attribute/skill/misc/medicine

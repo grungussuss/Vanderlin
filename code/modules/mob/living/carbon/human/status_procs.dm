@@ -3,7 +3,7 @@
 	amount = dna?.species?.spec_stun(src, amount)
 	return ..()
 
-/mob/living/carbon/human/Knockdown(amount, ignore_canstun = FALSE)
+/mob/living/carbon/human/Knockdown(amount, ignore_canstun = FALSE, prevent_drop = FALSE)
 	amount = dna?.species?.spec_stun(src, amount)
 	return ..()
 
@@ -32,15 +32,17 @@
 	if(.)
 		update_body()
 
-/mob/living/carbon/human/set_drugginess(amount)
-	..()
-//	if(!amount)
-//		remove_language(/datum/language/beachbum)
+/mob/proc/adjust_hygiene(amount)
+	return
 
-/mob/living/carbon/human/adjust_drugginess(amount)
+/mob/living/carbon/human/adjust_hygiene(amount)
 	..()
-//	if(!dna.check_mutation(STONER))
-//		if(druggy)
-//			grant_language(/datum/language/beachbum)
-//		else
-//			remove_language(/datum/language/beachbum)
+	hygiene = CLAMP(hygiene+amount, 0, HYGIENE_LEVEL_CLEAN)
+	update_smell()
+
+/mob/proc/set_hygiene(amount)
+	return
+
+/mob/living/carbon/human/set_hygiene(amount)
+	hygiene	 = CLAMP(amount, 0, HYGIENE_LEVEL_CLEAN)
+	update_smell()

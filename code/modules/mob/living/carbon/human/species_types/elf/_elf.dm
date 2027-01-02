@@ -3,10 +3,16 @@
 
 /datum/species/elf
 	name = "Elfb"
-	id = "elf"
-	max_age = 850
-	changesource_flags = MIRROR_BADMIN | WABBAJACK | MIRROR_MAGIC | MIRROR_PRIDE | RACE_SWAP | SLIME_EXTRACT
-
+	id = SPEC_ID_ELF
+	selectable_accents = list(
+		ACCENT_ELF,
+		ACCENT_WINTERMARE,
+		ACCENT_OSSLAND,
+		ACCENT_NONE
+	)
+	changesource_flags = WABBAJACK
+	default_accent = ACCENT_ELF
+	exotic_bloodtype = /datum/blood_type/human/elf
 	bodypart_features = list(
 		/datum/bodypart_feature/hair/head,
 		/datum/bodypart_feature/hair/facial,
@@ -14,7 +20,6 @@
 
 /datum/species/elf/on_species_gain(mob/living/carbon/C, datum/species/old_species)
 	..()
-	RegisterSignal(C, COMSIG_MOB_SAY, PROC_REF(handle_speech))
 	C.grant_language(/datum/language/common)
 	C.grant_language(/datum/language/elvish)
 
@@ -23,31 +28,12 @@
 
 /datum/species/elf/after_creation(mob/living/carbon/C)
 	..()
-//	if(!C.has_language(/datum/language/elvish))
 	C.grant_language(/datum/language/elvish)
 	to_chat(C, "<span class='info'>I can speak Elfish with ,e before my speech.</span>")
 
 /datum/species/elf/on_species_loss(mob/living/carbon/C)
 	. = ..()
-	UnregisterSignal(C, COMSIG_MOB_SAY)
 	C.remove_language(/datum/language/elvish)
 
 /datum/species/elf/qualifies_for_rank(rank, list/features)
 	return TRUE
-
-/datum/species/elf/get_skin_list()
-	return sortList(list(
-	"skin1" = "ffe0d1",
-	"skin2" = "fcccb3"
-	))
-
-/datum/species/elf/get_hairc_list()
-	return sortList(list(
-	"black - nightsky" = "0a0707",
-	"brown - treebark" = "362e25",
-	"blonde - moonlight" = "dfc999",
-	"red - autumn" = "a34332"
-	))
-
-/datum/species/elf/get_native_language()
-	return "Elfish"

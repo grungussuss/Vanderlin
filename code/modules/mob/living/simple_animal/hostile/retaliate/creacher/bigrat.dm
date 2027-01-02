@@ -5,13 +5,11 @@
 	icon_state = "rat"
 	icon_living = "rat"
 	icon_dead = "rat1"
-	pixel_x = -16
-	pixel_y = -8
+	SET_BASE_PIXEL(-16, -8)
 
 	faction = list(FACTION_RATS)
 	emote_hear = list("squeaks.")
 	emote_see = list("cleans its nose.")
-	turns_per_move = 3
 	move_to_delay = 5
 	vision_range = 2
 	aggro_vision_range = 2
@@ -21,9 +19,10 @@
 						/obj/item/natural/fur/rous = 1,/obj/item/alch/bone = 2)
 	perfect_butcher_results = list(/obj/item/reagent_containers/food/snacks/meat/steak = 1,
 						/obj/item/alch/sinew = 1,
-						/obj/item/natural/fur/rous = 1, /obj/item/alch/bone = 4,
-						/obj/item/natural/head/rous = 1)
+						/obj/item/natural/fur/rous = 1, /obj/item/alch/bone = 4)
+	head_butcher = /obj/item/natural/head/rous
 
+	indexed = TRUE
 	health = ROUS_HEALTH
 	maxHealth = ROUS_HEALTH
 	food_type = list(/obj/item/reagent_containers/food/snacks,
@@ -31,7 +30,7 @@
 					/obj/item/organ)
 
 	base_intents = list(/datum/intent/simple/bite)
-	attack_sound = 'sound/combat/wooshes/punch/punchwoosh (2).ogg'
+	attack_sound = /datum/sound_effect/punchwoosh
 	melee_damage_lower = 12
 	melee_damage_upper = 14
 
@@ -45,7 +44,6 @@
 	defprob = 40
 	defdrain = 5
 	retreat_health = 0.3
-	aggressive = TRUE
 	stat_attack = UNCONSCIOUS
 	remains_type = /obj/effect/decal/remains/bigrat
 	body_eater = TRUE
@@ -81,12 +79,11 @@
 	gender = PLURAL
 	icon_state = "ratbones"
 	icon = 'icons/roguetown/mob/monster/bigrat.dmi'
-	pixel_x = -16
-	pixel_y = -8
+	SET_BASE_PIXEL(-16, -8)
 
 /mob/living/simple_animal/hostile/retaliate/bigrat/Initialize()
+	AddComponent(/datum/component/obeys_commands, pet_commands) // here due to signal overridings from pet commands
 	. = ..()
-	AddComponent(/datum/component/obeys_commands, pet_commands)
 
 	gender = MALE
 	if(prob(33))
@@ -95,24 +92,21 @@
 		icon_state = "Frat"
 		icon_living = "Frat"
 		icon_dead = "Frat1"
-	update_icon()
+	update_appearance(UPDATE_OVERLAYS)
 
 	AddElement(/datum/element/ai_flee_while_injured, 0.75, retreat_health)
+	AddElement(/datum/element/kill_achievement, string_list(list(/datum/award/achievement/progress/rat_genocide), 3))
 
 
 /mob/living/simple_animal/hostile/retaliate/bigrat/death(gibbed)
 	..()
-	update_icon()
+	update_appearance(UPDATE_OVERLAYS)
 
-
-/mob/living/simple_animal/hostile/retaliate/bigrat/update_icon()
-	cut_overlays()
-	..()
-	if(stat != DEAD)
-		var/mutable_appearance/eye_lights = mutable_appearance(icon, "bigrat-eyes")
-		eye_lights.plane = 19
-		eye_lights.layer = 19
-		add_overlay(eye_lights)
+/mob/living/simple_animal/hostile/retaliate/bigrat/update_overlays()
+	. = ..()
+	if(stat == DEAD)
+		return
+	. += emissive_appearance(icon, "bigrat-eyes")
 
 /mob/living/simple_animal/hostile/retaliate/bigrat/get_sound(input)
 	switch(input)
@@ -130,44 +124,5 @@
 	return
 
 /mob/living/simple_animal/hostile/retaliate/bigrat/simple_limb_hit(zone)
-	if(!zone)
-		return ""
-	switch(zone)
-		if(BODY_ZONE_PRECISE_R_EYE)
-			return "head"
-		if(BODY_ZONE_PRECISE_L_EYE)
-			return "head"
-		if(BODY_ZONE_PRECISE_NOSE)
-			return "nose"
-		if(BODY_ZONE_PRECISE_MOUTH)
-			return "mouth"
-		if(BODY_ZONE_PRECISE_SKULL)
-			return "head"
-		if(BODY_ZONE_PRECISE_EARS)
-			return "head"
-		if(BODY_ZONE_PRECISE_NECK)
-			return "neck"
-		if(BODY_ZONE_PRECISE_L_HAND)
-			return "foreleg"
-		if(BODY_ZONE_PRECISE_R_HAND)
-			return "foreleg"
-		if(BODY_ZONE_PRECISE_L_FOOT)
-			return "leg"
-		if(BODY_ZONE_PRECISE_R_FOOT)
-			return "leg"
-		if(BODY_ZONE_PRECISE_STOMACH)
-			return "stomach"
-		if(BODY_ZONE_PRECISE_GROIN)
-			return "tail"
-		if(BODY_ZONE_HEAD)
-			return "head"
-		if(BODY_ZONE_R_LEG)
-			return "leg"
-		if(BODY_ZONE_L_LEG)
-			return "leg"
-		if(BODY_ZONE_R_ARM)
-			return "foreleg"
-		if(BODY_ZONE_L_ARM)
-			return "foreleg"
 	return ..()
 

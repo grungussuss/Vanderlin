@@ -5,12 +5,11 @@
 	name = "floor"
 	desc = ""
 	icon = 'icons/turf/floors.dmi'
-	baseturfs = /turf/open/transparent/openspace
+	baseturfs = /turf/open/openspace
 	footstep = FOOTSTEP_FLOOR
 	barefootstep = FOOTSTEP_HARD_BAREFOOT
 	clawfootstep = FOOTSTEP_HARD_CLAW
 	heavyfootstep = FOOTSTEP_GENERIC_HEAVY
-	attacked_sound = list('sound/combat/hits/onwood/woodimpact (1).ogg','sound/combat/hits/onwood/woodimpact (2).ogg')
 
 	smoothing_groups = SMOOTH_GROUP_OPEN_FLOOR
 
@@ -23,22 +22,23 @@
 	var/list/broken_states
 	var/list/burnt_states
 
-	///the chance this turf has to spread, basically 1.75% by default
-	spread_chance = 0.35
-	///means fires last at base 90 seconds
-	burn_power = 90
-
-	var/prettifyturf = FALSE
+	spread_chance = 1.35
+	burn_power = 50
 
 /turf/open/floor/Initialize(mapload)
-	if (!broken_states)
+	if (!length(broken_states))
 		broken_states = typelist("broken_states", list("damaged1", "damaged2", "damaged3", "damaged4", "damaged5"))
 	else
 		broken_states = typelist("broken_states", broken_states)
-	burnt_states = typelist("burnt_states", burnt_states)
+	if (!attacked_sound)
+		attacked_sound = typelist("attacked_sound", list(/datum/sound_effect/woodimpact))
+	else
+		attacked_sound = typelist("attacked_sound", list(attacked_sound))
+	if(length(burnt_states))
+		burnt_states = typelist("burnt_states", burnt_states)
 	if(!broken && broken_states && (icon_state in broken_states))
 		broken = TRUE
-	if(!burnt && burnt_states && (icon_state in burnt_states))
+	if(!burnt && length(burnt_states) && (icon_state in burnt_states))
 		burnt = TRUE
 	. = ..()
 	//This is so damaged or burnt tiles or platings don't get remembered as the default tile
@@ -60,18 +60,19 @@
 	else
 		icon_regular_floor = icon_state
 
-/turf/open/floor/turf_destruction(damage_flag)
-	return
-
 /turf/open/floor/ex_act(severity, target, epicenter, devastation_range, heavy_impact_range, light_impact_range, flame_range)
-	var/shielded = is_shielded()
-	..()
-	if(severity != 1 && shielded && target != src)
-		return
+	. = ..()
+
 	if(target == src)
 		ScrapeAway(flags = CHANGETURF_INHERIT_AIR)
 		take_damage(INFINITY, BRUTE, "blunt", 0)
 		return
+	if(is_explosion_shielded(severity))
+		return FALSE
+
+	if(target)
+		severity = EXPLODE_LIGHT
+
 	var/ddist = devastation_range
 	var/hdist = heavy_impact_range
 	var/ldist = light_impact_range
@@ -96,10 +97,13 @@
 		var/stacks = ((fdist - fodist) * 2)
 		fire_act(stacks)
 
-/turf/open/floor/is_shielded()
-	for(var/obj/structure/A in contents)
-		if(A.level == 3)
-			return 1
+/turf/open/floor/is_explosion_shielded(severity)
+	if(severity >= EXPLODE_DEVASTATE)
+		return FALSE
+	for(var/obj/blocker in src)
+		if(blocker.density)
+			return TRUE
+	return FALSE
 
 /turf/open/floor/attack_paw(mob/user)
 	return attack_hand(user)
@@ -126,10 +130,9 @@
 	var/turf/open/floor/W = ..()
 	W.icon_regular_floor = old_icon
 	W.setDir(old_dir)
-	W.update_icon()
 	return W
 
-/turf/open/floor/attackby(obj/item/C, mob/user, params)
+/turf/open/floor/attackby(obj/item/C, mob/user, list/modifiers)
 	if(!C || !user)
 		return 1
 	if(..())

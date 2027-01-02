@@ -10,7 +10,7 @@
 
 	var/stored_steam = 0
 	var/maximum_steam = 1024
-
+	var/pressure_target = 1024
 
 /obj/structure/boiler/Initialize()
 	. = ..()
@@ -22,6 +22,16 @@
 		output.remove_provider(/datum/reagent/steam, stored_steam)
 	. = ..()
 
+/obj/structure/boiler/attack_hand(mob/user, list/modifiers)
+	var/new_output = input(user, "Set the steam output pressure.", "boiler") as num|null
+	if(!new_output)
+		return
+	if(!Adjacent(user))
+		return
+	pressure_target = clamp(new_output, 0, maximum_steam)
+	to_chat(user, "You set the steam output pressure to [pressure_target].")
+	return TRUE
+
 /obj/structure/boiler/setup_water()
 	var/turf/east_turf = get_step(src, turn(dir, 90))
 	var/turf/west_turf = get_step(src, turn(dir, -90))
@@ -29,13 +39,10 @@
 	input = locate(/obj/structure/water_pipe) in east_turf
 	output = locate(/obj/structure/water_pipe) in west_turf
 
-/obj/structure/boiler/return_rotation_chat(atom/movable/screen/movable/mouseover/mouseover)
-	mouseover.maptext_height = 128
-
-	return {"<span style='font-size:8pt;font-family:"Pterra";color:#808000;text-shadow:0 0 1px #fff, 0 0 2px #fff, 0 0 30px #e60073, 0 0 40px #e60073, 0 0 50px #e60073, 0 0 60px #e60073, 0 0 70px #e60073;' class='center maptext '>
-			Input Pressure:[input ? input.water_pressure : "0"]
-			Output Pressure:[stored_steam]
-			Steam:[stored_steam ? round((stored_steam / maximum_steam) * 100, 1 ): "0"]%"}
+/obj/structure/boiler/return_rotation_chat()
+	return	"Input Pressure:[input ? input.water_pressure : "0"]\n\
+			Output Pressure: ACTL:[min(pressure_target, stored_steam)] TGT:[pressure_target]\n\
+			Stored Steam:[stored_steam ? round((stored_steam / maximum_steam) * 100, 1 ): "0"]%"
 
 // Assume boiler is facing south (dir = SOUTH). Input is coming in from the right (direction = WEST) and output is to the left (direction = EAST)
 /obj/structure/boiler/valid_water_connection(direction, obj/structure/water_pipe/pipe)
@@ -56,15 +63,17 @@
 			picked_provider?.taking_from?.use_water_pressure(taking_pressure * 0.5)
 		stored_steam += taking_pressure
 
-	if(!output)
+	var/true_pressure = min(pressure_target, stored_steam)
+	if(!output || !true_pressure)
 		return
-	output.make_provider(/datum/reagent/steam, stored_steam, src)
+	output.make_provider(/datum/reagent/steam, true_pressure, src)
 
 /obj/structure/boiler/use_water_pressure(pressure)
 	stored_steam -= pressure
 	if(!output)
 		return
-	output.make_provider(/datum/reagent/steam, stored_steam, src)
+	var/true_pressure = min(pressure_target, stored_steam)
+	output.make_provider(/datum/reagent/steam, true_pressure, src)
 
 /datum/reagent/steam
 	name = "Steam"

@@ -4,19 +4,19 @@
 /obj/item/pestle,
 /obj/effect/decal/cleanable/dirt/dust,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "aS" = (
 /obj/machinery/light/fueled/wallfire/candle/weak/l,
 /obj/structure/mannequin/male/female,
 /turf/open/floor/herringbone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "bm" = (
 /obj/effect/decal/cleanable/dirt/dust,
 /turf/open/floor/wood,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "bT" = (
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "bY" = (
 /obj/effect/decal/remains/human,
 /obj/item/reagent_containers/glass/bottle{
@@ -25,57 +25,57 @@
 	closed = 0
 	},
 /turf/open/floor/carpet/royalblack,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "cB" = (
 /obj/effect/decal/cleanable/dirt/dust,
 /turf/open/floor/blocks/green,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "cI" = (
 /turf/open/water/swamp,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "di" = (
 /obj/structure/door/weak/bolt{
 	dir = 1
 	},
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "fg" = (
 /obj/effect/decal/cobbleedge,
-/turf/open/floor/naturalstone,
-/area/rogue/under/tomb)
+/turf/open/floor/cobblerock,
+/area/under/tomb)
 "fv" = (
 /turf/closed/wall/mineral/stone,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "fx" = (
 /obj/effect/decal/cobbleedge{
 	dir = 10
 	},
-/turf/open/floor/naturalstone,
-/area/rogue/under/tomb)
+/turf/open/floor/cobblerock,
+/area/under/tomb)
 "gb" = (
 /obj/machinery/light/fueled/torchholder/l,
 /obj/effect/decal/cleanable/dirt/dust,
 /obj/effect/decal/cleanable/dirt/dust,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "gs" = (
 /obj/structure/fermentation_keg/random/water,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "gP" = (
 /obj/structure/table/wood/treestump/shroomstump,
 /turf/open/floor/dirt,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "hz" = (
 /obj/effect/decal/cleanable/dirt/dust,
 /obj/machinery/light/fueled/wallfire/candle/r,
 /turf/open/floor/wood,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "ic" = (
 /obj/machinery/light/fueled/cauldron,
 /obj/effect/decal/cleanable/dirt/dust,
 /turf/open/floor/blocks/green,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "id" = (
 /obj/effect/decal/shadow_floor{
 	dir = 4
@@ -85,71 +85,72 @@
 	pixel_y = 8
 	},
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "iE" = (
 /obj/machinery/light/fueled/hearth/big_fireplace{
 	pixel_x = -32
 	},
 /turf/closed/wall/mineral/stone,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
+"jb" = (
+/mob/living/carbon/human/species/skeleton/npc/peasant,
+/turf/open/floor/cobblerock,
+/area/under/tomb)
 "js" = (
 /turf/closed/wall/mineral/decostone/cand,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "jI" = (
 /obj/machinery/light/fueled/torchholder/l,
 /obj/effect/decal/cleanable/dirt/dust,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "ke" = (
 /obj/structure/fluff/walldeco/painting/skull{
 	pixel_x = -32
 	},
 /obj/effect/decal/cleanable/dirt/dust,
 /turf/open/floor/wood,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "lA" = (
 /turf/open/floor/dirt/road,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "ok" = (
 /obj/structure/door/red,
 /turf/open/floor/wood/nosmooth,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "oZ" = (
 /turf/closed/mineral/bedrock,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "pK" = (
-/turf/open/transparent/openspace,
-/area/rogue/under/tomb/indoors/rest)
+/turf/open/openspace,
+/area/under/tomb/indoors/rest)
 "qe" = (
 /turf/open/floor/herringbone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "qm" = (
 /obj/structure/stairs/stone,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "qz" = (
 /turf/open/floor/carpet/purple,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "qV" = (
 /turf/closed/wall/mineral/stone,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "rX" = (
 /obj/structure/table/wood/nice/decorated,
-/obj/item/reagent_containers/glass/carafe/silver/redwine{
-	pixel_y = 11;
-	pixel_x = -2
-	},
+/obj/effect/dungeon_loot_spawner/medium,
 /turf/open/floor/wood,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "sk" = (
 /obj/structure/trap/bomb,
 /turf/open/floor/carpet/red,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "tb" = (
 /obj/machinery/light/fueled/torchholder/l,
 /obj/effect/decal/cleanable/dirt/dust,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "ue" = (
 /mob/living/simple_animal/hostile/retaliate/trufflepig,
 /obj/item/clothing/shirt/undershirt/fancy{
@@ -157,13 +158,13 @@
 	pixel_y = 6
 	},
 /turf/open/floor/carpet/royalblack,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "uA" = (
 /obj/structure/trap/wall_projectile{
 	dir = 4
 	},
 /turf/open/floor/naturalstone,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "uM" = (
 /obj/structure/table/stone_small,
 /obj/item/reagent_containers/food/snacks/meat/fatty{
@@ -178,28 +179,36 @@
 	pixel_y = 5
 	},
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "wk" = (
 /obj/structure/roguerock,
 /turf/open/floor/naturalstone,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "wP" = (
 /obj/effect/decal/cleanable/dirt/dust,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "wT" = (
 /obj/effect/dungeon_directional_helper/north,
 /turf/open/floor/dirt/road,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "xw" = (
 /turf/closed/wall/mineral/craftstone,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "xH" = (
 /turf/closed/wall/mineral/decostone/center,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "yk" = (
 /turf/open/floor/dirt,
-/area/rogue/under/tomb)
+/area/under/tomb)
+"yq" = (
+/obj/structure/flora/grass/herb/random,
+/turf/open/floor/grass/cold,
+/area/under/tomb)
+"yQ" = (
+/mob/living/carbon/human/species/skeleton/npc/peasant,
+/turf/open/floor/cobble,
+/area/under/tomb)
 "yU" = (
 /obj/structure/stairs/stone{
 	dir = 1;
@@ -210,36 +219,40 @@
 	pixel_y = 8
 	},
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
+"zE" = (
+/mob/living/carbon/human/species/skeleton/npc/peasant,
+/turf/open/floor/dirt,
+/area/under/tomb)
 "zH" = (
 /obj/effect/decal/cobbleedge{
 	dir = 6
 	},
-/turf/open/floor/naturalstone,
-/area/rogue/under/tomb)
+/turf/open/floor/cobblerock,
+/area/under/tomb)
 "Ae" = (
 /obj/effect/decal/cobbleedge{
 	dir = 9
 	},
-/turf/open/floor/naturalstone,
-/area/rogue/under/tomb)
+/turf/open/floor/dirt,
+/area/under/tomb)
 "BZ" = (
 /obj/effect/decal/cobbleedge{
 	dir = 8
 	},
 /turf/open/floor/naturalstone,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "Cl" = (
 /obj/effect/dungeon_directional_helper/east,
 /turf/open/floor/naturalstone,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "CU" = (
 /turf/open/floor/carpet/red,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Dt" = (
 /obj/structure/mannequin/male,
 /turf/open/floor/herringbone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Em" = (
 /obj/structure/closet/crate/chest/neu,
 /obj/item/alch/firedust,
@@ -249,23 +262,23 @@
 /obj/item/alch/coaldust,
 /obj/effect/decal/cleanable/dirt/dust,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "Ez" = (
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "EP" = (
 /obj/structure/door/red,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "FK" = (
 /obj/effect/decal/cleanable/dirt/dust,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "GS" = (
 /obj/structure/rack,
 /obj/item/cooking/pan,
 /turf/open/floor/wood,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "Ih" = (
 /obj/item/clothing/gloves/leather{
 	pixel_x = -7;
@@ -273,55 +286,56 @@
 	},
 /obj/effect/decal/cleanable/vomit/old,
 /turf/open/floor/carpet/royalblack,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "IF" = (
 /obj/structure/fluff/railing/wood,
 /turf/open/floor/wood,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "Kz" = (
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
+"KX" = (
+/mob/living/carbon/human/species/skeleton/npc/peasant,
+/turf/open/floor/grass/cold,
+/area/under/tomb)
 "LP" = (
-/obj/item/clothing/pants/skirt/random{
+/obj/item/clothing/pants/skirt/colored/random{
 	pixel_x = 8;
 	pixel_y = 9
 	},
 /obj/effect/decal/cleanable/vomit/old,
 /turf/open/floor/carpet/royalblack,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
+"LQ" = (
+/turf/open/floor/cobble,
+/area/under/tomb)
 "Mo" = (
 /obj/structure/mannequin,
 /turf/open/floor/herringbone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "ME" = (
 /obj/effect/decal/shadow_floor{
 	dir = 5
 	},
 /obj/effect/decal/cleanable/dirt/dust,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "OK" = (
 /obj/structure/fluff/railing/wood{
 	dir = 4
 	},
 /turf/open/floor/wood,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "Pa" = (
-/obj/item/clothing/neck/psycross/g{
-	pixel_x = -6;
-	pixel_y = 0
-	},
 /obj/structure/table/stone_small,
-/obj/item/weapon/knife/dagger/silver{
-	pixel_x = 6;
-	pixel_y = 5
-	},
+/obj/effect/dungeon_loot_spawner/low,
+/obj/effect/dungeon_loot_spawner/medium,
 /turf/open/floor/carpet/red,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "PE" = (
 /obj/structure/roguerock,
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "PI" = (
 /obj/structure/rack/shelf/big{
 	pixel_y = 0
@@ -335,30 +349,30 @@
 	},
 /obj/effect/decal/cleanable/dirt/dust,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "Qh" = (
 /obj/effect/dungeon_directional_helper/west,
-/turf/open/floor/naturalstone,
-/area/rogue/under/tomb)
+/turf/open/floor/cobble,
+/area/under/tomb)
 "QB" = (
 /obj/machinery/light/fueled/torchholder/r,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "QE" = (
 /obj/structure/table/wood/reinforced_alter,
 /obj/structure/bars/bent,
 /obj/effect/decal/shadow_floor,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "Ra" = (
 /obj/effect/decal/cobbleedge{
 	dir = 1
 	},
 /turf/open/floor/naturalstone,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "Rb" = (
 /turf/open/floor/wood,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "Rh" = (
 /obj/structure/closet/crate/chest/neu,
 /obj/effect/spawner/map_spawner/loot/potion_ingredient/herb,
@@ -368,30 +382,29 @@
 /obj/effect/spawner/map_spawner/loot/potion_ingredient/herb,
 /obj/effect/decal/cleanable/dirt/dust,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "Ru" = (
 /obj/machinery/light/fueled/lanternpost{
 	dir = 1
 	},
 /turf/open/floor/cobble,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "Rv" = (
 /obj/effect/decal/shadow_floor,
 /obj/effect/decal/cleanable/dirt/dust,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "RI" = (
 /obj/structure/table/wood/treestump/shroomstump,
 /turf/open/floor/dirt/road,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "RP" = (
 /obj/structure/closet/crate/crafted_closet/dark,
-/obj/item/clothing/ring/silver,
 /turf/open/floor/carpet/royalblack,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "Sc" = (
 /turf/open/floor/blocks/green,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "Sn" = (
 /obj/structure/door/weak/bolt{
 	dir = 1
@@ -399,69 +412,72 @@
 /obj/effect/mapping_helpers/access/locker,
 /obj/effect/decal/shadow_floor,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
+"Sv" = (
+/turf/open/floor/grass/cold,
+/area/under/tomb)
 "SB" = (
 /obj/machinery/light/fueled/wallfire/candle/weak/l,
 /turf/open/floor/herringbone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Vd" = (
 /obj/structure/fluff/railing/wood{
 	dir = 4
 	},
 /obj/effect/decal/cleanable/dirt/dust,
 /turf/open/floor/wood,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "WJ" = (
 /obj/structure/stairs/stone,
 /obj/machinery/light/fueled/wallfire/candle/r,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "WK" = (
 /obj/structure/flora/grass/herb/random,
 /turf/open/floor/dirt,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "WV" = (
 /obj/item/candle/yellow,
 /obj/structure/table/wood/plain/alt,
 /turf/open/floor/wood,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "Xw" = (
 /obj/structure/door/stone,
 /turf/open/floor/herringbone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Ya" = (
 /turf/open/floor/naturalstone,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "Yk" = (
 /obj/structure/table/stone_small,
 /obj/item/reagent_containers/glass/mortar{
 	pixel_y = 9
 	},
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "Zj" = (
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "Zq" = (
 /obj/effect/decal/shadow_floor{
 	dir = 1
 	},
 /obj/effect/decal/cleanable/dirt/dust,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "Zv" = (
-/turf/open/transparent/openspace,
-/area/rogue/under/tomb)
+/turf/open/openspace,
+/area/under/tomb)
 "Zz" = (
 /obj/machinery/light/fueled/wallfire/candle/r,
 /obj/structure/bed/inn,
 /obj/item/bedsheet/wool,
 /turf/open/floor/carpet/royalblack,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 "ZJ" = (
 /obj/effect/decal/cleanable/dirt/dust,
 /turf/open/floor/carpet/purple,
-/area/rogue/under/tomb/indoors/rest)
+/area/under/tomb/indoors/rest)
 
 (1,1,1) = {"
 oZ
@@ -472,15 +488,15 @@ oZ
 oZ
 oZ
 oZ
+Sv
+Sv
+Sv
 yk
-lA
-lA
-lA
-Ya
+yk
 Qh
-Ya
-Ya
-Ya
+yk
+Sv
+Sv
 oZ
 oZ
 oZ
@@ -493,15 +509,15 @@ oZ
 oZ
 oZ
 oZ
-WK
+yq
+Sv
+Sv
+Sv
+LQ
+LQ
+bT
 yk
-lA
-lA
-Ya
-Ya
-Ya
-Ya
-Ya
+Sv
 oZ
 oZ
 oZ
@@ -517,13 +533,13 @@ oZ
 oZ
 oZ
 oZ
+Sv
+yk
+yk
+LQ
+bT
 yk
 lA
-Ya
-wk
-Ya
-Ya
-Ya
 oZ
 oZ
 oZ
@@ -539,12 +555,12 @@ oZ
 oZ
 oZ
 oZ
+KX
 yk
+LQ
 Ya
-Ya
-Ya
-Ya
-Ya
+bT
+yk
 Ya
 oZ
 oZ
@@ -560,13 +576,13 @@ oZ
 oZ
 oZ
 oZ
-Ya
-Ya
-Ya
-Ya
+yk
+yk
+bT
+LQ
 oZ
-Ya
-Ya
+yk
+Sv
 oZ
 oZ
 oZ
@@ -582,13 +598,13 @@ oZ
 oZ
 oZ
 lA
-Ya
-Ya
-wk
-Ya
+yk
+yk
+bT
+LQ
 oZ
-Ya
-Ya
+yk
+yk
 oZ
 oZ
 oZ
@@ -598,21 +614,21 @@ oZ
 (7,1,1) = {"
 oZ
 oZ
-WK
+yq
 oZ
 oZ
 oZ
 yk
 lA
 lA
-Ya
-Ya
-Ya
-Ya
-Ya
-yk
-oZ
 bT
+yk
+Ya
+bT
+yk
+yk
+oZ
+jb
 bT
 PE
 oZ
@@ -622,16 +638,16 @@ oZ
 oZ
 yk
 oZ
-lA
-lA
+yk
+yk
 lA
 lA
 oZ
-Ya
-Ya
-Ya
-Ya
-Ya
+bT
+yk
+LQ
+lA
+Sv
 yk
 oZ
 oZ
@@ -646,15 +662,15 @@ lA
 lA
 lA
 lA
-Ya
-lA
-Ya
-Ya
-Ya
-Ya
+yk
+yk
+yk
 Ya
 yk
-lA
+LQ
+bT
+yk
+Sv
 oZ
 oZ
 bT
@@ -668,15 +684,15 @@ lA
 lA
 lA
 lA
-Ya
-Ya
-Ya
-Ya
-Ya
-Ya
-Ya
-lA
-lA
+yk
+yk
+yk
+bT
+yk
+LQ
+yk
+yk
+Sv
 oZ
 bT
 bT
@@ -685,20 +701,20 @@ oZ
 "}
 (11,1,1) = {"
 lA
-Ya
-Ya
-Ya
-Ya
-Ya
-Ya
+yk
+yk
+Sv
+yk
+yk
+yk
 Ae
 BZ
 fx
+bT
 Ya
-Ya
-Ya
-lA
-lA
+yk
+Sv
+Sv
 yk
 lA
 oZ
@@ -711,17 +727,17 @@ fv
 fv
 fv
 fv
-Ya
-Ya
+Sv
+Sv
 Ra
 Ru
 fg
-Ya
-Ya
-lA
-lA
+LQ
+bT
+Sv
+Sv
 oZ
-yk
+Sv
 oZ
 oZ
 oZ
@@ -738,13 +754,13 @@ fv
 fv
 fv
 zH
-Ya
-Ya
-lA
+LQ
+bT
+Sv
 oZ
 oZ
-yk
-yk
+Sv
+Sv
 oZ
 oZ
 oZ
@@ -760,13 +776,13 @@ tb
 Zj
 fv
 Ya
-Ya
-Ya
-lA
+LQ
+bT
+yk
 oZ
 cI
-yk
-WK
+Sv
+yq
 oZ
 oZ
 oZ
@@ -781,10 +797,10 @@ wP
 Zj
 Zj
 di
+bT
 Ya
-Ya
-Ya
-lA
+bT
+Sv
 oZ
 oZ
 oZ
@@ -803,11 +819,11 @@ fv
 fv
 fv
 fv
-Ya
-Ya
-Ya
-Ya
-lA
+bT
+bT
+bT
+Sv
+yk
 oZ
 oZ
 oZ
@@ -825,11 +841,11 @@ fv
 gb
 Em
 fv
-Ya
-Ya
-Ya
-Ya
-Ya
+bT
+yQ
+bT
+Sv
+Sv
 oZ
 oZ
 oZ
@@ -847,11 +863,11 @@ EP
 wP
 Rh
 fv
-Ya
-Ya
-Ya
-Ya
-Ya
+bT
+LQ
+LQ
+lA
+Sv
 yk
 oZ
 oZ
@@ -870,10 +886,10 @@ wP
 PI
 fv
 Ya
-Ya
-Ya
-Ya
-Ya
+LQ
+LQ
+Sv
+Sv
 oZ
 oZ
 oZ
@@ -891,11 +907,11 @@ fv
 fv
 fv
 fv
-Ya
-Ya
+LQ
+LQ
 Cl
-Ya
-Ya
+Sv
+Sv
 oZ
 oZ
 oZ
@@ -975,7 +991,7 @@ oZ
 oZ
 oZ
 oZ
-yk
+zE
 RI
 bT
 oZ

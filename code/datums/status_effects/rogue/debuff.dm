@@ -3,181 +3,188 @@
 
 ///////////////////////////
 
-/datum/status_effect/debuff/hungryt1
+/datum/status_effect/debuff/hungry
+	duration = 10 SECONDS
+	tick_interval = STATUS_EFFECT_NO_TICK
+	var/datum/stress_event/stress_to_apply
+
+/datum/status_effect/debuff/hungry/on_apply()
+	. = ..()
+	if(stress_to_apply && iscarbon(owner))
+		var/mob/living/carbon/C = owner
+		C.add_stress(stress_to_apply)
+
+/datum/status_effect/debuff/hungry/on_remove()
+	. = ..()
+	if(stress_to_apply && iscarbon(owner))
+		var/mob/living/carbon/C = owner
+		C.remove_stress(stress_to_apply)
+
+/**
+ * T1 - No debuff
+ */
+/datum/status_effect/debuff/hungry/t1
 	id = "hungryt1"
 	alert_type = /atom/movable/screen/alert/status_effect/debuff/hungryt1
-	effectedstats = list(STATKEY_SPD = -1, STATKEY_STR = -1, STATKEY_CON = -1, STATKEY_END = -1)
-	duration = 100
 
 /atom/movable/screen/alert/status_effect/debuff/hungryt1
-	name = "Peckish, stomach growling"
-	desc = "<span class='warning'>I am getting hungry.</span>\n"
+	name = "Peckish"
+	desc = span_warning("I could use a bite.</span>\n")
 	icon_state = "hunger1"
+	alert_group = ALERT_STATUS
 
-/datum/status_effect/debuff/hungryt1/on_apply()
-	. = ..()
-	if(iscarbon(owner))
-		var/mob/living/carbon/C = owner
-		C.add_stress(/datum/stressevent/peckish)
-
-/datum/status_effect/debuff/hungryt1/on_remove()
-	. = ..()
-	if(iscarbon(owner))
-		var/mob/living/carbon/C = owner
-		C.remove_stress(/datum/stressevent/peckish)
-
-/datum/status_effect/debuff/hungryt2
+/**
+ * T2
+ */
+/datum/status_effect/debuff/hungry/t2
 	id = "hungryt2"
 	alert_type = /atom/movable/screen/alert/status_effect/debuff/hungryt2
-	effectedstats = list(STATKEY_SPD = -4, STATKEY_STR = -2, STATKEY_CON = -2, STATKEY_END = -1)
-	duration = 100
+	effectedstats = list(STAT_SPEED = -1, STAT_STRENGTH = -1, STAT_CONSTITUTION = -1, STAT_ENDURANCE = -1)
+	stress_to_apply = /datum/stress_event/peckish
 
 /atom/movable/screen/alert/status_effect/debuff/hungryt2
 	name = "Hungry, need food"
-	desc = "<span class='warning'>My stomach hurts, I need food.</span>\n"
+	desc = span_warning("I am hungry.</span>\n")
 	icon_state = "hunger2"
 
-/datum/status_effect/debuff/hungryt2/on_apply()
-	. = ..()
-	if(iscarbon(owner))
-		var/mob/living/carbon/C = owner
-		C.add_stress(/datum/stressevent/hungry)
-
-/datum/status_effect/debuff/hungryt2/on_remove()
-	. = ..()
-	if(iscarbon(owner))
-		var/mob/living/carbon/C = owner
-		C.remove_stress(/datum/stressevent/hungry)
-
-/datum/status_effect/debuff/hungryt3
+/**
+ * T3
+ */
+/datum/status_effect/debuff/hungry/t3
 	id = "hungryt3"
 	alert_type = /atom/movable/screen/alert/status_effect/debuff/hungryt3
-	effectedstats = list(STATKEY_SPD = -6, STATKEY_STR = -6, STATKEY_CON = -6, STATKEY_END = -6)
-	duration = 100
+	effectedstats = list(STAT_SPEED = -4, STAT_STRENGTH = -2, STAT_CONSTITUTION = -2, STAT_ENDURANCE = -1)
+	stress_to_apply = /datum/stress_event/hungry
 
 /atom/movable/screen/alert/status_effect/debuff/hungryt3
+	name = "Stomach growling"
+	desc = span_warning("My stomach hurts, I need food.\n")
+	icon_state = "hunger3"
+
+/**
+ * T4
+ */
+/datum/status_effect/debuff/hungry/t4
+	id = "hungryt4"
+	alert_type = /atom/movable/screen/alert/status_effect/debuff/hungryt4
+	effectedstats = list(STAT_SPEED = -6, STAT_STRENGTH = -6, STAT_CONSTITUTION = -6, STAT_ENDURANCE = -6)
+	stress_to_apply = /datum/stress_event/starving
+
+/atom/movable/screen/alert/status_effect/debuff/hungryt4
 	name = "STARVING"
-	desc = "<span class='boldwarning'>I AM STARVING!</span>\n"
-	icon_state = "hunger3"
+	desc = span_boldwarning("I AM STARVING!</span>\n")
+	icon_state = "hunger4"
 
-/datum/status_effect/debuff/hungryt3/on_apply()
+/datum/status_effect/debuff/hungry/t4/on_apply()
 	. = ..()
-	if(iscarbon(owner))
-		var/mob/living/carbon/C = owner
-		C.add_stress(/datum/stressevent/starving)
+	if(CONFIG_GET(flag/starvation_death))
+		tick_interval = 1 SECONDS
 
-/datum/status_effect/debuff/hungryt3/on_remove()
-	. = ..()
-	if(iscarbon(owner))
-		var/mob/living/carbon/C = owner
-		C.remove_stress(/datum/stressevent/starving)
+/datum/status_effect/debuff/hungry/t4/tick()
+	owner.adjustToxLoss(CONFIG_GET(number/starvation_damage_per_tick), forced = TRUE)
 
-//SILVER DAGGER EFFECT
+////////////////////
 
-/datum/status_effect/debuff/silver_curse
-	id = "silver_curse"
-	alert_type = /atom/movable/screen/alert/status_effect/debuff/silver_curse
-	effectedstats = list(STATKEY_STR = -2, STATKEY_PER = -2, STATKEY_INT = -2, STATKEY_CON = -2, STATKEY_END = -2, STATKEY_SPD = -2, STATKEY_LCK = -2)
-	duration = 1 MINUTES
-
-/*	Pointless subtype, code doesnt handle it well, dont use
-/datum/status_effect/debuff/silver_curse/greater
+/datum/status_effect/debuff/thirsty
 	duration = 10 SECONDS
-*/
-/atom/movable/screen/alert/status_effect/debuff/silver_curse
-	name = "Silver Curse"
-	desc = "My BANE!"
-	icon_state = "hunger3"
+	tick_interval = STATUS_EFFECT_NO_TICK
+	var/stress_to_apply
+
+/datum/status_effect/debuff/thirsty/on_apply()
+	. = ..()
+	if(stress_to_apply && iscarbon(owner))
+		var/mob/living/carbon/C = owner
+		C.add_stress(stress_to_apply)
+
+/datum/status_effect/debuff/thirsty/on_remove()
+	. = ..()
+	if(stress_to_apply && iscarbon(owner))
+		var/mob/living/carbon/C = owner
+		C.remove_stress(stress_to_apply)
+
+/**
+ * T1 - No debuff
+ */
+/datum/status_effect/debuff/thirsty/t1
+	id = "thirsty1"
+	alert_type = /atom/movable/screen/alert/status_effect/debuff/thirstyt1
+
+/atom/movable/screen/alert/status_effect/debuff/thirstyt1
+	name = "Getting thirsty"
+	desc = span_warning("I could use a drink.\n")
+	icon_state = "thirst1"
+	alert_group = ALERT_STATUS
+
+/**
+ * T2
+ */
+/datum/status_effect/debuff/thirsty/t2
+	id = "thirsty2"
+	alert_type = /atom/movable/screen/alert/status_effect/debuff/thirstyt2
+	effectedstats = list(STAT_ENDURANCE = -1, STAT_SPEED = -1)
+	stress_to_apply = /datum/stress_event/drym
+
+/atom/movable/screen/alert/status_effect/debuff/thirstyt2
+	name = "Thirsty"
+	desc = span_warning("My mouth feels dry and dehydrated.\n")
+	icon_state = "thirst1"
+
+/**
+ * T3
+ */
+/datum/status_effect/debuff/thirsty/t3
+	id = "thirsty3"
+	alert_type = /atom/movable/screen/alert/status_effect/debuff/thirstyt3
+	effectedstats = list(STAT_SPEED = -4, STAT_ENDURANCE = -4)
+	stress_to_apply = /datum/stress_event/thirst
+
+/atom/movable/screen/alert/status_effect/debuff/thirstyt3
+	name = "Extremly thirsty"
+	desc = span_warning("If I don't drink something soon, my mouth will be sand.\n")
+	icon_state = "thirst3"
+
+/**
+ * T4
+ */
+/datum/status_effect/debuff/thirsty/t4
+	id = "thirsty4"
+	alert_type = /atom/movable/screen/alert/status_effect/debuff/thirstyt4
+	effectedstats = list(STAT_STRENGTH = -6, STAT_SPEED = -6, STAT_ENDURANCE = -6)
+	stress_to_apply = /datum/stress_event/parched
+
+/atom/movable/screen/alert/status_effect/debuff/thirstyt4
+	name = "Extreme Dehydration"
+	desc = span_boldwarning("I AM DYING OF THIRST!\n")
+	icon_state = "thirst3"
+
+/datum/status_effect/debuff/thirsty/t4/on_apply()
+	. = ..()
+	if(CONFIG_GET(flag/starvation_death))
+		tick_interval = 1 SECONDS
+
+/datum/status_effect/debuff/thirsty/t4/tick(seconds_between_ticks)
+	owner.adjustToxLoss(CONFIG_GET(number/dehydration_damage_per_tick) * seconds_between_ticks, forced = TRUE)
+
+/////////
 
 /datum/status_effect/debuff/wiz
 	id = "wiz"
 	alert_type = /atom/movable/screen/alert/status_effect/debuff/wiz
-	effectedstats = list(STATKEY_INT = -5)
+	effectedstats = list(STAT_INTELLIGENCE = -5)
 	duration = -1
+	tick_interval = STATUS_EFFECT_NO_TICK
 
 /atom/movable/screen/alert/status_effect/debuff/wiz
 	name = "Fading Power"
 	desc = "My magical power wanes..."
 	icon_state = "hunger3"
-////////////////////
-
-
-/datum/status_effect/debuff/thirstyt1
-	id = "thirsty1"
-	alert_type = /atom/movable/screen/alert/status_effect/debuff/thirstyt1
-	effectedstats = list(STATKEY_END = -1, STATKEY_SPD = -1)
-	duration = 100
-
-/atom/movable/screen/alert/status_effect/debuff/thirstyt1
-	name = "Getting thirsty"
-	desc = "<span class='warning'>I could use a drink.</span>\n"
-	icon_state = "thirst1"
-
-
-/datum/status_effect/debuff/thirstyt1/on_apply()
-	. = ..()
-	if(iscarbon(owner))
-		var/mob/living/carbon/C = owner
-		C.add_stress(/datum/stressevent/drym)
-
-/datum/status_effect/debuff/thirstyt1/on_remove()
-	. = ..()
-	if(iscarbon(owner))
-		var/mob/living/carbon/C = owner
-		C.remove_stress(/datum/stressevent/drym)
-
-/datum/status_effect/debuff/thirstyt2
-	id = "thirsty2"
-	alert_type = /atom/movable/screen/alert/status_effect/debuff/thirstyt2
-	effectedstats = list(STATKEY_SPD = -4, STATKEY_END = -4)
-	duration = 100
-
-/atom/movable/screen/alert/status_effect/debuff/thirstyt2
-	name = "Extremly thirsty"
-	desc = "<span class='warning'>If I don't drink something soon, my mouth will be sand.</span>\n"
-	icon_state = "thirst2"
-
-/datum/status_effect/debuff/thirstyt2/on_apply()
-	. = ..()
-	if(iscarbon(owner))
-		var/mob/living/carbon/C = owner
-		C.add_stress(/datum/stressevent/thirst)
-
-/datum/status_effect/debuff/thirstyt2/on_remove()
-	. = ..()
-	if(iscarbon(owner))
-		var/mob/living/carbon/C = owner
-		C.remove_stress(/datum/stressevent/thirst)
-
-/datum/status_effect/debuff/thirstyt3
-	id = "thirsty3"
-	alert_type = /atom/movable/screen/alert/status_effect/debuff/thirstyt3
-	effectedstats = list(STATKEY_STR = -6, STATKEY_SPD = -6, STATKEY_END = -6)
-	duration = 100
-
-/atom/movable/screen/alert/status_effect/debuff/thirstyt3
-	name = "Extreme Dehydration"
-	desc = "<span class='boldwarning'>I AM DYING OF THIRST!</span>\n"
-	icon_state = "thirst3"
-
-/datum/status_effect/debuff/thirstyt3/on_apply()
-	. = ..()
-	if(iscarbon(owner))
-		var/mob/living/carbon/C = owner
-		C.add_stress(/datum/stressevent/parched)
-
-/datum/status_effect/debuff/thirstyt3/on_remove()
-	. = ..()
-	if(iscarbon(owner))
-		var/mob/living/carbon/C = owner
-		C.remove_stress(/datum/stressevent/parched)
-
-/////////
 
 /datum/status_effect/debuff/uncookedfood
 	id = "uncookedfood"
 	effectedstats = null
-	duration = 10 MINUTES
+	duration = 4 SECONDS
+	tick_interval = STATUS_EFFECT_NO_TICK
+	status_type = STATUS_EFFECT_UNIQUE
 	alert_type = /atom/movable/screen/alert/status_effect/debuff/uncookedfood
 
 /atom/movable/screen/alert/status_effect/debuff/uncookedfood
@@ -191,14 +198,16 @@
 	. = ..()
 	if(iscarbon(owner))
 		var/mob/living/carbon/C = owner
-		C.add_nausea(100)
-		C.add_stress(/datum/stressevent/uncookedfood)
+		C.add_nausea(50)
+		C.add_stress(/datum/stress_event/uncookedfood)
 
 /datum/status_effect/debuff/badmeal
-	alert_type = /atom/movable/screen/alert/status_effect/debuff/badmeal
 	id = "badmeal"
 	effectedstats = null
-	duration = 10 MINUTES
+	alert_type = null
+	duration = 4 SECONDS
+	tick_interval = STATUS_EFFECT_NO_TICK
+	status_type = STATUS_EFFECT_UNIQUE
 
 /atom/movable/screen/alert/status_effect/debuff/badmeal
 	name = "Foul Food!"
@@ -209,20 +218,22 @@
 	. = ..()
 	if(iscarbon(owner))
 		var/mob/living/carbon/C = owner
-		C.add_stress(/datum/stressevent/badmeal)
+		C.add_stress(/datum/stress_event/badmeal)
 
 /datum/status_effect/debuff/burnedfood
-	alert_type = /atom/movable/screen/alert/status_effect/debuff/burntmeal
 	id = "burnedfood"
 	effectedstats = null
-	duration = 10 MINUTES
+	alert_type = null
+	duration = 4 SECONDS
+	tick_interval = STATUS_EFFECT_NO_TICK
+	status_type = STATUS_EFFECT_UNIQUE
 
 /datum/status_effect/debuff/burnedfood/on_apply()
 	. = ..()
 	if(iscarbon(owner))
 		var/mob/living/carbon/C = owner
-		C.add_stress(/datum/stressevent/burntmeal)
-		C.add_nausea(100)
+		C.add_stress(/datum/stress_event/burntmeal)
+		C.add_nausea(50)
 
 /atom/movable/screen/alert/status_effect/debuff/burntmeal
 	name = "Burnt Food!"
@@ -230,30 +241,33 @@
 	icon_state = "burntmeal"
 
 /datum/status_effect/debuff/rotfood
-	alert_type = /atom/movable/screen/alert/status_effect/debuff/rotfood
 	id = "rotfood"
 	effectedstats = null
-	duration = 10 MINUTES
+	alert_type = null
+	duration = 4 SECONDS
+	tick_interval = STATUS_EFFECT_NO_TICK
+	status_type = STATUS_EFFECT_UNIQUE
 
 /atom/movable/screen/alert/status_effect/debuff/rotfood
 	name = "Rotten Food!"
-	desc = "<span class='warning'>MAGGOT-INFESTED BILE RISES TO MY THROAT!</span>\n"
+	desc = "<span class='warning'>I felt a maggot wriggle as I swallowed...</span>\n"
 	icon_state = "burntmeal"
 
 /datum/status_effect/debuff/rotfood/on_apply()
-	if(HAS_TRAIT(owner, TRAIT_ROT_EATER))
+	if(HAS_TRAIT(owner, TRAIT_ROT_EATER) || HAS_TRAIT(owner, TRAIT_NASTY_EATER))
 		return FALSE
 	. = ..()
 	if(iscarbon(owner))
 		var/mob/living/carbon/C = owner
-		C.add_nausea(200)
-		C.add_stress(/datum/stressevent/rotfood)
+		C.add_nausea(50)
+		C.add_stress(/datum/stress_event/rotfood)
 
 /datum/status_effect/debuff/bleeding
 	id = "bleedingt1"
 	alert_type = /atom/movable/screen/alert/status_effect/debuff/bleedingt1
-	effectedstats = list(STATKEY_SPD = -2)
-	duration = 100
+	effectedstats = list(STAT_SPEED = -2)
+	duration = 10 SECONDS
+	tick_interval = STATUS_EFFECT_NO_TICK
 
 /atom/movable/screen/alert/status_effect/debuff/bleedingt1
 	name = "Dizzy"
@@ -263,8 +277,9 @@
 /datum/status_effect/debuff/bleedingworse
 	id = "bleedingt2"
 	alert_type = /atom/movable/screen/alert/status_effect/debuff/bleedingt2
-	effectedstats = list(STATKEY_STR = -1, STATKEY_SPD = -4)
-	duration = 100
+	effectedstats = list(STAT_STRENGTH = -1, STAT_SPEED = -4)
+	duration = 10 SECONDS
+	tick_interval = STATUS_EFFECT_NO_TICK
 
 /atom/movable/screen/alert/status_effect/debuff/bleedingt2
 	name = "Faint"
@@ -274,8 +289,9 @@
 /datum/status_effect/debuff/bleedingworst
 	id = "bleedingt3"
 	alert_type = /atom/movable/screen/alert/status_effect/debuff/bleedingt3
-	effectedstats = list(STATKEY_STR = -3, STATKEY_SPD = -6)
-	duration = 100
+	effectedstats = list(STAT_STRENGTH = -3, STAT_SPEED = -6)
+	duration = 10 SECONDS
+	tick_interval = STATUS_EFFECT_NO_TICK
 
 /atom/movable/screen/alert/status_effect/debuff/bleedingt3
 	name = "Drained"
@@ -285,19 +301,24 @@
 /datum/status_effect/debuff/sleepytime
 	id = "sleepytime"
 	alert_type = /atom/movable/screen/alert/status_effect/debuff/sleepytime
-	effectedstats = list(STATKEY_SPD = -2, STATKEY_END = -2)
+	effectedstats = list(STAT_SPEED = -2, STAT_ENDURANCE = -2)
+	tick_interval = STATUS_EFFECT_NO_TICK
 
 /datum/status_effect/debuff/sleepytime/on_apply()
 	. = ..()
 	if(iscarbon(owner))
 		var/mob/living/carbon/C = owner
-		C.add_stress(/datum/stressevent/sleepytime)
+		C.add_stress(/datum/stress_event/sleepytime)
 
 /datum/status_effect/debuff/sleepytime/on_remove()
 	. = ..()
 	if(iscarbon(owner))
 		var/mob/living/carbon/C = owner
-		C.remove_stress(/datum/stressevent/sleepytime)
+		C.remove_stress(/datum/stress_event/sleepytime)
+
+/datum/status_effect/debuff/sleepytime/get_examine_text(mob/user, list/P)
+	if(HAS_TRAIT(user, TRAIT_EXTEROCEPTION))
+		return "[P[THEYRE]] looking a little tired."
 
 // We use this to not have triumph gain and dreaming tied to tiredness
 /datum/status_effect/debuff/dreamytime
@@ -306,14 +327,15 @@
 
 /atom/movable/screen/alert/status_effect/debuff/netted
 	name = "Net"
-	desc = "<span class='boldwarning'>A net was thrown on me.. how can I move?</span>\n"
+	desc = "<span class='boldwarning'>A net was thrown on me... how can I move?</span>\n"
 	icon_state = "muscles"
 
 /datum/status_effect/debuff/netted
 	id = "net"
 	alert_type = /atom/movable/screen/alert/status_effect/debuff/netted
 	duration = 2 MINUTES
-	effectedstats = list(STATKEY_SPD = -5, STATKEY_END = -2)
+	effectedstats = list(STAT_SPEED = -5, STAT_ENDURANCE = -2)
+	tick_interval = STATUS_EFFECT_NO_TICK
 
 /datum/status_effect/debuff/netted/on_apply()
 		. = ..()
@@ -340,7 +362,8 @@
 /datum/status_effect/debuff/trainsleep
 	id = "trainsleep"
 	alert_type = /atom/movable/screen/alert/status_effect/debuff/trainsleep
-	effectedstats = list(STATKEY_STR = -1, STATKEY_SPD = -1, STATKEY_END = -1)
+	effectedstats = list(STAT_STRENGTH = -1, STAT_SPEED = -1, STAT_ENDURANCE = -1)
+	tick_interval = STATUS_EFFECT_NO_TICK
 
 /atom/movable/screen/alert/status_effect/debuff/trainsleep
 	name = "Muscle Soreness"
@@ -351,7 +374,8 @@
 	id = "barbfalter"
 	alert_type = /atom/movable/screen/alert/status_effect/debuff/barbfalter
 	duration = 30 SECONDS
-	effectedstats = list(STATKEY_STR = -2, STATKEY_SPD = -2)
+	effectedstats = list(STAT_STRENGTH = -2, STAT_SPEED = -2)
+	tick_interval = STATUS_EFFECT_NO_TICK
 
 /atom/movable/screen/alert/status_effect/debuff/barbfalter
 	name = "Faltering"
@@ -362,29 +386,62 @@
 	id = "revive"
 	alert_type = /atom/movable/screen/alert/status_effect/debuff/revive
 	duration = 15 MINUTES
-	effectedstats = list(STATKEY_STR = -4, STATKEY_SPD = -3, STATKEY_END = -3, STATKEY_CON = -4)
+	effectedstats = list(STAT_STRENGTH = -4, STAT_SPEED = -3, STAT_ENDURANCE = -3, STAT_CONSTITUTION = -4)
+	tick_interval = STATUS_EFFECT_NO_TICK
 
 /atom/movable/screen/alert/status_effect/debuff/revive
 	name = "Revival Sickness"
-	desc = "<span class='warning'>I have returned from oblivion.. but the fatigue of death still affects me.</span>\n"
+	desc = "<span class='warning'>I have returned from oblivion... but the fatigue of death still affects me.</span>\n"
 	icon_state = "muscles"
 
-/datum/status_effect/debuff/viciousmockery
-	id = "viciousmockery"
-	alert_type = /atom/movable/screen/alert/status_effect/debuff/viciousmockery
-	duration = 1 MINUTES
-	effectedstats = list(STATKEY_STR = -2, STATKEY_SPD = -2,STATKEY_END = -2)
+/datum/status_effect/debuff/revive_noc
+	id = "lunar_revive"
+	alert_type = /atom/movable/screen/alert/status_effect/debuff/revive_noc
+	duration = 15 MINUTES
+	effectedstats = list(STAT_STRENGTH = -4, STAT_SPEED = -3, STAT_ENDURANCE = -3, STAT_CONSTITUTION = -4, STAT_INTELLIGENCE = -2)
+	tick_interval = STATUS_EFFECT_NO_TICK
 
-/atom/movable/screen/alert/status_effect/debuff/viciousmockery
-	name = "Vicious Mockery"
-	desc = "<span class='warning'>THAT SPOONY BARD! ARGH!</span>\n"
+/atom/movable/screen/alert/status_effect/debuff/revive_noc
+	name = "Lunar Revival Sickness"
+	desc = "<span class='warning'>I have returned from oblivion... but the fatigue of death still affects me.</span>\n"
 	icon_state = "muscles"
+
+/datum/status_effect/debuff/revive_bloodmagic
+	id = "blood_revive"
+	alert_type = /atom/movable/screen/alert/status_effect/debuff/revive_bloodmagic
+	duration = STATUS_EFFECT_PERMANENT
+	effectedstats = list(STAT_STRENGTH = -2, STAT_CONSTITUTION = -2, STAT_ENDURANCE = -2, STAT_SPEED = -2)
+	tick_interval = STATUS_EFFECT_NO_TICK
+
+/datum/status_effect/debuff/revive_bloodmagic/on_apply()
+	. = ..() // There can be only one.
+	if(owner.has_status_effect(/datum/status_effect/debuff/blood_mark/curse))
+		owner.remove_status_effect(/datum/status_effect/debuff/blood_mark/curse)
+
+/atom/movable/screen/alert/status_effect/debuff/revive_bloodmagic
+	name = "Resurrection Curse"
+	desc = "<span class='bloody '>I have returned from oblivion... but at what cost...</span>"
+	icon_state = "bloodcurse"
+
+/datum/status_effect/debuff/silenced
+	id = "silenced"
+	alert_type = /atom/movable/screen/alert/status_effect/debuff/silenced
+	duration = 15 SECONDS
+
+/datum/status_effect/debuff/silenced/permanent
+	duration = STATUS_EFFECT_PERMANENT
+	tick_interval = STATUS_EFFECT_NO_TICK
+
+/atom/movable/screen/alert/status_effect/debuff/silenced
+	name = "Silenced"
+	desc = "I have been silenced! I am unable to speak."
 
 /datum/status_effect/debuff/chilled
 	id = "chilled"
 	alert_type = /atom/movable/screen/alert/status_effect/debuff/chilled
-	effectedstats = list(STATKEY_SPD = -5, STATKEY_STR = -2, STATKEY_END = -2)
+	effectedstats = list(STAT_SPEED = -5, STAT_STRENGTH = -2, STAT_ENDURANCE = -2)
 	duration = 15 SECONDS
+	tick_interval = STATUS_EFFECT_NO_TICK
 
 /atom/movable/screen/alert/status_effect/debuff/chilled
 	name = "Chilled"
@@ -404,13 +461,9 @@
 	id = "eorapacify"
 	status_type = STATUS_EFFECT_REPLACE
 	tick_interval = 1
-	duration = 85
+	duration = 8.5 SECONDS
+	tick_interval = STATUS_EFFECT_NO_TICK
 	alert_type = null
-
-/datum/status_effect/eorapacify/on_creation(mob/living/new_owner, set_duration)
-	if(isnum(set_duration))
-		duration = set_duration
-	. = ..()
 
 /datum/status_effect/eorapacify/on_apply()
 	ADD_TRAIT(owner, TRAIT_PACIFISM, "[type]")
@@ -423,10 +476,262 @@
 /datum/status_effect/debuff/eoradrunk
 	id = "eoradrunk"
 	alert_type = /atom/movable/screen/alert/status_effect/debuff/drunk
-	effectedstats = list(STATKEY_STR = -2, STATKEY_LCK = -5, STATKEY_PER = -2, STATKEY_SPD = -3) //debuff stats important in attacking
+	effectedstats = list(STAT_STRENGTH = -2, STAT_FORTUNE = -5, STAT_PERCEPTION = -2, STAT_SPEED = -3) //debuff stats important in attacking
 	duration = 20 SECONDS
+	tick_interval = STATUS_EFFECT_NO_TICK
 
 /atom/movable/screen/alert/status_effect/debuff/drunk
 	name = "Eoran Wine"
-	desc = span_warning("I am intoxicated from ambromsia not meant for mortal mouths.\n")
+	desc = span_warning("I am intoxicated from ambrosia not meant for mortal mouths.\n")
 	icon_state = "drunk"
+
+/datum/status_effect/debuff/mesmerised
+	id = "mesmerised"
+	alert_type = /atom/movable/screen/alert/status_effect/debuff/mesmerised
+	effectedstats = list(STAT_STRENGTH = -2, STAT_FORTUNE = -2, STAT_PERCEPTION = -2, STAT_SPEED = -2) //
+	duration = 30 SECONDS
+	tick_interval = STATUS_EFFECT_NO_TICK
+
+/atom/movable/screen/alert/status_effect/debuff/mesmerised
+	name = "Mesmerised"
+	desc = span_warning("Their beauty is otherworldly...")
+	icon_state = "acid"
+
+
+/datum/status_effect/debuff/call_to_slaughter
+	id = "call_to_slaughter"
+	alert_type = /atom/movable/screen/alert/status_effect/debuff/call_to_slaughter
+	effectedstats = list(STAT_ENDURANCE = -2, STAT_CONSTITUTION = -2)
+	duration = 2.5 MINUTES
+	tick_interval = STATUS_EFFECT_NO_TICK
+
+/atom/movable/screen/alert/status_effect/debuff/call_to_slaughter
+	name = "Call to Slaughter"
+	desc = "A putrid rotting scent fills your nose as Graggar's call for slaughter rattles you to your core..."
+	icon_state = "call_to_slaughter"
+
+/datum/status_effect/debuff/baothadruqks
+	id = "baothadruqks"
+	alert_type = /atom/movable/screen/alert/status_effect/debuff/baothadruqks
+	effectedstats = list(STAT_PERCEPTION = -2, STAT_SPEED = -1, STAT_FORTUNE = -5)
+	duration = 20 SECONDS
+	tick_interval = STATUS_EFFECT_NO_TICK
+
+/atom/movable/screen/alert/status_effect/debuff/baothadruqks
+	name = "Baothan Dust"
+	desc = span_warning("Someone blew some powders at me...\n")
+	icon_state = "drunk"
+
+/datum/status_effect/debuff/lux_drained
+	id = "lux_drained"
+	alert_type = /atom/movable/screen/alert/status_effect/debuff/lux_drained
+	effectedstats = list(STAT_FORTUNE = -3, STAT_CONSTITUTION = -1, STAT_ENDURANCE = -1, STAT_INTELLIGENCE = -1, STAT_PERCEPTION = -1, STAT_SPEED = -1, STAT_STRENGTH = -1)
+	duration = -1
+	tick_interval = STATUS_EFFECT_NO_TICK
+
+/atom/movable/screen/alert/status_effect/debuff/lux_drained
+	name = "Lux Drained"
+	desc = span_danger("I can't feel my soul, WHY CAN'T I FEEL MY SOUL!\n")
+
+//charflaw variant of lux_drained, used when the flaw is selected
+/datum/status_effect/debuff/flaw_lux_taken
+	id = "lux_taken"
+	alert_type = /atom/movable/screen/alert/status_effect/debuff/flaw_lux_taken
+	effectedstats = list(STAT_FORTUNE = -3, STAT_CONSTITUTION = -1, STAT_ENDURANCE = -1, STAT_INTELLIGENCE = -1, STAT_PERCEPTION = -1, STAT_SPEED = -1, STAT_STRENGTH = -1)
+	duration = -1
+	tick_interval = STATUS_EFFECT_NO_TICK
+
+/atom/movable/screen/alert/status_effect/debuff/flaw_lux_taken
+	name = "Lux Drained"
+	desc = span_danger("Oh- \n I don't... have it anymore.\n")
+
+
+/datum/status_effect/debuff/stinky_person
+	id = "stinky_person"
+	alert_type = /atom/movable/screen/alert/status_effect/debuff/stinky_person
+	duration = -1
+	tick_interval = STATUS_EFFECT_NO_TICK
+
+/atom/movable/screen/alert/status_effect/debuff/stinky_person
+	name = "Stinky Person"
+	desc = "<span class='warning'>I smell HORRID.</span>\n"
+	icon_state = "stinky" //TODO add icon
+
+/datum/status_effect/debuff/stinky_person/on_apply()
+	. = ..()
+	owner.AddComponent(/datum/component/rot/stinky_person)
+
+/datum/status_effect/debuff/stinky_person/on_remove()
+	. = ..()
+	qdel(GetComponent(/datum/component/rot/stinky_person))
+
+/datum/status_effect/debuff/tainted_lux
+	id = "tainted_lux"
+	alert_type = /atom/movable/screen/alert/status_effect/debuff/tainted_lux
+	effectedstats = list(STAT_FORTUNE = -2)
+	duration = -1
+	tick_interval = STATUS_EFFECT_NO_TICK
+
+/atom/movable/screen/alert/status_effect/debuff/tainted_lux
+	name = "Tainted Lux"
+	desc = span_danger("Something within me is broken... what was once bright now writhes with a poisoned pulse...")
+
+/datum/status_effect/debuff/received_tainted_lux
+	id = "received_tainted_lux"
+	alert_type = /atom/movable/screen/alert/status_effect/debuff/received_tainted_lux
+	effectedstats = list(STAT_FORTUNE = -2)
+	duration = -1
+	tick_interval = STATUS_EFFECT_NO_TICK
+
+/atom/movable/screen/alert/status_effect/debuff/received_tainted_lux
+	name = "Received Tainted Lux"
+	desc = span_danger("It stirs inside me... but it is wrong, twisted... if this is a soul, then it has been corrupted long before it reached me...")
+
+/datum/status_effect/debuff/corrupted_by_tainted_lux
+	id = "corrupted_by_tainted_lux"
+	alert_type = /atom/movable/screen/alert/status_effect/debuff/corrupted_by_tainted_lux
+	effectedstats = list(STAT_FORTUNE = -4)
+	duration = -1
+	tick_interval = STATUS_EFFECT_NO_TICK
+
+/atom/movable/screen/alert/status_effect/debuff/corrupted_by_tainted_lux
+	name = "Corrupted..."
+	desc = span_danger("It filled my veins with light and rot alike... I can feel it crawling under my skin, whispering that I should never have done it...")
+
+/datum/status_effect/debuff/electrified
+	id = "electrified"
+	alert_type = /atom/movable/screen/alert/status_effect/debuff/electrified
+	duration = 20 SECONDS
+	status_type = STATUS_EFFECT_UNIQUE
+	tick_interval = STATUS_EFFECT_NO_TICK
+	var/shock_strength = 30
+	var/static/mutable_appearance/electric = mutable_appearance('icons/effects/effects.dmi', "electricity")
+
+/datum/status_effect/debuff/electrified/on_apply()
+	. = ..()
+	to_chat(owner, span_warning("Your body crackles with electricity!"))
+	if(isliving(owner))
+		var/mob/living/L = owner
+		RegisterSignal(L, COMSIG_MOVABLE_MOVED, PROC_REF(check_conductive_surface))
+		L.add_overlay(electric)
+
+/datum/status_effect/debuff/electrified/on_remove()
+	. = ..()
+	if(isliving(owner))
+		var/mob/living/L = owner
+		UnregisterSignal(L, COMSIG_MOVABLE_MOVED)
+		L.cut_overlay(electric)
+
+/datum/status_effect/debuff/electrified/proc/check_conductive_surface()
+	SIGNAL_HANDLER
+	var/mob/living/L = owner
+	if(!L)
+		return
+
+	var/turf/T = get_turf(L)
+	if(!T)
+		return
+
+	for(var/atom/A in list(T) + T.contents)
+		if(A.flags_1 & CONDUCT_1)
+			L.visible_message(span_warning("[L] gets shocked!"), span_danger("Electricity courses through your body!"))
+			L.electrocute_act(shock_strength, src)
+			return
+
+/atom/movable/screen/alert/status_effect/debuff/electrified
+	name = "Electrified"
+	desc = "Your body is charged with unstable electricity!"
+	icon_state = "dazed"
+
+/datum/status_effect/debuff/cursed_t1
+	id = "necra_gaze"
+	alert_type = /atom/movable/screen/alert/status_effect/debuff/curse_t1
+	effectedstats = list(STAT_FORTUNE = -3)
+	duration = 5 MINUTES
+	tick_interval = STATUS_EFFECT_NO_TICK
+
+/datum/status_effect/debuff/cursed_t2
+	id = "necra_curse"
+	alert_type = /atom/movable/screen/alert/status_effect/debuff/curse_t2
+	effectedstats = list(STAT_FORTUNE = -3, STAT_SPEED = -2, STAT_CONSTITUTION = -1)
+	duration = 10 MINUTES //Double the time, this grave had effort put in.
+	tick_interval = STATUS_EFFECT_NO_TICK
+
+/datum/status_effect/debuff/cursed_t3
+	id = "necra_ire"
+	alert_type = /atom/movable/screen/alert/status_effect/debuff/curse_t3
+	effectedstats = list(STAT_FORTUNE = -3, STAT_SPEED = -2, STAT_CONSTITUTION = -1)
+	duration = 20 MINUTES
+	tick_interval = STATUS_EFFECT_NO_TICK
+
+/datum/status_effect/debuff/cursed_t4
+	id = "necra_rage"
+	alert_type = /atom/movable/screen/alert/status_effect/debuff/curse_t4
+	effectedstats = list(STAT_FORTUNE = -3, STAT_SPEED = -2, STAT_CONSTITUTION = -2)
+	duration = -1
+	tick_interval = STATUS_EFFECT_NO_TICK
+
+/atom/movable/screen/alert/status_effect/debuff/curse_t1
+	name = "Necra's Gaze"
+	desc = "The Undermaiden's gaze falls lightly upon me, I've displeased her."
+	icon_state = "curse_necra_1"
+
+/atom/movable/screen/alert/status_effect/debuff/curse_t2
+	name = "Necra's Curse"
+	desc = "The Undermaiden's gaze falls upon me, I've upset her."
+	icon_state = "curse_necra_2"
+
+/atom/movable/screen/alert/status_effect/debuff/curse_t3
+	name = "Necra's Ire"
+	desc = "The Undermaiden's gaze falls upon me, I've angered her deeply!"
+	icon_state = "curse_necra_3"
+
+/atom/movable/screen/alert/status_effect/debuff/curse_t4
+	name = "Necra's Rage"
+	desc = "The Undermaiden's hateful gaze falls upon me, I've enraged her, and she will torment me till the day I enter her embrace!"
+	icon_state = "curse_necra_4"
+
+/datum/status_effect/debuff/cursed
+	id = "cursed"
+	alert_type = /atom/movable/screen/alert/status_effect/debuff/cursed
+	effectedstats = list(STAT_FORTUNE = -5) // More severe so that the permanent debuff from having the perk makes it actually worth it.
+	duration = 10 MINUTES
+	tick_interval = STATUS_EFFECT_NO_TICK
+
+/atom/movable/screen/alert/status_effect/debuff/cursed
+	name = "Cursed"
+	desc = "Necra has punished me by my blasphemous deeds with terribly bad luck."
+	icon_state = "debuff"
+
+/datum/status_effect/debuff/black_briar1
+	id = "blackbriar1"
+	alert_type = null
+	status_type = STATUS_EFFECT_UNIQUE
+	effectedstats = list(STATKEY_STR = -1, STATKEY_CON = -1, STATKEY_END = -2)
+	duration = -1
+	tick_interval = STATUS_EFFECT_NO_TICK
+
+/datum/status_effect/debuff/black_briar1/on_apply()
+	. = ..()
+	owner.add_stress(/datum/stress_event/black_briar1)
+
+/datum/status_effect/debuff/black_briar1/on_remove()
+	. = ..()
+	owner.remove_stress(/datum/stress_event/black_briar1)
+
+//these will both stack with each other
+/datum/status_effect/debuff/black_briar2
+	id = "blackbriar2"
+	alert_type = null
+	status_type = STATUS_EFFECT_UNIQUE
+	effectedstats = list(STATKEY_STR = -1, STATKEY_CON = -1, STATKEY_END = -2, STATKEY_SPD = -2, STATKEY_PER = -2, STATKEY_INT = -2)
+	duration = -1
+	tick_interval = STATUS_EFFECT_NO_TICK
+
+/datum/status_effect/debuff/black_briar2/on_apply()
+	. = ..()
+	owner.add_stress(/datum/stress_event/black_briar2)
+
+/datum/status_effect/debuff/black_briar2/on_remove()
+	. = ..()
+	owner.remove_stress(/datum/stress_event/black_briar2)

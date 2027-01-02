@@ -28,17 +28,28 @@
 			"sharp ear",
 			"dagger ear",
 			"dagger head",
-			"cursed blood",
-			"zizo cursed",
-			"zizo dominated",
 			"spider kisser",
 			"dirt elf",
 			"dirt elves",
 			"shroom sniffer",
 			"cave dweller",
 			"mushroom stain",
-			"drow",
 			"underscum"
+		],
+		"Snow Elf": [
+			"knife ear",
+			"pointy ear",
+			"sharp ear",
+			"dagger ear",
+			"dagger head",
+			"cursed blood",
+			"zizo cursed",
+			"zizo dominated",
+			"spider kisser",
+			"shroom sniffer",
+			"cave dweller",
+			"underscum",
+			"zizospawn"
 		],
 		"Half-Elf": [
 			"mutt",
@@ -50,11 +61,17 @@
 			"mutt",
 			"mongrel",
 			"half breed",
+			"halfie"
+		],
+		"Half-Snow Elf": [
+			"mutt",
+			"mongrel",
+			"half breed",
 			"halfie",
 			"cursed blood",
 			"zizo cursed",
 			"zizo dominated",
-			"drow"
+			"zizospawn"
 		],
 		"Dwarf": [
 			"rock licker",
@@ -76,7 +93,11 @@
 			"god's leftovers",
 			"talking dirt",
 			"stone face",
-			"pot head"
+			"stoneskin",
+			"metal head",
+			"tin can",
+			"pot head",
+			"discardee"
 		],
 		"Half-Orc": [
 			"greenskin",
@@ -94,6 +115,7 @@
 		],
 		"Tiefling": [
 			"hellspawn",
+			"hellion",
 			"demonspawn",
 			"devilspawn",
 			"half hell",
@@ -120,17 +142,23 @@
 			"forked tongue",
 			"dragon refuse",
 			"troglodyte",
-			"scaled back",
+			"termite",
+			"cave dweller",
+			"dirt dog",
+			"pack rat",
+			"cave hound",
 			"scale skin",
 			"rock rodent",
-			"rock rat"
+			"rock rat",
+			"rockrat"
 		],
 		"Hollow-Kin": [
 			"zizo's pet",
 			"drow pet",
 			"drow spawn",
 			"flea bitten",
-			"homunculus"
+			"homunculus",
+			"furry"
 		],
 		"Harpy": [
 			"eora's pet",
@@ -141,7 +169,8 @@
 			"worm breath",
 			"sky rat",
 			"sky rodent",
-			"magpie"
+			"magpie",
+			"whore pigeon"
 		],
 		"Generic": [
 			"whore",
@@ -149,7 +178,9 @@
 			"hedon",
 			"harlot",
 			"zizite",
-			"zizoid"
+			"zizoid",
+			"zybantine",
+			"salad"
 		]
 	}
 }

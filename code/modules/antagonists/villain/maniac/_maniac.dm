@@ -3,9 +3,24 @@
 	explanation_text = "FOLLOWING my HEART shall be the WHOLE of the law."
 	flavor = "Dream"
 
+/datum/attribute_holder/sheet/job/maniac
+	raw_attribute_list = list(
+		STAT_STRENGTH = 6,
+		STAT_CONSTITUTION = 6,
+		STAT_ENDURANCE = 6
+	)
+	clamped_adjustment = list(
+		/datum/attribute/skill/combat/knives = list(60, 60),
+		/datum/attribute/skill/combat/wrestling = list(50, 50),
+		/datum/attribute/skill/combat/unarmed = list(50, 50),
+		/datum/attribute/skill/misc/climbing = list(50, 50),
+		/datum/attribute/skill/misc/athletics = list(40, 40),
+		/datum/attribute/skill/misc/medicine = list(40, 40)
+	)
+
 /datum/antagonist/maniac
 	name = "Maniac"
-	roundend_category = "maniacs"
+	roundend_category = "Maniacs"
 	antagpanel_category = "Maniac"
 	antag_memory = "<b>Recently I've been visited by a lot of VISIONS. They're all about another WORLD, ANOTHER life. I will do EVERYTHING to know the TRUTH, and return to the REAL world.</b>"
 	job_rank = ROLE_MANIAC
@@ -20,13 +35,17 @@
 	/// Traits we apply to the owner
 	innate_traits = list(
 		TRAIT_DECEIVING_MEEKNESS,
-		TRAIT_NOSTINK,
+		TRAIT_DEADNOSE,
 		TRAIT_EMPATH,
 		TRAIT_STEELHEARTED,
 		TRAIT_NOMOOD,
 		TRAIT_SCHIZO_AMBIENCE,
 		TRAIT_DARKVISION,
 		TRAIT_NOPAINSTUN,
+		TRAIT_NOENERGY,
+		TRAIT_CRITICAL_RESISTANCE,
+		TRAIT_STRONG_GRABBER,
+		TRAIT_CLOSECOMBAT,
 	)
 	/// Traits that only get applied in the final sequence
 	var/static/list/final_traits = list(
@@ -41,10 +60,10 @@
 	)
 	/// Wonder recipes
 	var/static/list/recipe_progression = list(
-		/datum/crafting_recipe/structure/wonder/first,
-		/datum/crafting_recipe/structure/wonder/second,
-		/datum/crafting_recipe/structure/wonder/third,
-		/datum/crafting_recipe/structure/wonder/fourth,
+		/datum/blueprint_recipe/structure/wonder/first,
+		/datum/blueprint_recipe/structure/wonder/second,
+		/datum/blueprint_recipe/structure/wonder/third,
+		/datum/blueprint_recipe/structure/wonder/fourth,
 	)
 	/// Key number > Key text
 	var/list/num_keys = list()
@@ -64,6 +83,7 @@
 	var/list/wonders_made = list()
 	/// Hallucinations screen object
 	var/atom/movable/screen/fullscreen/maniac/hallucinations
+	var/old_cm = null //Cheffie's Req, Cache the old combat music and given back upon removal.
 
 GLOBAL_VAR_INIT(maniac_highlander, 0) // THERE CAN ONLY BE ONE!
 
@@ -76,6 +96,19 @@ GLOBAL_VAR_INIT(maniac_highlander, 0) // THERE CAN ONLY BE ONE!
 	STOP_PROCESSING(SSobj, src)
 	return ..()
 
+/datum/antagonist/maniac/examine_target(mob/examiner, mob/living/carbon/examined, list/P, list/examine_contents)
+	. = ..()
+	if(!istype(examined))
+		return
+	var/obj/item/organ/heart/heart = examined.getorganslot(ORGAN_SLOT_HEART)
+	if(!heart)
+		return
+
+	var/inscryption_key = LAZYACCESS(heart.inscryption_keys, src) // SPECIFICALLY the key that WE wrote
+	if(inscryption_key && (inscryption_key in key_nums))
+		. += span_danger("[P[THEY]] know[examined.p_s()] [inscryption_key], I AM SURE OF IT!")
+
+
 /datum/antagonist/maniac/on_gain()
 	. = ..()
 	SSfake_world.should_bother = TRUE
@@ -85,29 +118,27 @@ GLOBAL_VAR_INIT(maniac_highlander, 0) // THERE CAN ONLY BE ONE!
 	if(owner.current)
 		if(ishuman(owner.current))
 			var/mob/living/carbon/human/dreamer = owner.current
+			var/datum/physiology/phy = dreamer.physiology
 			dreamer.set_patron(/datum/patron/inhumen/graggar_zizo)
+			old_cm = dreamer.cmode_music
 			dreamer.cmode_music = 'sound/music/cmode/antag/combat_maniac.ogg'
-			dreamer.adjust_skillrank(/datum/skill/combat/knives, 6, TRUE)
-			dreamer.adjust_skillrank(/datum/skill/combat/wrestling, 5, TRUE)
-			dreamer.adjust_skillrank(/datum/skill/combat/unarmed, 5, TRUE)
-			dreamer.adjust_skillrank(/datum/skill/misc/medicine, 4, TRUE)
+			phy.bleed_mod *= 0.5
 			for(var/datum/status_effect/effect in dreamer.status_effects) //necessary to prevent exploits
 				dreamer.remove_status_effect(effect)
-			var/extra_strength = max(16 - dreamer.base_strength, 0)
-			var/extra_constitution = max(16 - dreamer.base_constitution, 0)
-			var/extra_endurance = max(16 - dreamer.base_endurance, 0)
-			dreamer.set_stat_modifier("[type]", STATKEY_STR, extra_strength)
-			dreamer.set_stat_modifier("[type]", STATKEY_CON, extra_constitution)
-			dreamer.set_stat_modifier("[type]", STATKEY_END, extra_endurance)
+			dreamer.attributes?.add_sheet(/datum/attribute_holder/sheet/job/maniac)
 			var/obj/item/organ/heart/heart = dreamer.getorganslot(ORGAN_SLOT_HEART)
+			dreamer.update_age_stats(dreamer.age, TRUE)
 			if(heart) // clear any inscryptions, in case of being made maniac midround
 				heart.inscryptions = list()
 				heart.inscryption_keys = list()
 				heart.maniacs2wonder_ids = list()
 				heart.maniacs = list()
-			dreamer.remove_stress(/datum/stressevent/saw_wonder)
+			dreamer.remove_stress(/datum/stress_event/saw_wonder)
 			dreamer.remove_curse(/datum/curse/zizo)
+			dreamer.AddComponent(/datum/component/theme_music)
 		//	dreamer.remove_client_colour(/datum/client_colour/maniac_marked)
+		RegisterSignal(owner.current, COMSIG_EMOTE_PRAY, PROC_REF(on_owner_pray))
+		owner.current.refresh_looping_ambience()
 		hallucinations = owner.current.overlay_fullscreen("maniac", /atom/movable/screen/fullscreen/maniac)
 	LAZYINITLIST(owner.learned_recipes)
 	owner.learned_recipes |= recipe_progression[1]
@@ -118,18 +149,38 @@ GLOBAL_VAR_INIT(maniac_highlander, 0) // THERE CAN ONLY BE ONE!
 		owner.announce_objectives()
 	START_PROCESSING(SSobj, src)
 
+/datum/antagonist/maniac/proc/on_owner_pray(mob/living/follower, message)
+	SIGNAL_HANDLER
+	if(text2num(message) == sum_keys)
+		INVOKE_ASYNC(src, PROC_REF(wake_up))
+
+/datum/patron/inhumen/graggar_zizo/hear_prayer(mob/living/follower, message)
+	var/datum/antagonist/maniac/dreamer = follower.mind.has_antag_datum(/datum/antagonist/maniac)
+	if(!dreamer)
+		return FALSE
+	if(text2num(message) == dreamer.sum_keys)
+		INVOKE_ASYNC(dreamer, TYPE_PROC_REF(/datum/antagonist/maniac, wake_up))
+		return TRUE
+	. = ..()
+
 /datum/antagonist/maniac/on_removal()
 	STOP_PROCESSING(SSobj, src)
 	if(owner.current)
+		UnregisterSignal(owner.current, COMSIG_EMOTE_PRAY)
 		if(!silent)
-			to_chat(owner.current,span_danger("I am no longer a MANIAC!"))
+			to_chat(owner.current,SPAN_GOD_GRAGGAZO("I am no longer a MANIAC!"))
 		if(ishuman(owner.current))
 			var/mob/living/carbon/human/dreamer = owner.current
+			var/datum/physiology/phy = dreamer.physiology
 			dreamer.set_patron(/datum/patron/inhumen/zizo)
+			dreamer.cmode_music = old_cm
 			dreamer.remove_stat_modifier("[type]")
-			var/client/clinet = dreamer?.client
-			if(clinet) //clear screenshake animation
-				animate(clinet, dreamer.pixel_y)
+			qdel(dreamer.GetComponent(/datum/component/theme_music))
+			phy.bleed_mod *= 2
+			UnregisterSignal(dreamer, COMSIG_LIVING_DEATH)
+			var/client/client = dreamer?.client
+			if(client) //clear screenshake animation
+				animate(client, dreamer.pixel_y)
 		for(var/trait in final_traits)
 			REMOVE_TRAIT(owner.current, trait, "[type]")
 		owner.current.clear_fullscreen("maniac")
@@ -174,6 +225,8 @@ GLOBAL_VAR_INIT(maniac_highlander, 0) // THERE CAN ONLY BE ONE!
 	for(var/trait in final_traits)
 		ADD_TRAIT(dreamer, trait, "[type]")
 	waking_up = TRUE
+	sleep(10 SECONDS)
+	dreamer.clear_fullscreen("wakeup")
 
 /datum/antagonist/maniac/proc/spawn_trey_liam()
 	var/turf/spawnturf
@@ -181,7 +234,7 @@ GLOBAL_VAR_INIT(maniac_highlander, 0) // THERE CAN ONLY BE ONE!
 	if(trey)
 		spawnturf = get_turf(trey)
 	if(spawnturf)
-		var/mob/living/carbon/human/trey_liam = new /mob/living/carbon/human/species/human/northern(spawnturf)
+		var/mob/living/carbon/human/trey_liam = new /mob/living/carbon/human/species/human/space(spawnturf)
 		trey_liam.fully_replace_character_name(trey_liam.name, "Trey Liam")
 		trey_liam.gender = MALE
 		trey_liam.skin_tone = "ffe0d1"
@@ -204,7 +257,7 @@ GLOBAL_VAR_INIT(maniac_highlander, 0) // THERE CAN ONLY BE ONE!
 	if(GLOB.maniac_highlander) // another Maniac has TRIUMPHED before we could
 		if(src.owner && src.owner.current)
 			var/straggler = src.owner.current
-			to_chat(straggler, span_danger("IT'S NO USE! I CAN'T WAKE UP!"))
+			to_chat(straggler, SPAN_GOD_GRAGGAZO("IT'S NO USE! I CAN'T WAKE UP!"))
 		return
 	GLOB.maniac_highlander = 1
 	STOP_PROCESSING(SSobj, src)
@@ -216,10 +269,9 @@ GLOBAL_VAR_INIT(maniac_highlander, 0) // THERE CAN ONLY BE ONE!
 	// var/client/dreamer_client = dreamer.client // Trust me, we need it later
 	to_chat(dreamer, "...It couldn't be.")
 	dreamer.clear_fullscreen("dream")
-	dreamer.clear_fullscreen("wakeup")
-	var/client/clinet = dreamer?.client
-	if(clinet) //clear screenshake animation
-		animate(clinet, dreamer.pixel_y)
+	var/client/client = dreamer?.client
+	if(client) //clear screenshake animation
+		animate(client, dreamer.pixel_y)
 	for(var/datum/objective/objective in objectives)
 		objective.completed = TRUE
 	// for(var/mob/connected_player in GLOB.player_list)
@@ -246,46 +298,51 @@ GLOBAL_VAR_INIT(maniac_highlander, 0) // THERE CAN ONLY BE ONE!
 		cull_competitors(trey_liam)
 		SEND_SOUND(trey_liam, 'sound/villain/dreamer_win.ogg')
 		trey_liam.SetSleeping(25 SECONDS)
-		trey_liam.add_stress(/datum/stressevent/maniac_woke_up)
+		trey_liam.add_stress(/datum/stress_event/maniac_woke_up)
 		sleep(1.5 SECONDS)
-		to_chat(trey_liam, span_deadsay("<span class='reallybig'>... WHERE AM I? ...</span>"))
+		to_chat(trey_liam, SPAN_GOD_GRAGGAZO("<span class='reallybig'>... WHERE AM I? ...</span>"))
 		sleep(1.5 SECONDS)
 		var/static/list/slop_lore = list(
-			span_deadsay("... Rockhill? Vanderlin? No ... They don't exist ..."),
-			span_deadsay("... My name is Trey. Trey Liam, Scientific Overseer ..."),
-			span_deadsay("... I'm on the Aeon, a self sustaining ship, used to preserve what remains of humanity ..."),
-			span_deadsay("... Launched into the stars, preserving their memories ... Their personalities ..."),
-			span_deadsay("... Keeps them alive in vessels, oblivious to the catastrophe ..."),
-			span_deadsay("... There is no hope left. Only the program lets me live through the avatars ..."),
-			span_deadsay("... What have I done?! ..."),
+			SPAN_GOD_GRAGGAZO("... Rockhill? Vanderlin? No ... They don't exist ..."),
+			SPAN_GOD_GRAGGAZO("... My name is Trey. Trey Liam, Scientific Overseer ..."),
+			SPAN_GOD_GRAGGAZO("... I'm on the Aeon, a self sustaining ship, used to preserve what remains of humanity ..."),
+			SPAN_GOD_GRAGGAZO("... Launched into the stars, preserving their memories ... Their personalities ..."),
+			SPAN_GOD_GRAGGAZO("... Keeps them alive in vessels, oblivious to the catastrophe ..."),
+			SPAN_GOD_GRAGGAZO("... There is no hope left. Only the program lets me live through the avatars ..."),
+			SPAN_GOD_GRAGGAZO("... What have I done?! ..."),
 		)
 		for(var/slop in slop_lore)
 			to_chat(trey_liam, slop)
 			sleep(3 SECONDS)
-		to_chat(trey_liam, span_big(span_deadsay("I have to go back, I have to go back, I have to go back to Vanderlin.")))
+		to_chat(trey_liam, span_big(SPAN_GOD_GRAGGAZO("I have to go back, I have to go back, I have to go back to Vanderlin.")))
 	else
-		INVOKE_ASYNC(src, PROC_REF(cant_wake_up), dreamer)
+		INVOKE_ASYNC(src, GLOBAL_PROC_REF(cant_wake_up), dreamer)
 		cull_competitors(dreamer)
 	// sleep(15 SECONDS)
-	// to_chat(world, span_deadsay("<span class='reallybig'>The Maniac has TRIUMPHED!</span>"))
+	// to_chat(world, span_userdanger("<span class='reallybig'>The Maniac has TRIUMPHED!</span>"))
 	// SSticker.declare_completion()
 
-/datum/antagonist/maniac/proc/cant_wake_up(mob/living/dreamer)
-	if(!iscarbon(dreamer))
+/proc/cant_wake_up(mob/living/target)
+	if(!iscarbon(target))
 		return
-	to_chat(dreamer, span_deadsay("<span class='reallybig'>I CAN'T WAKE UP.</span>"))
+	ADD_TRAIT(target, TRAIT_SHAKY_SPEECH, TRAIT_GENERIC)
+	target.Knockdown(10 SECONDS)
+	to_chat(target, SPAN_GOD_GRAGGAZO("<span class='reallybig'>I CAN'T WAKE UP.</span>"))
+	target.say("I CAN'T WAKE UP!", spans = list("reallybig"), ignore_spam = TRUE)
 	sleep(2 SECONDS)
 	for(var/i in 1 to 10)
-		to_chat(dreamer, span_deadsay("<span class='reallybig'>ICANTWAKEUP</span>"))
+		to_chat(target, SPAN_GOD_GRAGGAZO("<span class='reallybig'>ICANTWAKEUP</span>"))
+		target.say("ICANTWAKEUP!!", spans = list("reallybig"), ignore_spam = TRUE)
 		sleep(0.5 SECONDS)
-	var/obj/item/organ/brain/brain = dreamer.getorganslot(ORGAN_SLOT_BRAIN)
-	var/obj/item/bodypart/head/head = dreamer.get_bodypart(BODY_ZONE_HEAD)
+	var/obj/item/organ/brain/brain = target.getorganslot(ORGAN_SLOT_BRAIN)
+	var/obj/item/bodypart/head/head = target.get_bodypart(BODY_ZONE_HEAD)
 	if(head)
 		head.dismember(BURN)
 		if(!QDELETED(head))
 			qdel(head)
 	if(brain)
 		qdel(brain)
+	target.gib()
 
 // Culls any living maniacs in the world apart from the victor.
 /datum/antagonist/maniac/proc/cull_competitors(mob/living/carbon/victor)
@@ -304,11 +361,11 @@ GLOBAL_VAR_INIT(maniac_highlander, 0) // THERE CAN ONLY BE ONE!
 			REMOVE_TRAIT(C, TRAIT_SCHIZO_AMBIENCE, "/datum/antagonist/maniac")
 			C.log_message("was culled by the TRIUMPH of Maniac [key_name(victor)].", LOG_GAME)
 			sleep(1 SECONDS)
-			to_chat(C, span_userdanger("What?! No, no, this can't be!"))
+			to_chat(C, SPAN_GOD_GRAGGAZO("What?! No, no, this can't be!"))
 			sleep(2 SECONDS)
-			to_chat(C, span_userdanger("How can I be TOO LATE-"))
+			to_chat(C, SPAN_GOD_GRAGGAZO("How can I be TOO LATE-"))
 			sleep(1 SECONDS)
-			INVOKE_ASYNC(src, PROC_REF(cant_wake_up), C)
+			INVOKE_ASYNC(src, GLOBAL_PROC_REF(cant_wake_up), C)
 			QDEL_LIST(competitor.wonders_made)
 			competitor.wonders_made = null
 
@@ -329,7 +386,7 @@ GLOBAL_VAR_INIT(maniac_highlander, 0) // THERE CAN ONLY BE ONE!
 				traitorwin = FALSE
 			count += objective.triumph_count
 
-	var/special_role_text = lowertext(name)
+	var/special_role_text = LOWER_TEXT(name)
 	// if(!considered_alive(owner))
 	// 	traitorwin = FALSE
 
@@ -365,6 +422,6 @@ GLOBAL_VAR_INIT(maniac_highlander, 0) // THERE CAN ONLY BE ONE!
 			var/mob/living/carbon/spirit/O = new /mob/living/carbon/spirit(get_turf(src))
 			O.ckey = user.ckey
 			O.returntolobby()
-			user.status_flags |= GODMODE // To prevent Trey Liam from dying
+			qdel(user)
 		return TRUE
 	. = ..()

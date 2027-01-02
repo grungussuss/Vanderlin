@@ -18,26 +18,33 @@
 
 	equip_sound = 'sound/foley/equip/equip_armor.ogg'
 	drop_sound = 'sound/foley/dropsound/armor_drop.ogg'
-	pickup_sound =  'sound/blank.ogg'
+	pickup_sound =  null
 	break_sound = 'sound/foley/breaksound.ogg'
 
 	slot_flags = ITEM_SLOT_ARMOR
-	armor = ARMOR_MINIMAL
+	armor_type = /datum/armor/minimal
 	experimental_onhip = TRUE // does this do anything on armor I wonder?
 	body_parts_covered = CHEST
 
 	sellprice = VALUE_COMMON_GOODS
 
+	min_cold_protection_temperature = 0 ///this is kinda just a balance thing
+	max_heat_protection_temperature = 0 ///this is kinda just a balance thing
+
 	grid_width = 64
 	grid_height = 96
-	item_weight = 7
+	item_weight = 7 KILOGRAMS
 
 	var/fire_resist = T0C+100
 	var/blood_overlay_type = "suit"
 	var/togglename = null
+	abstract_type = /obj/item/clothing/armor
 
-/obj/item/clothing/armor/worn_overlays(isinhands = FALSE)
-	. = list()
+	material_category = ARMOR_MAT_PLATE
+	pickpocket_difficulty = SKILL_RANK_EXPERT
+
+/obj/item/clothing/armor/worn_overlays(mutable_appearance/standing, isinhands = FALSE, icon_file, dummy_block = FALSE)
+	. = ..()
 	if(!isinhands)
 		var/mob/living/carbon/human/M = loc
 		if(ishuman(M) && M.wear_pants)

@@ -1,6 +1,9 @@
 SUBSYSTEM_DEF(lighting)
 	name = "Lighting"
 	wait = 0
+
+	theatrical_msg = "Let there be light..."
+
 	init_order = INIT_ORDER_LIGHTING
 	flags = SS_TICKER
 	priority = FIRE_PRIORITY_DEFAULT
@@ -9,18 +12,15 @@ SUBSYSTEM_DEF(lighting)
 	var/static/list/objects_queue = list() // List of lighting objects queued for update.
 	processing_flag = PROCESSING_LIGHTING
 
-/datum/controller/subsystem/lighting/stat_entry()
-	..("L:[length(sources_queue)]|C:[length(corners_queue)]|O:[length(objects_queue)]")
-
+/datum/controller/subsystem/lighting/stat_entry(msg)
+	msg = "L:[length(sources_queue)]|C:[length(corners_queue)]|O:[length(objects_queue)]"
+	return ..()
 
 /datum/controller/subsystem/lighting/Initialize(timeofday)
+	#ifdef ABSOLUTE_MINIMUM_MODE
+	return ..()
+	#endif
 	if(!initialized)
-		if (CONFIG_GET(flag/starlight))
-			for(var/I in GLOB.sortedAreas)
-				var/area/A = I
-				if (A.dynamic_lighting == DYNAMIC_LIGHTING_IFSTARLIGHT)
-					A.luminosity = 0
-
 		create_all_lighting_objects()
 		initialized = TRUE
 
@@ -92,9 +92,11 @@ SUBSYSTEM_DEF(lighting)
 	..()
 
 /datum/controller/subsystem/lighting/proc/create_all_lighting_objects()
-	for(var/area/area as anything in GLOB.areas)
-		for (var/list/zlevel_turfs as anything in area.get_zlevel_turf_lists())
-			for(var/turf/area_turf as anything in zlevel_turfs)
-				new /atom/movable/lighting_object(area_turf)
+	for(var/area/dynamic_area in GLOB.areas)
+		if(!IS_DYNAMIC_LIGHTING(dynamic_area))
+			continue
+		for(var/turf/contained_turf in dynamic_area.get_turfs_from_all_zlevels())
+			if(!IS_DYNAMIC_LIGHTING(contained_turf))
+				continue
+			new/atom/movable/lighting_object(contained_turf)
 			CHECK_TICK
-		CHECK_TICK

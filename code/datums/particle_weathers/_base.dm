@@ -7,25 +7,26 @@
 
 
 	spawning = 0
-	width                  = 800  // I think this is supposed to be in pixels, but it doesn't match bounds, so idk - 800x800 seems to prevent particle-less edges
-	height                 = 800
-	count                  = 3000 // 3000 particles
+	width = 800  // I think this is supposed to be in pixels, but it doesn't match bounds, so idk - 800x800 seems to prevent particle-less edges
+	height = 800
+	count = 3000 // 3000 particles
 	//Set bounds to rough screensize + some extra on the side and top movement for "wind"
-	bound1                 = list(-500,-256,-10)
-	bound2                 = list(500,500,10)
-	lifespan               = 285   // live for 30s max (fadein + lifespan + fade)
-	fade                   = 10    // 1s fade out
-	fadein				   = 5     // 0.5s fade in
+	bound1 = list(-500, -256, -10)
+	bound2 = list(500,500,10)
+	lifespan = 285   // live for 30s max (fadein + lifespan + fade)
+	fade = 10    // 1s fade out
+	fadein = 5     // 0.5s fade in
 
 	//Obnoxiously 3D -- INCREASE Z level to make them further away
-	transform			   = list( 1, 0, 0,  0  ,
-								   0, 1, 0,  0  ,
-								   0, 0, 1, 1/4, //Get twice as Small every 4 Z
-								   0, 0, 0,  1  )
+	transform = list(
+		1, 0, 0, 0,
+		0, 1, 0, 0,
+		0, 0, 1, 0.25, //Get twice as Small every 4 Z
+		0, 0, 0, 1
+	)
 
 //Animate particle effect to a severity
 /particles/weather/proc/animateSeverity(severityMod)
-
 	//If we have no severity, just stop spawning
 	if(!severityMod)
 		spawning = 0
@@ -66,12 +67,9 @@
 	/// description of weather
 	var/desc = "Heavy gusts of wind blanket the area, periodically knocking down anyone caught in the open."
 
-	//messages to send at different severities
-	var/list/weather_messages = list()
-
 	// Sounds to play at different severities - order from lowest to highest
-	var/list/weather_sounds = list()
-	var/list/indoor_weather_sounds = list()
+	var/datum/looping_sound/weather_sounds
+	var/datum/looping_sound/indoor_weather_sounds
 
 	//Scale volume with severity - good for if you only have 1 sound
 	var/scale_vol_with_severity = FALSE
@@ -79,11 +77,10 @@
 	//Our particle effect to display - min/max severity effects its wind and count
 	var/particles/weather/particleEffectType = /particles/weather/rain
 
-
 	/// See above - this is the lowest possible duration
-	var/weather_duration_lower = 7 MINUTES
+	var/weather_duration_lower = 4 MINUTES
 	/// See above - this is the highest possible duration
-	var/weather_duration_upper = 20 MINUTES
+	var/weather_duration_upper = 10 MINUTES
 
 	// Keep this between 1 and 100
 	// Gentle rain shouldn't use the max rain wind speed, nor should a storm be a gentle breeze
@@ -96,8 +93,6 @@
 	var/severitySteps = 5
 	/// Used by mobs to prevent them from being affected by the weather
 	var/immunity_type = TRAIT_WEATHER_IMMUNE
-	/// Weight amongst other eligible weather. If zero, will never happen randomly.
-	var/probability = 0
 
 	/// The map weather type to target
 	var/target_trait = PARTICLEWEATHER_RAIN
@@ -123,15 +118,14 @@
 	//assoc list of mob=looping_sound
 	var/list/currentSounds = list()
 
-	//assoc list of mob=timestamp -> Next time we can send a message
-	var/list/messagedMobs = list()
-
 	var/last_message = ""
 
 	var/blend_type
 	var/filter_type
 	var/secondary_filter_type
 	var/forecast_tag
+
+	var/temperature_modification = 0
 
 	var/datum/weather_effect/weather_special_effect
 
@@ -149,6 +143,7 @@
 		var/datum/looping_sound/looping_sound = currentSounds[M]
 		if(istype(looping_sound))
 			looping_sound.stop()
+			currentSounds -= M
 			qdel(looping_sound)
 	return ..()
 
@@ -192,10 +187,6 @@
 	if(SSParticleWeather.particleEffect)
 		SSParticleWeather.particleEffect.animateSeverity(severityMod())
 
-	//Send new severity message if the message has changed
-	if(last_message != scale_range_pick(minSeverity, maxSeverity, severity, weather_messages))
-		messagedMobs = list()
-
 	//Tick on
 	if(severityStepsTaken < severitySteps)
 		addtimer(CALLBACK(src, PROC_REF(ChangeSeverity)), weather_duration / severitySteps)
@@ -214,7 +205,11 @@
 		SSParticleWeather.particleEffect.animateSeverity(severityMod())
 
 		//Wait for the last particle to fade, then qdel yourself
-		addtimer(CALLBACK(src, PROC_REF(end)), SSParticleWeather.particleEffect.lifespan + SSParticleWeather.particleEffect.fade)
+		var/wait_time = (SSParticleWeather.particleEffect.lifespan + SSParticleWeather.particleEffect.fade)
+		if(istype(wait_time, /generator)) // because this can happen
+			var/generator/wait_generator = wait_time
+			wait_time = wait_generator.Rand()
+		addtimer(CALLBACK(src, PROC_REF(end)), (SSParticleWeather.particleEffect.lifespan + SSParticleWeather.particleEffect.fade))
 
 
 
@@ -273,11 +268,8 @@
 		weather_sound_effect(L)
 		if(can_weather_effect(L))
 			weather_act(L)
-			if(!messagedMobs[L] || world.time > messagedMobs[L])
-				weather_message(L) //Try not to spam
 	else
 		stop_weather_sound_effect(L)
-		messagedMobs[L] = 0 //resend a message next time they go outside
 
 //Overload with weather effects
 /datum/particle_weather/proc/weather_act(mob/living/L)
@@ -302,7 +294,7 @@
 		if(!currentSound.loop_started) //don't restart already playing sounds
 			currentSound.start()
 		return
-	var/tempSound = scale_range_pick(minSeverity, maxSeverity, severity, weather_sounds)
+	var/tempSound = weather_sounds
 	if(tempSound)
 		currentSound = new tempSound(L, FALSE, TRUE, CHANNEL_WEATHER)
 		currentSounds[L] = currentSound
@@ -318,11 +310,6 @@
 		currentSound.stop()
 		qdel(currentSound)
 
-/datum/particle_weather/proc/weather_message(mob/living/L)
-	messagedMobs[L] = world.time + 30 SECONDS //Chunky delay - this spams otherwise - Severity changes and going indoors resets this timer
-	last_message = scale_range_pick(minSeverity, maxSeverity, severity, weather_messages)
-	if(last_message)
-		to_chat(L, last_message)
 
 /datum/particle_weather/proc/can_weather_act_obj(obj/obj_to_check)
 	var/turf/obj_turf = get_turf(obj_to_check)
@@ -347,8 +334,20 @@
 	if(!holder)
 		return
 
-	var/weather_type = input("Choose a weather", "Weather")  as null|anything in sortList(subtypesof(/datum/particle_weather), /proc/cmp_typepaths_asc)
+	var/list/selection = list("End Current Weather")
+
+	selection += sortList(subtypesof(/datum/particle_weather))
+
+	var/weather_type = browser_input_list(src, "Choose a weather", "Weather", selection)
+
 	if(!weather_type)
+		return
+
+	if(weather_type == "End Current Weather")
+		log_admin("[key_name(usr)] Ended weather of type [SSParticleWeather.get_current_weather()].")
+		message_admins("[key_name_admin(usr)] Ended weather of type [SSParticleWeather.get_current_weather()].")
+		SSParticleWeather.end_current_weather()
+		SSblackbox.record_feedback("tally", "admin_verb", 1, "End Particle Weather")
 		return
 
 	SSParticleWeather.run_weather(weather_type, TRUE)

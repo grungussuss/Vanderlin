@@ -4,8 +4,6 @@
 	mob_type_allowed_typecache = /mob/living
 	mob_type_blacklist_typecache = list(/mob/living/brain)
 
-
-
 // ............... Pray ..................
 /datum/emote/living/pray
 	key = "pray"
@@ -16,11 +14,11 @@
 
 /mob/living/carbon/human/verb/emote_pray()
 	set name = "Pray"
-	set category = "Emotes"
+	set category = "Emotes.Actions"
 
 	emote("pray", intentional = TRUE)
 
-/datum/emote/living/pray/run_emote(mob/user, params, type_override, intentional)
+/datum/emote/living/pray/run_emote(mob/user, params, type_override, intentional, targeted)
 	if(HAS_TRAIT(user, TRAIT_ATHEISM_CURSE))
 		to_chat(user, span_danger("Praying is for fools."))
 		return
@@ -31,40 +29,85 @@
 	var/mob/living/carbon/follower = user
 	var/datum/patron/patron = follower.patron
 
-	var/in_literal_hell = ( istype(get_area(user), /area/rogue/underworld) )
+	var/in_literal_hell = ( istype(get_area(user), /area/underworld) )
 	if(!in_literal_hell && !patron?.can_pray(follower))
 		return
 
-	var/prayer = input("Whisper your prayer:", "Prayer") as text|null
+	INVOKE_ASYNC(src, PROC_REF(async_pray), user, patron)
+
+/datum/emote/living/pray/proc/async_pray(mob/living/carbon/follower, datum/patron/patron)
+
+	var/prayer = tgui_input_text(follower, "Whisper your Prayer", "Prayer", multiline = TRUE)
 	if(!prayer)
 		return
 
 	/* admin stuff */
-	var/follower_ident = "[follower.key]/([follower.real_name]) (follower of [patron])"
-	message_admins("[follower_ident] [ADMIN_SM(follower)] [ADMIN_FLW(follower)] prays: [span_info(prayer)]")
-	user.log_message("(follower of [patron]) prays: [prayer]", LOG_GAME)
+	send_prayer(follower, prayer, patron.name)
+	follower.log_message("(follower of [patron]) prays: [prayer]", LOG_GAME)
 
 	follower.whisper(prayer)
 
-	if(SEND_SIGNAL(follower, COMSIG_CARBON_PRAY, prayer) & CARBON_PRAY_CANCEL)
+	if(SEND_SIGNAL(follower, COMSIG_EMOTE_PRAY, prayer) & CARBON_PRAY_CANCEL)
 		return
 
-	if(patron.hear_prayer(follower, prayer))
-		if(follower.has_flaw(/datum/charflaw/addiction/godfearing)) //make this a fucking signal!!!!
-			follower.sate_addiction() //why is this being handled by the mob!!!! and why does this cover every addiction??
+	SEND_SIGNAL(follower, COMSIG_PRAYER_COMPLETED)
 
 	for(var/mob/living/crit_guy in hearers(2, follower)) //as of writing succumb_timer does literally nothing btw
 		crit_guy.succumb_timer = world.time
+
+/proc/send_prayer(mob/living/follower, prayer, patron_name)
+	var/ident_string = "[follower.key]/([follower.real_name]) (follower of [patron_name])"
+	var/bigger = FALSE
+	if((follower.job == JOB_PRIEST) || (follower.job == JOB_PRIEST_FEM))
+		ident_string += "[SPAN_GOD_ASTRATA("(PRIEST)")]"
+		bigger = TRUE
+	if(follower.has_quirk(/datum/quirk/vice/addiction/godfearing))
+		ident_string += "[SPAN_GOD_GENERIC("(GODFEARING)")]"
+	/// Usually I hate not using spans properly, but in this case it's going to make my life easier.
+	var/lowercase_god = "generic"
+	if(patron_name in COLORFUL_PATRONS)
+		lowercase_god = ckey(patron_name)//Getting the game to correctly pull this has been the biggest pain in the butt.
+	else if(patron_name in ARCHDEVIL_PATRON_NAMES)
+		lowercase_god = "archdevil"
+	var/message = SPAN_PRAYER_WRAPPER(span_admin("[span_prefix("PRAYER: ")][ident_string] [ADMIN_SM(follower)] [ADMIN_NRT(follower)] [ADMIN_FLW(follower)] prays: <span class='god_[lowercase_god]'>[html_encode(prayer)]</span>"))
+	if(bigger)
+		message = span_slightlylarger(message)
+	for(var/client/admin_client in GLOB.admins)
+		if(check_rights_for(admin_client, R_ADMIN))
+			to_chat(admin_client, message)
+			if(admin_client.prefs.read_preference(/datum/preference/bitwise/toggles) & SOUND_PRAYERS)
+				admin_client.mob.playsound_local(admin_client, 'sound/misc/yeoldebwoink.ogg', 100)
+
 
 // ............... Me (custom emote) ..................
 /datum/emote/living/custom
 	key = "me"
 	key_third_person = "custom"
 	message_param = "%t"
-	mute_time = 1
+	mute_time = 0
+	ignore_mute_time = TRUE
 
 /datum/emote/living/custom/can_run_emote(mob/user, status_check, intentional)
-	. = ..() && intentional
+	. = ..()
+	if(!. || !intentional)
+		return FALSE
+
+	if(!isnull(user.ckey) && is_banned_from(user.ckey, "Emote"))
+		to_chat(user, span_boldwarning("You cannot send custom emotes (banned)."))
+		return FALSE
+
+	if(QDELETED(user))
+		return FALSE
+
+	if(user.client?.prefs.muted & MUTE_IC)
+		to_chat(user, span_boldwarning("I cannot send IC messages (muted)."))
+		return FALSE
+
+	#ifdef USES_PQ
+	if(get_playerquality(user.client?.ckey) <= -10)
+		to_chat(user, span_boldwarning("Unrecognized emote."))
+		return
+		#endif
 
 /datum/emote/living/custom/proc/check_invalid(mob/user, input)
 	. = TRUE
@@ -79,23 +122,13 @@
 	else
 		. = FALSE
 
-/datum/emote/living/custom/run_emote(mob/user, params, type_override = null, intentional = FALSE)
-	if(!can_run_emote(user, TRUE, intentional))
+/datum/emote/living/custom/run_emote(mob/user, params, type_override = null, intentional = FALSE, targeted)
+	if(QDELETED(user))
 		return FALSE
-	else if(QDELETED(user))
-		return FALSE
-	else if(user.client && user.client.prefs.muted & MUTE_IC)
-		to_chat(user, "<span class='boldwarning'>I cannot send IC messages (muted).</span>")
-		return FALSE
-	else if(!params)
-		var/custom_emote = copytext(sanitize(input("What does your character do?") as text|null), 1, MAX_MESSAGE_LEN)
-		if(custom_emote && !check_invalid(user, custom_emote))
-			message = custom_emote
-			emote_type = EMOTE_VISIBLE
-	else
-		message = params
-		if(type_override)
-			emote_type = type_override
+
+	message = params
+	if(type_override)
+		emote_type = type_override
 	. = ..()
 	message = null
 	emote_type = EMOTE_VISIBLE
@@ -142,7 +175,7 @@
 		if(!M.client || isnewplayer(M))
 			continue
 		var/T = get_turf(user)
-		if(M.stat == DEAD && M.client && (M.client.prefs?.chat_toggles & CHAT_GHOSTSIGHT) && !(M in viewers(T, null)))
+		if(M.stat == DEAD && M.client && (M.client.prefs?.read_preference(/datum/preference/bitwise/chat_toggles) & CHAT_GHOSTSIGHT) && !(M in viewers(T, null)))
 			M.show_message(message)
 
 	user.visible_message("<i>[message]</i>", vision_distance = 1)
@@ -152,17 +185,12 @@
 /datum/emote/living/attnwhistle
 	key = "attnwhistle"
 	message = "whistles for attention!"
+	message_muffled = "makes a muffled noise."
 	emote_type = EMOTE_AUDIBLE
 /mob/living/carbon/human/verb/emote_attnwhistle()
 	set name = "Attnwhistle"
-	set category = "Noises"
+	set category = "Emotes.Noises"
 	emote("attnwhistle", intentional = TRUE)
-/datum/emote/living/attnwhistle/can_run_emote(mob/living/user, status_check = TRUE , intentional)
-	. = ..()
-	if(. && iscarbon(user))
-		var/mob/living/carbon/C = user
-		if(C.silent || !C.can_speak_vocal())
-			message = "makes a muffled noise."
 
 /datum/emote/living/scream/agony
 	key = "agony"
@@ -199,7 +227,7 @@
 	emote_type = EMOTE_VISIBLE
 /mob/living/carbon/human/verb/emote_bow()
 	set name = "Bow"
-	set category = "Emotes"
+	set category = "Emotes.Actions"
 	emote("bow", intentional = TRUE)
 
 /datum/emote/living/burp
@@ -211,7 +239,7 @@
 
 /mob/living/carbon/human/verb/emote_burp()
 	set name = "Burp"
-	set category = "Noises"
+	set category = "Emotes.Noises"
 	emote("burp", intentional = TRUE)
 
 
@@ -225,7 +253,7 @@
 
 /mob/living/carbon/human/verb/emote_chuckle()
 	set name = "Chuckle"
-	set category = "Noises"
+	set category = "Emotes.Noises"
 	emote("chuckle", intentional = TRUE)
 
 /datum/emote/living/choke
@@ -236,8 +264,20 @@
 	ignore_silent = TRUE
 /mob/living/carbon/human/verb/emote_choke()
 	set name = "Choke"
-	set category = "Noises"
+	set category = "Emotes.Noises"
 	emote("choke", intentional = TRUE)
+
+/datum/emote/living/sniff
+	key = "sniff"
+	key_third_person = "sniffs"
+	message = "sniffs..."
+	emote_type = EMOTE_AUDIBLE
+	ignore_silent = TRUE
+
+/mob/living/carbon/human/verb/emote_sniff()
+	set name = "Sniff"
+	set category = "Emotes.Noises"
+	emote("sniff", intentional = TRUE)
 
 /datum/emote/living/cross
 	key = "crossarms"
@@ -247,7 +287,7 @@
 	emote_type = EMOTE_VISIBLE
 /mob/living/carbon/human/verb/emote_crossarms()
 	set name = "Crossarms"
-	set category = "Emotes"
+	set category = "Emotes.Actions"
 	emote("crossarms", intentional = TRUE)
 
 /datum/emote/living/collapse
@@ -256,9 +296,9 @@
 	message = "collapses."
 	emote_type = EMOTE_AUDIBLE
 
-/datum/emote/living/collapse/run_emote(mob/user, params, type_override, intentional)
+/datum/emote/living/collapse/run_emote(mob/user, params, type_override, intentional, targeted)
 	. = ..()
-	if(. && isliving(user))
+	if(isliving(user))
 		var/mob/living/L = user
 		L.SetKnockdown(40)
 
@@ -277,8 +317,30 @@
 
 /mob/living/carbon/human/verb/emote_cough()
 	set name = "Cough"
-	set category = "Noises"
+	set category = "Emotes.Noises"
 	emote("cough", intentional = TRUE)
+
+/datum/emote/living/sickcough
+	key = "sickcough"
+	key_third_person = "sickcoughs"
+	message = "coughs."
+	message_muffled = "makes a muffled noise."
+	emote_type = EMOTE_AUDIBLE
+
+/datum/emote/living/sickcough/run_emote(mob/user, params, type_override, intentional, targeted)
+	. = ..()
+	for(var/mob/living/carbon/human/witness in hearers(user)) // yes, you can proc your own cough!
+		if(HAS_ANY_OF_TRAITS(witness, list(TRAIT_NOBREATH, TRAIT_NOMOOD, TRAIT_TOXIMMUNE, TRAIT_DISEASE_RESISTANCE)))
+			continue
+		var/cough_prob = 2
+		if(witness.has_quirk(/datum/quirk/vice/paranoid))
+			cough_prob += 2 // hypochondriac
+		if(witness.has_quirk(/datum/quirk/vice/weak_heart))
+			cough_prob += 2
+		if(!prob(cough_prob))
+			continue
+		var/p_emote = prob(50) ? pick("yawn", "cough", "clearthroat") : "sickcough"
+		addtimer(CALLBACK(witness, TYPE_PROC_REF(/mob, emote), p_emote), rand(12 SECONDS, 2 MINUTES), TIMER_UNIQUE|TIMER_DELETE_ME)
 
 /datum/emote/living/clearthroat
 	key = "clearthroat"
@@ -289,7 +351,7 @@
 
 /mob/living/carbon/human/verb/emote_clearthroat()
 	set name = "Clearthroat"
-	set category = "Noises"
+	set category = "Emotes.Noises"
 	emote("clearthroat", intentional = TRUE)
 
 // ............... D ..................
@@ -301,7 +363,7 @@
 	emote_type = EMOTE_VISIBLE
 /mob/living/carbon/human/verb/emote_dance()
 	set name = "Dance"
-	set category = "Emotes"
+	set category = "Emotes.Actions"
 	emote("dance", intentional = TRUE)
 
 /datum/emote/living/death
@@ -318,15 +380,16 @@
 	message = "gasps out their last breath."
 	message_monkey = "lets out a faint chimper as it collapses and stops moving..."
 	message_simple =  "falls limp."
-	stat_allowed = UNCONSCIOUS
+	stat_allowed = HARD_CRIT
+	cooldown = 15 SECONDS
 
-/datum/emote/living/deathgasp/run_emote(mob/user, params, type_override, intentional)
+/datum/emote/living/deathgasp/run_emote(mob/user, params, type_override, intentional, targeted)
 	var/mob/living/simple_animal/S = user
 	if(istype(S) && S.deathmessage)
 		message_simple = S.deathmessage
 	. = ..()
 	message_simple = initial(message_simple)
-	if(. && user.deathsound)
+	if(user.deathsound)
 		if(isliving(user))
 			var/mob/living/L = user
 			if(!L.can_speak_vocal() || L.oxyloss >= 50)
@@ -340,7 +403,7 @@
 	emote_type = EMOTE_VISIBLE
 /mob/living/carbon/human/verb/emote_drool()
 	set name = "Drool"
-	set category = "Emotes"
+	set category = "Emotes.Actions"
 	emote("drool", intentional = TRUE)
 
 /datum/emote/living/drown
@@ -363,15 +426,17 @@
 	key_third_person = "faints"
 	message = "faints."
 	emote_type = EMOTE_VISIBLE
+
 /mob/living/carbon/human/verb/emote_faint()
 	set name = "Faint"
-	set category = "Emotes"
+	set category = "Emotes.Actions"
 	emote("faint", intentional = TRUE)
-/datum/emote/living/faint/run_emote(mob/user, params, type_override, intentional)
+
+/datum/emote/living/faint/run_emote(mob/user, params, type_override, intentional, targeted)
 	. = ..()
-	if(. && iscarbon(user))
+	if(iscarbon(user))
 		var/mob/living/carbon/L = user
-		if(L.get_complex_pain() > (L.STAEND * 9))
+		if(L.getShockStage() > (GET_MOB_ATTRIBUTE_VALUE(L, STAT_ENDURANCE) * 9))
 			L.setDir(2)
 			L.SetUnconscious(200)
 		else
@@ -388,9 +453,10 @@
 	key_third_person = "frowns"
 	message = "frowns."
 	emote_type = EMOTE_VISIBLE
+
 /mob/living/carbon/human/verb/emote_frown()
 	set name = "Frown"
-	set category = "Emotes"
+	set category = "Emotes.Actions"
 	emote("frown", intentional = TRUE)
 
 /datum/emote/living/scream/firescream
@@ -408,42 +474,34 @@
 	ignore_silent = TRUE
 /mob/living/carbon/human/verb/emote_gag()
 	set name = "Gag"
-	set category = "Noises"
+	set category = "Emotes.Noises"
 	emote("gag", intentional = TRUE)
 
 /datum/emote/living/gasp
 	key = "gasp"
 	key_third_person = "gasps"
 	message = "gasps!"
+	message_muffled = "makes a muffled noise."
 	emote_type = EMOTE_AUDIBLE
-	stat_allowed = UNCONSCIOUS
+	stat_allowed = HARD_CRIT
+
 /mob/living/carbon/human/verb/emote_gasp()
 	set name = "Gasp"
-	set category = "Noises"
+	set category = "Emotes.Noises"
 	emote("gasp", intentional = TRUE)
-/datum/emote/living/gasp/can_run_emote(mob/living/user, status_check = TRUE , intentional)
-	. = ..()
-	if(. && iscarbon(user))
-		var/mob/living/carbon/C = user
-		if(C.silent || !C.can_speak_vocal())
-			message = "makes a muffled noise."
 
 /datum/emote/living/giggle
 	key = "giggle"
 	key_third_person = "giggles"
 	message = "giggles."
 	message_mime = "giggles silently!"
+	message_muffled = "makes a muffled laugh."
 	emote_type = EMOTE_AUDIBLE
+
 /mob/living/carbon/human/verb/emote_giggle()
 	set name = "Giggle"
-	set category = "Noises"
+	set category = "Emotes.Noises"
 	emote("giggle", intentional = TRUE)
-/datum/emote/living/giggle/can_run_emote(mob/living/user, status_check = TRUE , intentional)
-	. = ..()
-	if(. && iscarbon(user))
-		var/mob/living/carbon/C = user
-		if(C.silent || !C.can_speak_vocal())
-			message = "makes a muffled laugh."
 
 /datum/emote/living/glare
 	key = "glare"
@@ -453,7 +511,7 @@
 	emote_type = EMOTE_VISIBLE
 /mob/living/carbon/human/verb/emote_glare()
 	set name = "Glare"
-	set category = "Emotes"
+	set category = "Emotes.Actions"
 	emote("glare", intentional = TRUE)
 
 /datum/emote/living/grin
@@ -464,7 +522,7 @@
 
 /mob/living/carbon/human/verb/emote_grin()
 	set name = "Grin"
-	set category = "Emotes"
+	set category = "Emotes.Actions"
 	emote("grin", intentional = TRUE)
 
 /datum/emote/living/groan
@@ -474,9 +532,18 @@
 	message_muffled = "makes a muffled groan."
 	emote_type = EMOTE_AUDIBLE
 
+/datum/emote/living/attack
+	key = "attack"
+	key_third_person = "attacks"
+	message = ""
+	nomsg = TRUE
+	message_muffled = "makes a muffled groan."
+	emote_type = EMOTE_AUDIBLE
+	show_runechat = FALSE
+
 /mob/living/carbon/human/verb/emote_groan()
 	set name = "Groan"
-	set category = "Noises"
+	set category = "Emotes.Noises"
 	emote("groan", intentional = TRUE)
 
 /datum/emote/living/grimace
@@ -486,7 +553,7 @@
 	emote_type = EMOTE_VISIBLE
 /mob/living/carbon/human/verb/emote_grimace()
 	set name = "Grimace"
-	set category = "Emotes"
+	set category = "Emotes.Actions"
 	emote("grimace", intentional = TRUE)
 
 /datum/emote/living/groin
@@ -502,21 +569,42 @@
 	emote_type = EMOTE_AUDIBLE
 	only_forced_audio = TRUE
 
+/datum/emote/living/haltyellorphan
+
+	key = "haltyellorphan"
+	message = "tries to shout a convincing halt!"
+	emote_type = EMOTE_AUDIBLE
+	only_forced_audio = TRUE
+
 /datum/emote/living/hmm
 	key = "hmm"
 	key_third_person = "hmms"
 	message = "hmms."
+	message_muffled = "makes a muffled hmm."
 	emote_type = EMOTE_AUDIBLE
 /mob/living/carbon/human/verb/emote_hmm()
 	set name = "Hmm"
-	set category = "Noises"
+	set category = "Emotes.Noises"
 	emote("hmm", intentional = TRUE)
-/datum/emote/living/hmm/can_run_emote(mob/living/user, status_check = TRUE , intentional)
+
+/datum/emote/living/hop
+	key = "hop"
+	key_third_person = "hops"
+	message = "hops!"
+	hands_use_check = TRUE
+	emote_type = EMOTE_VISIBLE | EMOTE_AUDIBLE
+/mob/living/carbon/human/verb/emote_hop()
+	set name = "Hop"
+	set category = "Emotes.Actions"
+	emote("hop", intentional = TRUE)
+
+/datum/emote/living/hop/run_emote(mob/living/user, params, type_override, intentional, targeted)
 	. = ..()
-	if(. && iscarbon(user))
-		var/mob/living/carbon/C = user
-		if(C.silent || !C.can_speak_vocal())
-			message = "makes a muffled hmm."
+	animate(user, pixel_y = user.pixel_y + 4, time = 0.1 SECONDS)
+	animate(pixel_y = user.pixel_y - 4, time = 0.1 SECONDS)
+
+/datum/emote/living/hop/get_sound(mob/living/user)
+	return 'sound/items/weapons/thudswoosh.ogg'
 
 /datum/emote/living/huh
 	key = "huh"
@@ -527,7 +615,7 @@
 
 /mob/living/carbon/human/verb/emote_huh()
 	set name = "Huh"
-	set category = "Noises"
+	set category = "Emotes.Noises"
 	emote("huh", intentional = TRUE)
 
 /datum/emote/living/hum
@@ -539,7 +627,7 @@
 
 /mob/living/carbon/human/verb/emote_hum()
 	set name = "Hum"
-	set category = "Noises"
+	set category = "Emotes.Noises"
 	emote("hum", intentional = TRUE)
 
 /datum/emote/living/hug
@@ -552,8 +640,8 @@
 
 /mob/living/carbon/human/verb/emote_hug()
 	set name = "Hug"
-	set category = "Emotes"
-	emote("hug", intentional = TRUE, targetted = TRUE)
+	set category = "Emotes.Actions"
+	emote("hug", intentional = TRUE, targeted = TRUE)
 
 /datum/emote/living/hug/can_run_emote(mob/living/user, status_check = TRUE , intentional)
 	. = ..()
@@ -571,7 +659,7 @@
 		var/mob/living/carbon/human/H = target
 		// cursed is the one being hugged
 		if(HAS_TRAIT(H, TRAIT_EORA_CURSE))
-			to_chat(H, "<span class='warning'>I feel unexplicably repelled!</span>")
+			to_chat(H, "<span class='warning'>I feel inexplicably repelled!</span>")
 			H.cursed_freak_out()
 			return
 
@@ -581,12 +669,37 @@
 		return
 	if(ishuman(target))
 		var/mob/living/carbon/H = target
-		H.add_stress(/datum/stressevent/hug)
-		playsound(target.loc, pick('sound/vo/hug.ogg'), 100, FALSE, -1)
+		H.add_stress(/datum/stress_event/hug)
+		playsound(target, pick('sound/vo/hug.ogg'), 100, FALSE, -1)
 
 		if(user.mind)
 			SEND_SIGNAL(user, COMSIG_MOB_HUGGED, H)
-			GLOB.vanderlin_round_stats[STATS_HUGS_MADE]++
+			record_round_statistic(STATS_HUGS_MADE)
+
+/datum/emote/living/headpat
+	key = "headpat"
+	key_third_person = "pats"
+	message = ""
+	message_param = "pats %t on the head."
+	emote_type = EMOTE_VISIBLE
+	restraint_check = TRUE
+
+/mob/living/carbon/human/verb/emote_headpat()
+	set name = "Headpat"
+	set category = "Emotes.Actions"
+	emote("headpat", intentional = TRUE, targeted = TRUE)
+
+/datum/emote/living/headpat/adjacentaction(mob/user, mob/target)
+	. = ..()
+	if(!user || !target)
+		return
+	if(ishuman(target))
+		var/mob/living/carbon/human/H = target
+		playsound(target, pick('sound/vo/hug.ogg'), 100, FALSE, -1)
+		if(israkshari(H))
+			if(prob(10))
+				H.emote("purr")
+
 
 // ............... I ..................
 /datum/emote/living/idle
@@ -624,8 +737,8 @@
 
 /mob/living/carbon/human/verb/emote_kiss()
 	set name = "Kiss"
-	set category = "Emotes"
-	emote("kiss", intentional = TRUE, targetted = TRUE)
+	set category = "Emotes.Actions"
+	emote("kiss", intentional = TRUE, targeted = TRUE)
 
 /datum/emote/living/kiss/adjacentaction(mob/user, mob/target)
 	. = ..()
@@ -638,13 +751,17 @@
 
 		// cursed is the one being kissed
 		if(HAS_TRAIT(E, TRAIT_EORA_CURSE))
-			to_chat(E, "<span class='warning'>I feel unexplicably repelled!</span>")
+			to_chat(E, "<span class='warning'>I feel inexplicably repelled!</span>")
 			E.cursed_freak_out()
 
 		// anti pedophile logging
 		var/log_msg
 		if(E.age == AGE_CHILD)
 			log_msg = "[key_name(H)][ADMIN_FLW(H)] kissed [key_name(E)] [ADMIN_FLW(E)], a CHILD!"
+			if(H.zone_selected == BODY_ZONE_PRECISE_SKULL)
+				log_msg += " On the FOREHEAD."
+			else if(H.zone_selected == BODY_ZONE_HEAD)
+				log_msg += " On the CHEEK."
 			if(H.age == AGE_CHILD)
 				log_msg += " As a child."
 			else
@@ -658,20 +775,26 @@
 			if(H.pulling == target)
 				do_change = TRUE
 		if(do_change)
-			if(H.zone_selected == BODY_ZONE_PRECISE_MOUTH)
-				message_param = "kisses %t deeply."
-			else if(H.zone_selected == BODY_ZONE_PRECISE_EARS)
-				message_param = "kisses %t on the ear."
-				if(E.dna.species?.id == "elf")
-					if(!E.cmode)
-						to_chat(target, span_love("It tickles..."))
-			else if(H.zone_selected == BODY_ZONE_PRECISE_R_EYE || H.zone_selected == BODY_ZONE_PRECISE_L_EYE)
-				message_param = "kisses %t on the brow."
-			else
-				message_param = "kisses %t on \the [parse_zone(H.zone_selected)]."
-	playsound(target.loc, pick('sound/vo/kiss (1).ogg','sound/vo/kiss (2).ogg'), 100, FALSE, -1)
+			switch(H.zone_selected)
+				if(BODY_ZONE_PRECISE_MOUTH)
+					message_param = "kisses %t deeply."
+				if(BODY_ZONE_PRECISE_EARS)
+					message_param = "kisses %t on the ear."
+					if(E.dna?.species.id in RACES_PLAYER_ELF_ALL)
+						if(!E.cmode)
+							E.flash_fullscreen("whiteflash")
+							to_chat(target, span_love("It tickles..."))
+				if(BODY_ZONE_PRECISE_R_EYE, BODY_ZONE_PRECISE_L_EYE)
+					message_param = "kisses %t on the brow."
+				if(BODY_ZONE_PRECISE_SKULL)
+					message_param = "kisses %t on the forehead."
+				if(BODY_ZONE_HEAD)
+					message_param = "kisses %t on the cheek."
+				else
+					message_param = "kisses %t on \the [parse_zone(H.zone_selected)]."
+	playsound(target, pick('sound/vo/kiss (1).ogg','sound/vo/kiss (2).ogg'), 100, FALSE, -1)
 	if(user.mind)
-		GLOB.vanderlin_round_stats[STATS_KISSES_MADE]++
+		record_round_statistic(STATS_KISSES_MADE)
 
 // ............... L ..................
 /datum/emote/living/laugh
@@ -683,19 +806,17 @@
 	emote_type = EMOTE_AUDIBLE
 
 /datum/emote/living/laugh/can_run_emote(mob/living/user, status_check = TRUE , intentional)
-	. = ..()
-	if(. && iscarbon(user))
-		var/mob/living/carbon/C = user
-		return !C.silent
+	return ..() && user.can_speak()
 
-/datum/emote/living/laugh/run_emote(mob/user, params, type_override, intentional, targetted)
+/datum/emote/living/laugh/run_emote(mob/user, params, type_override, intentional, targeted)
 	. = ..()
-	if(. && user.mind)
-		GLOB.vanderlin_round_stats[STATS_LAUGHS_MADE]++
+	if(user.mind)
+		record_featured_stat(FEATURED_STATS_JOKESTERS, user)
+		record_round_statistic(STATS_LAUGHS_MADE)
 
 /mob/living/carbon/human/verb/emote_laugh()
 	set name = "Laugh"
-	set category = "Noises"
+	set category = "Emotes.Noises"
 	emote("laugh", intentional = TRUE)
 
 /datum/emote/living/leap
@@ -733,21 +854,17 @@
 
 	emote("meditate", intentional = TRUE)
 
-/datum/emote/living/meditate/run_emote(mob/user, params, type_override, intentional)
+/datum/emote/living/meditate/run_emote(mob/user, params, type_override, intentional, targeted)
 	if(isliving(user))
 		if(!COOLDOWN_FINISHED(user, schizohelp_cooldown))
 			to_chat(user, span_warning("I need to wait before meditating again."))
 			return
-		var/msg = input("Say your meditation:", "Voices in your head") as text|null
-		if(msg)
-			user.schizohelp(msg)
+		INVOKE_ASYNC(src, PROC_REF(async_meditate), user)
 
-/datum/emote/living/moan
-	key = "moan"
-	key_third_person = "moans"
-	message = "moans."
-	message_mime = "appears to moan!"
-	emote_type = EMOTE_AUDIBLE
+/datum/emote/living/meditate/proc/async_meditate(mob/user)
+	var/msg = input("Say your meditation:", "Voices in your head") as text|null
+	if(msg)
+		user.schizohelp(msg)
 
 // ............... N ..................
 /datum/emote/living/nod
@@ -758,7 +875,7 @@
 	emote_type = EMOTE_VISIBLE
 /mob/living/carbon/human/verb/emote_nod()
 	set name = "Nod"
-	set category = "Emotes"
+	set category = "Emotes.Actions"
 	emote("nod", intentional = TRUE)
 
 // ............... O ..................
@@ -782,8 +899,8 @@
 
 /mob/living/carbon/human/verb/emote_pinch()
 	set name = "Pinch"
-	set category = "Emotes"
-	emote("pinch", intentional = TRUE, targetted = TRUE)
+	set category = "Emotes.Actions"
+	emote("pinch", intentional = TRUE, targeted = TRUE)
 
 /datum/emote/living/point
 	key = "point"
@@ -791,7 +908,9 @@
 	message = "points."
 	message_param = "points at %t."
 	restraint_check = TRUE
-/datum/emote/living/point/run_emote(mob/user, params, type_override, intentional)
+	cooldown = 1 SECONDS
+
+/datum/emote/living/point/run_emote(mob/user, params, type_override, intentional, targeted)
 	message_param = initial(message_param) // reset
 	if(ishuman(user))
 		var/mob/living/carbon/human/H = user
@@ -802,7 +921,7 @@
 			else
 				message_param = "<span class='danger'>bumps [user.p_their()] head on the ground</span> trying to motion towards %t."
 				H.adjustOrganLoss(ORGAN_SLOT_BRAIN, 5)
-	..()
+	. = ..()
 
 /datum/emote/living/pout
 	key = "pout"
@@ -810,18 +929,48 @@
 	message = "pouts."
 	emote_type = EMOTE_AUDIBLE
 
+/datum/emote/living/preen
+	key = "preen"
+	key_third_person = "preens"
+	message = "preens their feathers."
+	emote_type = EMOTE_AUDIBLE
+	COOLDOWN_DECLARE(time_to_next_preen)
+
+
+/mob/living/carbon/human/verb/emote_preen()
+	set hidden = TRUE
+	set name = "Preen"
+	set category = "Emotes.Actions"
+	emote("preen", intentional = TRUE)
+
+/datum/emote/living/preen/can_run_emote(mob/living/user, status_check = TRUE , intentional)
+	. = ..()
+	if(!isharpy(user))
+		return FALSE
+
+/datum/emote/living/preen/run_emote(mob/user, params, type_override, intentional, targeted)
+	. = ..()
+	if(ishuman(user))
+		var/mob/living/carbon/human/H = user
+		if(!isharpy(H))
+			return
+		var/time_left = COOLDOWN_TIMELEFT(src, time_to_next_preen)
+		if(time_left)
+			to_chat(H, span_warning("I have preened my feathers recently! It has no effect on my hygiene."))
+		else
+			COOLDOWN_START(src, time_to_next_preen, HARPY_PREENING_COOLDOWN)
+			H.set_hygiene(HYGIENE_LEVEL_NORMAL)
+			if(prob(50))
+				var/preened_feather = /obj/item/natural/feather
+				new preened_feather(user.loc)
+
+
+
 /datum/emote/living/scream/painscream
 	key = "painscream"
 	message = "screams in pain!"
 	emote_type = EMOTE_AUDIBLE
 	only_forced_audio = TRUE
-
-/datum/emote/living/scream/painscream/run_emote(mob/user, params, type_override, intentional, targetted)
-	. = ..()
-	if(ishuman(user))
-		var/mob/living/carbon/human/H = user
-		if(H.has_flaw(/datum/charflaw/addiction/masochist))
-			H.sate_addiction()
 
 /datum/emote/living/scream/agony
 	key = "agony"
@@ -829,25 +978,11 @@
 	emote_type = EMOTE_AUDIBLE
 	only_forced_audio = TRUE
 
-/datum/emote/living/screan/agony/run_emote(mob/user, params, type_override, intentional, targetted)
-	. = ..()
-	if(ishuman(user))
-		var/mob/living/carbon/human/H = user
-		if(H.has_flaw(/datum/charflaw/addiction/masochist))
-			H.sate_addiction()
-
 /datum/emote/living/scream/firescream
 	key = "firescream"
 	nomsg = TRUE
 	emote_type = EMOTE_AUDIBLE
 	only_forced_audio = TRUE
-
-/datum/emote/living/scream/firescream/run_emote(mob/user, params, type_override, intentional, targetted)
-	. = ..()
-	if(ishuman(user))
-		var/mob/living/carbon/human/H = user
-		if(H.has_flaw(/datum/charflaw/addiction/masochist))
-			H.sate_addiction()
 
 /datum/emote/living/aggro
 	key = "aggro"
@@ -889,14 +1024,14 @@
 	message = "screams in rage!"
 	emote_type = EMOTE_AUDIBLE
 
-/datum/emote/living/rage/run_emote(mob/user, params, type_override, intentional, targetted)
+/datum/emote/living/rage/run_emote(mob/user, params, type_override, intentional, targeted)
 	. = ..()
-	if(. && user.mind)
-		GLOB.vanderlin_round_stats[STATS_WARCRIES]++
+	if(user.mind)
+		record_round_statistic(STATS_WARCRIES)
 
 /mob/living/carbon/human/verb/emote_rage()
 	set name = "Rage"
-	set category = "Noises"
+	set category = "Emotes.Noises"
 	emote("rage", intentional = TRUE)
 
 // ............... S ..................
@@ -906,11 +1041,13 @@
 	message = "spits on the ground."
 	message_param = "spits on %t."
 	emote_type = EMOTE_VISIBLE
+
 /mob/living/carbon/human/verb/emote_spit()
 	set name = "Spit"
-	set category = "Emotes"
-	emote("spit", intentional = TRUE, targetted = TRUE)
-/datum/emote/living/spit/run_emote(mob/user, params, type_override, intentional)
+	set category = "Emotes.Actions"
+	emote("spit", intentional = TRUE, targeted = TRUE)
+
+/datum/emote/living/spit/run_emote(mob/user, params, type_override, intentional, targeted)
 	message_param = initial(message_param) // reset
 	var/mob/living/carbon/human/H = user
 	if(ishuman(user))
@@ -919,17 +1056,18 @@
 				H.visible_message("<span class='warning'>[H] spits out [H.mouth].</span>")
 				H.dropItemToGround(H.mouth, silent = FALSE)
 			return
-	..()
+	. = ..()
+
 /datum/emote/living/spit/adjacentaction(mob/user, mob/target)
 	. = ..()
 	if(!user || !target)
 		return
 	if(isliving(target))
 		if(user.gender == MALE)
-			playsound(target.loc, pick('sound/vo/male/gen/spit.ogg','sound/vo/male/gen/spit_floor.ogg'), 100, FALSE, -1)
+			playsound(target, pick('sound/vo/male/gen/spit.ogg','sound/vo/male/gen/spit_floor.ogg'), 100, FALSE, -1)
 		else
-			playsound(target.loc, pick('sound/vo/female/gen/spit.ogg', 'sound/vo/female/gen/spit_floor.ogg'), 100, FALSE, -1)
-
+			playsound(target, pick('sound/vo/female/gen/spit.ogg', 'sound/vo/female/gen/spit_floor.ogg'), 100, FALSE, -1)
+		SEND_SIGNAL(user, COMSIG_SPAT_ON, target)
 
 /datum/emote/living/slap
 	key = "slap"
@@ -938,6 +1076,7 @@
 	message_param = "slaps %t in the face."
 	emote_type = EMOTE_VISIBLE
 	restraint_check = TRUE
+	cooldown = 3 SECONDS // to prevent endless table slamming
 
 /datum/emote/living/slap/adjacentaction(mob/user, mob/target)
 	. = ..()
@@ -957,28 +1096,33 @@
 					log_msg += " As an adult."
 				message_admins(log_msg)
 
-/datum/emote/living/slap/run_emote(mob/user, params, type_override, intentional)
+/datum/emote/living/slap/run_emote(mob/user, params, type_override, intentional, targeted)
 	message_param = initial(message_param) // reset
 	if(ishuman(user))
 		var/mob/living/carbon/human/H = user
 		if(H.zone_selected == BODY_ZONE_PRECISE_GROIN)
 			message_param = "slaps %t on the ass!"
 
-	..()
+	. = ..()
+
 /mob/living/carbon/human/verb/emote_slap()
 	set name = "Slap"
-	set category = "Emotes"
-	emote("slap", intentional = TRUE, targetted = TRUE)
+	set category = "Emotes.Actions"
+	emote("slap", intentional = TRUE, targeted = TRUE)
 
 /datum/emote/living/slap/adjacentaction(mob/user, mob/target)
 	. = ..()
 	if(!user || !target)
 		return
+	var/mob/living/carbon/human/U
+	if(ishuman(user))
+		U = user
 	if(ishuman(target))
 		var/mob/living/carbon/human/H = target
-		H.flash_fullscreen("redflash3")
+		if(!U || U.zone_selected != BODY_ZONE_PRECISE_GROIN)
+			H.flash_fullscreen("redflash3")
 		H.AdjustSleeping(-50)
-		playsound(target.loc, pick('sound/foley/slap (1).ogg','sound/foley/slap (2).ogg'), 50, FALSE, -1)
+		playsound(target, pick('sound/foley/slap (1).ogg','sound/foley/slap (2).ogg'), 50, FALSE, -1)
 
 /datum/emote/living/scream
 	key = "scream"
@@ -990,7 +1134,7 @@
 
 /mob/living/carbon/human/verb/emote_scream()
 	set name = "Scream"
-	set category = "Noises"
+	set category = "Emotes.Noises"
 	emote("scream", intentional = TRUE)
 
 /datum/emote/living/scream/can_run_emote(mob/living/user, status_check = TRUE , intentional)
@@ -1002,10 +1146,17 @@
 				to_chat(C, "<span class='warning'>I try to scream but my voice fails me.</span>")
 				. = FALSE
 
-/datum/emote/living/scream/run_emote(mob/user, params, type_override, intentional, targetted)
+/datum/emote/living/scream/run_emote(mob/user, params, type_override, intentional, targeted)
 	. = ..()
-	if(. && user.mind)
+	if(user.mind)
 		record_featured_stat(FEATURED_STATS_SCREAMERS, user)
+
+/datum/emote/living/strain
+	key = "strain"
+	message = "strains themself!"
+	emote_type = EMOTE_AUDIBLE
+	only_forced_audio = TRUE
+	show_runechat = FALSE
 
 /datum/emote/living/scowl
 	key = "scowl"
@@ -1018,9 +1169,10 @@
 	key_third_person = "shakeshead"
 	message = "shakes their head."
 	emote_type = EMOTE_VISIBLE
+
 /mob/living/carbon/human/verb/emote_shakehead()
 	set name = "Shakehead"
-	set category = "Emotes"
+	set category = "Emotes.Actions"
 	emote("shakehead", intentional = TRUE)
 
 /datum/emote/living/shiver
@@ -1030,8 +1182,19 @@
 	emote_type = EMOTE_VISIBLE
 /mob/living/carbon/human/verb/emote_shiver()
 	set name = "Shiver"
-	set category = "Emotes"
+	set category = "Emotes.Actions"
 	emote("shiver", intentional = TRUE)
+
+#define SHIVER_LOOP_DURATION (1 SECONDS)
+/datum/emote/living/shiver/run_emote(mob/living/user, params, type_override, intentional, targeted)
+	. = ..()
+
+	animate(user, pixel_w = 1, time = 0.1 SECONDS, flags = ANIMATION_RELATIVE|ANIMATION_PARALLEL)
+	for(var/i in 1 to SHIVER_LOOP_DURATION / (0.2 SECONDS)) //desired total duration divided by the iteration duration to give the necessary iteration count
+		animate(pixel_w = -2, time = 0.1 SECONDS, flags = ANIMATION_RELATIVE|ANIMATION_CONTINUE)
+		animate(pixel_w = 2, time = 0.1 SECONDS, flags = ANIMATION_RELATIVE|ANIMATION_CONTINUE)
+	animate(pixel_w = -1, time = 0.1 SECONDS, flags = ANIMATION_RELATIVE)
+#undef SHIVER_LOOP_DURATION
 
 /datum/emote/living/sigh
 	key = "sigh"
@@ -1042,7 +1205,7 @@
 
 /mob/living/carbon/human/verb/emote_sigh()
 	set name = "Sigh"
-	set category = "Noises"
+	set category = "Emotes.Noises"
 	emote("sigh", intentional = TRUE)
 
 /datum/emote/living/snore
@@ -1053,6 +1216,45 @@
 	emote_type = EMOTE_AUDIBLE
 	stat_allowed = UNCONSCIOUS
 	snd_range = -4
+
+/datum/emote/living/snap
+	key = "snap"
+	key_third_person = "snaps their fingers."
+	message = "snaps their fingers."
+	message_muffled = "snaps their fingers."
+	restraint_check = TRUE
+	emote_type = EMOTE_VISIBLE
+
+/mob/living/carbon/human/verb/emote_snap()
+	set name = "Snap"
+	set category = "Emotes.Noises"
+	emote("snap", intentional = TRUE)
+
+/datum/emote/living/snaptwice
+	key = "snaptwice"
+	key_third_person = "snaps their fingers twice."
+	message = "snaps their fingers twice."
+	message_muffled = "snaps their fingers twice."
+	restraint_check = TRUE
+	emote_type = EMOTE_VISIBLE
+
+/mob/living/carbon/human/verb/emote_snaptwice()
+	set name = "Snaptwice"
+	set category = "Emotes.Noises"
+	emote("snaptwice", intentional = TRUE)
+
+/datum/emote/living/snapthrice
+	key = "snapthrice"
+	key_third_person = "snaps their fingers thrice."
+	message = "snaps their fingers thrice."
+	message_muffled = "snaps their fingers thrice."
+	restraint_check = TRUE
+	emote_type = EMOTE_VISIBLE
+
+/mob/living/carbon/human/verb/emote_snapthrice()
+	set name = "Snapthrice"
+	set category = "Emotes.Noises"
+	emote("snapthrice", intentional = TRUE)
 
 /datum/emote/living/stare
 	key = "stare"
@@ -1084,7 +1286,7 @@
 
 /mob/living/carbon/human/verb/emote_shh()
 	set name = "Shh"
-	set category = "Noises"
+	set category = "Emotes.Noises"
 	emote("shh", intentional = TRUE)
 
 /datum/emote/living/smug
@@ -1105,7 +1307,7 @@
 	emote_type = EMOTE_VISIBLE
 /mob/living/carbon/human/verb/emote_smile()
 	set name = "Smile"
-	set category = "Emotes"
+	set category = "Emotes.Actions"
 	emote("smile", intentional = TRUE)
 
 /datum/emote/living/sneeze
@@ -1158,7 +1360,7 @@
 
 /mob/living/carbon/human/verb/emote_whimper()
 	set name = "Whimper"
-	set category = "Noises"
+	set category = "Emotes.Noises"
 	emote("whimper", intentional = TRUE)
 
 /datum/emote/living/whistle
@@ -1170,7 +1372,7 @@
 
 /mob/living/carbon/human/verb/emote_whistle()
 	set name = "Whistle"
-	set category = "Noises"
+	set category = "Emotes.Noises"
 	emote("whistle", intentional = TRUE)
 
 /datum/emote/living/wsmile
@@ -1179,18 +1381,17 @@
 	message = "smiles weakly."
 
 // ............... Z ..................
-/datum/emote/living/zombiemoan // sort of bandaid since zombie voicepacks got issues, maybe related to new pitch or who knows
+/datum/emote/living/zombiemoan
 	key = "zmoan"
 	key_third_person = "moans"
 	message = "moans."
 	emote_type = EMOTE_AUDIBLE
-/datum/emote/living/zombiemoan/can_run_emote(mob/living/user, status_check = TRUE , intentional)
-	. = ..()
-	if(user.gender == MALE)
-		playsound(user.loc, pick('sound/vo/mobs/zombie/idle (1).ogg','sound/vo/mobs/zombie/idle (2).ogg','sound/vo/mobs/zombie/idle (3).ogg'), 80, FALSE, -1)
-	else
-		playsound(user.loc, pick('sound/vo/mobs/zombie/f/idle (1).ogg','sound/vo/mobs/zombie/f/idle (2).ogg','sound/vo/mobs/zombie/f/idle (3).ogg'), 80, FALSE, -1)
+	snd_vol = 80
 
+/// The base chance for your yawn to propagate to someone else if they're on the same tile as you
+#define YAWN_PROPAGATE_CHANCE_BASE 20
+/// The amount the base chance to propagate yawns falls for each tile of distance
+#define YAWN_PROPAGATE_CHANCE_DECAY 4
 
 // ............... Y ..................
 /datum/emote/living/yawn
@@ -1198,77 +1399,51 @@
 	key_third_person = "yawns"
 	message = "yawns."
 	message_muffled = "makes a muffled yawn."
-	emote_type = EMOTE_AUDIBLE
+	emote_type = EMOTE_VISIBLE | EMOTE_AUDIBLE
+	cooldown = 5 SECONDS
+
+/datum/emote/living/yawn/run_emote(mob/user, params, type_override, intentional, targeted)
+	. = ..()
+	if(!iscarbon(user))
+		return
+
+	if(TIMER_COOLDOWN_FINISHED(user, COOLDOWN_YAWN_PROPAGATION))
+		TIMER_COOLDOWN_START(user, COOLDOWN_YAWN_PROPAGATION, cooldown * 3)
+
+	var/mob/living/carbon/carbon_user = user
+	if(carbon_user.check_obscured_slots() & HIDEFACE)
+		return // if your face is obscured, skip propagation
+
+	var/propagation_distance = user.client ? 5 : 2 // mindless mobs are less able to spread yawns
+
+	for(var/mob/living/iter_living in view(user, propagation_distance))
+		if(IS_DEAD_OR_INCAP(iter_living) || TIMER_COOLDOWN_RUNNING(iter_living, COOLDOWN_YAWN_PROPAGATION))
+			continue
+
+		var/dist_between = get_dist(user, iter_living)
+		var/recently_examined = FALSE // if you yawn just after someone looks at you, it forces them to yawn as well. Tradecraft!
+
+		if(iter_living.client)
+			var/examine_time = LAZYACCESS(iter_living.client?.recent_examines, user)
+			if(examine_time && (world.time - examine_time < YAWN_PROPAGATION_EXAMINE_WINDOW))
+				recently_examined = TRUE
+
+		if(!recently_examined && !prob(YAWN_PROPAGATE_CHANCE_BASE - (YAWN_PROPAGATE_CHANCE_DECAY * dist_between)))
+			continue
+
+		var/yawn_delay = rand(0.2 SECONDS, 0.7 SECONDS) * dist_between
+		addtimer(CALLBACK(src, PROC_REF(propagate_yawn), iter_living), yawn_delay)
+
+/// This yawn has been triggered by someone else yawning specifically, likely after a delay. Check again if they don't have the yawned recently trait
+/datum/emote/living/yawn/proc/propagate_yawn(mob/user)
+	if(!istype(user) || TIMER_COOLDOWN_RUNNING(user, COOLDOWN_YAWN_PROPAGATION))
+		return
+	user.emote("yawn")
+
+#undef YAWN_PROPAGATE_CHANCE_BASE
+#undef YAWN_PROPAGATE_CHANCE_DECAY
 
 /mob/living/carbon/human/verb/emote_yawn()
 	set name = "Yawn"
-	set category = "Noises"
+	set category = "Emotes.Noises"
 	emote("yawn", intentional = TRUE)
-
-// ............... Help ..................
-/datum/emote/living/help
-	key = "help"
-
-/datum/emote/living/help/run_emote(mob/user, params, type_override, intentional)
-/*	var/list/keys = list()
-	var/list/message = list("Available emotes, you can use them with say \"*emote\": ")
-
-	for(var/key in GLOB.emote_list)
-		for(var/datum/emote/P in GLOB.emote_list[key])
-			if(P.key in keys)
-				continue
-			if(P.can_run_emote(user, status_check = FALSE , intentional = TRUE))
-				keys += P.key
-
-	keys = sortList(keys)
-
-	for(var/emote in keys)
-		if(LAZYLEN(message) > 1)
-			message += ", [emote]"
-		else
-			message += "[emote]"
-
-	message += "."
-
-	message = jointext(message, "")
-
-	to_chat(user, message)*/
-
-/*
-/datum/emote/beep
-	key = "beep"
-	key_third_person = "beeps"
-	message = "beeps."
-	message_param = "beeps at %t."
-	sound = 'sound/blank.ogg'
-	mob_type_allowed_typecache = list(/mob/living/brain, /mob/living/silicon)
-
-/datum/emote/living/circle
-	key = "circle"
-	key_third_person = "circles"
-	restraint_check = TRUE
-
-/datum/emote/living/circle/run_emote(mob/user, params, type_override, intentional)
-	. = ..()
-	var/obj/item/circlegame/N = new(user)
-	if(user.put_in_hands(N))
-		to_chat(user, "<span class='notice'>I make a circle with your hand.</span>")
-	else
-		qdel(N)
-		to_chat(user, "<span class='warning'>I don't have any free hands to make a circle with.</span>")
-
-/datum/emote/living/slap
-	key = "slap"
-	key_third_person = "slaps"
-	restraint_check = TRUE
-
-/datum/emote/living/slap/run_emote(mob/user, params, type_override, intentional)
-	. = ..()
-	if(!.)
-		return
-	var/obj/item/slapper/N = new(user)
-	if(user.put_in_hands(N))
-		to_chat(user, "<span class='notice'>I ready your slapping hand.</span>")
-	else
-		to_chat(user, "<span class='warning'>You're incapable of slapping in your current state.</span>")
-*/

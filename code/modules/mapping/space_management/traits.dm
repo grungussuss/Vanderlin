@@ -33,8 +33,7 @@
 /datum/controller/subsystem/mapping/proc/levels_by_trait(trait)
 	. = list()
 	var/list/_z_list = z_list
-	for(var/A in _z_list)
-		var/datum/space_level/S = A
+	for(var/datum/space_level/S as anything in _z_list)
 		if (S.traits[trait])
 			. += S.z_value
 
@@ -42,8 +41,7 @@
 /datum/controller/subsystem/mapping/proc/levels_by_any_trait(list/traits)
 	. = list()
 	var/list/_z_list = z_list
-	for(var/A in _z_list)
-		var/datum/space_level/S = A
+	for(var/datum/space_level/S as anything in _z_list)
 		for (var/trait in traits)
 			if (S.traits[trait])
 				. += S.z_value
@@ -69,5 +67,5 @@
 
 // Prefer not to use this one too often
 /datum/controller/subsystem/mapping/proc/get_station_center()
-	var/station_z = levels_by_trait(ZTRAIT_STATION)[1]
+	var/station_z = levels_by_trait(ZTRAIT_TOWN)[1]
 	return locate(round(world.maxx * 0.5, 1), round(world.maxy * 0.5, 1), station_z)

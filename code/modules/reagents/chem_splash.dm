@@ -8,6 +8,7 @@
 /proc/chem_splash(turf/epicenter, affected_range = 3, list/datum/reagents/reactants = list(), extra_heat = 0, threatscale = 1, adminlog = 1)
 	if(!isturf(epicenter) || !reactants.len || threatscale <= 0)
 		return
+
 	var/has_reagents
 	var/total_reagents
 	for(var/datum/reagents/R in reactants)
@@ -25,8 +26,8 @@
 		return
 
 	//splash down, not on open spaces.
-	while(istype(epicenter, /turf/open/transparent/openspace))
-		var/turf/downcheck = get_step_multiz(epicenter, DOWN)
+	while(istype(epicenter, /turf/open/openspace))
+		var/turf/downcheck = GET_TURF_BELOW(epicenter)
 		if(downcheck)
 			epicenter = downcheck
 		else
@@ -62,8 +63,7 @@
 			for(var/turf/T in turflist)
 				if(accessible[T])
 					continue
-				for(var/thing in T.GetAtmosAdjacentTurfs(alldir = TRUE))
-					var/turf/NT = thing
+				for(var/turf/NT as anything in T.GetAtmosAdjacentTurfs(alldir = TRUE))
 					if(!(NT in accessible))
 						continue
 					if(!(get_dir(T,NT) in GLOB.cardinals))
@@ -80,8 +80,7 @@
 				T.hotspot_expose(extra_heat*2, 5)
 		if(!reactable.len) //Nothing to react with. Probably means we're in nullspace.
 			return
-		for(var/thing in reactable)
-			var/atom/A = thing
+		for(var/atom/A as anything in reactable)
 			var/distance = max(1,get_dist(A, epicenter))
 			var/fraction = 0.5/(2 ** distance) //50/25/12/6... for a 200u splash, 25/12/6/3... for a 100u, 12/6/3/1 for a 50u
 			splash_holder.reaction(A, TOUCH, fraction)

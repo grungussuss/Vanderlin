@@ -22,15 +22,15 @@
 							/obj/item/natural/stone = 23,
 							/obj/item/natural/rock = 8,
 							/obj/item/grown/log/tree/stick = 16,
-							/obj/structure/closet/dirthole/closed/loot = 3,
+							/obj/structure/closet/dirthole/closed = 3,
 							/obj/item/restraints/legcuffs/beartrap/armed/camouflage = 7,
 							/obj/structure/flora/grass/maneater/real = 0,
 							/obj/structure/flora/grass/pyroclasticflowers = 15)
 	spawnableTurfs = list(/turf/open/lava = 2,/turf/open/floor/dirt/road = 36)
-	allowed_areas = list(/area/rogue/outdoors/mountains/decap)
+	allowed_areas = list(/area/outdoors/mountains/decap)
 
 /datum/mapGeneratorModule/decaproad
 	clusterCheckFlags = CLUSTER_CHECK_DIFFERENT_ATOMS
 	allowed_turfs = list(/turf/open/floor/dirt/road)
 	spawnableAtoms = list(/obj/item/natural/stone = 23,/obj/item/natural/rock = 8,/obj/item/grown/log/tree/stick = 6)
-	allowed_areas = list(/area/rogue/outdoors/mountains/decap)
+	allowed_areas = list(/area/outdoors/mountains/decap)

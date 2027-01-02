@@ -4,6 +4,7 @@
 	icon_state = "serpcrown"
 	sellprice = VALUE_EXTREME
 	resistance_flags = FIRE_PROOF|ACID_PROOF|LAVA_PROOF|UNACIDABLE|INDESTRUCTIBLE
+	examine_highlight_type = /datum/examine_highlight/royal_court/crown
 	/// the trapped spirit inside
 	var/mob/camera/primogenitor/possessor
 	var/obj/structure/fake_machine/camera/builtInCamera = null
@@ -11,8 +12,11 @@
 	var/updating = FALSE
 
 /obj/item/clothing/head/crown/serpcrown/Destroy()
-	. = ..()
+	if(SSroguemachine.crown == src)
+		SSroguemachine.crown = null
+	QDEL_NULL(possessor)
 	QDEL_NULL(builtInCamera)
+	return ..()
 
 /obj/item/clothing/head/crown/serpcrown/Initialize()
 	. = ..()
@@ -37,16 +41,19 @@
 #define SERPCROWN_CAMERA_BUFFER 5
 
 /obj/item/clothing/head/crown/serpcrown/proc/on_equip(datum/source)
+	SIGNAL_HANDLER
 	if(ismob(loc))
 		RegisterSignal(loc, COMSIG_MOVABLE_MOVED, PROC_REF(on_wearer_move))
 		RegisterSignal(loc, COMSIG_MOB_UNEQUIPPED_ITEM, PROC_REF(on_wearer_unequip))
 
-/obj/item/clothing/head/crown/serpcrown/proc/on_wearer_unequip(datum/source)
-	if(ismob(source))
+/obj/item/clothing/head/crown/serpcrown/proc/on_wearer_unequip(datum/source, obj/item/removed)
+	SIGNAL_HANDLER
+	if(removed == src)
 		UnregisterSignal(source, list(COMSIG_MOVABLE_MOVED, COMSIG_MOB_UNEQUIPPED_ITEM))
 
-/obj/item/clothing/head/crown/serpcrown/proc/on_wearer_move(datum/source)
-	update_camera_location(loc)
+/obj/item/clothing/head/crown/serpcrown/proc/on_wearer_move(datum/source, atom/old_loc)
+	SIGNAL_HANDLER
+	update_camera_location(old_loc)
 
 /obj/item/clothing/head/crown/serpcrown/Moved(oldLoc, dir)
 	. = ..()
@@ -76,8 +83,6 @@
 
 /obj/item/clothing/head/crown/serpcrown/proc/anti_stall()
 	src.visible_message(span_warning("[src] crumbles to dust, the ashes spiriting away in the direction of the Keep."))
-	if(SSroguemachine.crown == src)
-		SSroguemachine.crown = null //Do not harddel.
 	qdel(src) //Anti-stall
 
 /obj/item/clothing/head/crown/serpcrown/surplus

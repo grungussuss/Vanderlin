@@ -4,8 +4,8 @@
 	item_state = "stomachgutter_helm"
 	smeltresult = /obj/item/ingot/iron
 	icon = 'icons/roguetown/mob/monster/rousman.dmi'
-	allowed_race = list("rousman")
-	armor = list("blunt" = 80, "slash" = 80, "stab" = 80,  "piercing" = 0, "fire" = 0, "acid" = 0)
+	allowed_race = list(SPEC_ID_ROUSMAN)
+	armor_type = /datum/armor/head/plate/rous
 	body_parts_covered = HEAD|EARS|HAIR|EYES
 	sellprice = 0
 
@@ -15,10 +15,10 @@
 	item_state = "stomachgutter_armor"
 	icon = 'icons/roguetown/mob/monster/rousman.dmi'
 	smeltresult = /obj/item/ingot/iron
-	armor = list("blunt" = 80, "slash" = 80, "stab" = 80,  "piercing" = 0, "fire" = 0, "acid" = 0)
-	allowed_race = list("rousman")
+	armor_type = /datum/armor/cuirass/rous
+	allowed_race = list(SPEC_ID_ROUSMAN)
 	body_parts_covered = CHEST|GROIN|ARMS|LEGS|VITALS
-	anvilrepair = /datum/skill/craft/armorsmithing
+	anvilrepair = /datum/attribute/skill/craft/armor_repair
 	max_integrity = 60
 	armor_class = AC_LIGHT
 	sellprice = 0
@@ -28,8 +28,63 @@
 	icon_state = "rousman_loincloth_item"
 	item_state = "rousman_loincloth"
 	icon = 'icons/roguetown/mob/monster/rousman.dmi'
-	allowed_race = list("rousman")
-	armor = list("blunt" = 30, "slash" = 30, "stab" = 30,  "piercing" = 0, "fire" = 0, "acid" = 0)
+	allowed_race = list(SPEC_ID_ROUSMAN)
+	armor_type = /datum/armor/leather/rous/bad
 	body_parts_covered = CHEST|GROIN
 	sellprice = 0
-	smeltresult = /obj/item/ash
+	smeltresult = /obj/item/fertilizer/ash
+
+/obj/item/clothing/armor/leather/advanced/rousman
+	name = "rous assassin armor"
+	icon_state = "assassin_armour"
+	item_state = "assassin_armour"
+	icon = 'icons/roguetown/mob/monster/rousman.dmi'
+	allowed_race = list(SPEC_ID_ROUSMAN)
+	sellprice = 0
+	misc_flags = CRAFTING_TEST_EXCLUDE
+
+/obj/item/clothing/head/roguehood/rousman
+	name = "rous assassin mask"
+	icon_state = "assassin_mask"
+	item_state = "assassin_mask"
+	icon = 'icons/roguetown/mob/monster/rousman.dmi'
+	allowed_race = list(SPEC_ID_ROUSMAN)
+	adjustable = CAN_CADJUST
+	prevent_crits = list(BCLASS_CUT, BCLASS_BLUNT, BCLASS_TWIST)
+	armor_type = /datum/armor/head/hood/rous
+	sellprice = 0
+	misc_flags = CRAFTING_TEST_EXCLUDE
+
+/obj/item/clothing/head/roguehood/rousman/AdjustClothes(mob/living/carbon/user)
+	. = ..()
+	item_state = icon_state
+	if(ishuman(user))
+		var/mob/living/carbon/H = user
+		H.update_inv_head()
+
+/obj/item/clothing/head/roguehood/rousman/ResetAdjust(mob/user)
+	. = ..()
+	item_state = icon_state
+	if(ishuman(user))
+		var/mob/living/carbon/H = user
+		H.update_inv_head()
+
+/obj/item/clothing/shirt/robe/rousseer
+	name = "rousman seer armour"
+	icon_state = "seer_armour"
+	item_state = "seer_armour"
+	icon = 'icons/roguetown/mob/monster/rousman.dmi'
+	icon = 'icons/roguetown/mob/monster/rousman.dmi'
+	prevent_crits = list(BCLASS_CUT, BCLASS_BLUNT, BCLASS_TWIST)
+	body_parts_covered = CHEST|GROIN|VITALS|LEGS
+	armor_type = /datum/armor/robe/rous
+	allowed_race = list(SPEC_ID_ROUSMAN)
+	misc_flags = CRAFTING_TEST_EXCLUDE
+
+/obj/item/clothing/head/roguehood/rousman/rousseer
+	name = "rousman seer hood"
+	icon_state = "seer_hood"
+	item_state = "seer_hood"
+	mob_overlay_icon = 'icons/roguetown/mob/monster/rousman.dmi'
+	armor_type = /datum/armor/head/hood/rous/bad
+	misc_flags = CRAFTING_TEST_EXCLUDE

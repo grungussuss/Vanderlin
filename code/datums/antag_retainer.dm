@@ -8,6 +8,9 @@
 	var/list/aspirants = list()
 	var/list/aspirant_supporters = list()
 	var/list/bandits = list()
+	var/list/harlequins = list()
+	var/list/overlords = list()
+	var/list/wretches = list()
 
 	var/cult_ascended = FALSE
 	var/head_rebel_decree = FALSE
@@ -15,12 +18,12 @@
 	///vampire stuff
 	var/mob/living/carbon/human/vampire_lord
 	var/king_submitted = FALSE
-	var/ascended = FALSE
+	var/vlord_ascended = FALSE
 
 
 	///delf stuff
-	var/delf_contribute = 0
-	var/delf_goal = 1
+	var/delf_ears = 0
+	var/delf_goal = 5
 
 	///bandit stuff
 	var/bandit_goal = 1
@@ -35,12 +38,12 @@
 				if(isbrain(player)) //also technically dead
 					continue
 				if(is_in_roguetown(player))
-					var/datum/antagonist/D = player.mind.has_antag_datum(/datum/antagonist/werewolf)
-					if(D && D.increase_votepwr)
+					var/datum/antagonist/D = player.mind.has_antag_datum(/datum/antagonist/werewolf, FALSE)
+					if(D && D.increase_votepwr && !D.isgoodguy)
 						wwoelf++
 						continue
-					D = player.mind.has_antag_datum(/datum/antagonist/vampire)
-					if(D && D.increase_votepwr)
+					D = player.mind.has_antag_datum(/datum/antagonist/vampire/lord)
+					if(D && D.increase_votepwr && !D.isgoodguy)
 						vampyr++
 						continue
 	if(vampyr)
@@ -58,7 +61,7 @@
 	var/lord_dead = FALSE
 	for(var/mob/living/carbon/human/H in GLOB.human_list)
 		if(H.mind)
-			if(H.job == "Monarch")
+			if(H.job == JOB_MONARCH)
 				lord_found = TRUE
 				if(H.stat == DEAD)
 					lord_dead = TRUE
@@ -71,7 +74,8 @@
 			SSticker.missing_lord_time = world.time
 		if(world.time > SSticker.missing_lord_time + 10 MINUTES)
 			SSticker.missing_lord_time = world.time
-			addomen(OMEN_NOLORD)
+			if(!SSticker.vote_started)
+				addomen(OMEN_NOLORD)
 		return FALSE
 	else
 		return TRUE

@@ -1,15 +1,15 @@
 /obj/item/natural/clay
 	name = "clay"
-	icon_state = "clay"
+	icon_state = "stone1"
 	main_material = /datum/material/clay
 
-/obj/item/natural/clay/New(loc, ...)
+/obj/item/natural/clay/Initialize(mapload)
 	main_material = pick(typesof(/datum/material/clay))
 	. = ..()
 
 /obj/item/natural/clay/set_material_information()
 	. = ..()
-	name = "[lowertext(initial(main_material.name))] clay lump"
+	name = "[LOWER_TEXT(initial(main_material.name))] clay lump"
 
 /obj/structure/pottery_lathe
 	name = "potter's lathe"
@@ -20,7 +20,7 @@
 	anchored = TRUE
 
 	rotation_structure = TRUE
-	initialize_dirs = CONN_DIR_FORWARD | CONN_DIR_FLIP | CONN_DIR_LEFT | CONN_DIR_RIGHT
+	initialize_dirs = CONN_DIR_ALL_CARDINAL
 
 	var/obj/item/natural/clay/stored_clay
 	var/datum/pottery_recipe/in_progress
@@ -30,20 +30,17 @@
 
 /obj/structure/pottery_lathe/examine(mob/user)
 	. = ..()
-	. = span_info("The speed of [src] is set to [true_rotations] RPM.")
+	. += span_info("The speed of [src] is set to [true_rotations] RPM.")
 
 /obj/structure/pottery_lathe/update_overlays()
 	. = ..()
-	if(length(overlays))
-		overlays.Cut()
-
 	if(!stored_clay)
 		return
 	var/mutable_appearance/MA = mutable_appearance(icon, "wheel-clay")
 	MA.color = initial(stored_clay.main_material.color)
-	overlays += MA
+	. += MA
 
-/obj/structure/pottery_lathe/attackby(obj/item/I, mob/user, params)
+/obj/structure/pottery_lathe/attackby(obj/item/I, mob/user, list/modifiers)
 	. = ..()
 	if(!stored_clay)
 		if(istype(I, /obj/item/natural/clay))
@@ -63,16 +60,19 @@
 	. = ..()
 	start_spinning_pottery(user)
 
-/obj/structure/pottery_lathe/attack_right(mob/user)
+/obj/structure/pottery_lathe/attack_hand_secondary(mob/user, list/modifiers)
 	. = ..()
+	if(. == SECONDARY_ATTACK_CANCEL_ATTACK_CHAIN)
+		return
 	var/choice = input(user, "Set the speed of the lathe.", src) as null|num
 	if(!choice)
-		return
+		return SECONDARY_ATTACK_CANCEL_ATTACK_CHAIN
 	true_rotations = min(abs(choice), max(1, rotations_per_minute))
 	to_chat(user, span_info("You set the speed of [src] to [true_rotations] RPM."))
+	return SECONDARY_ATTACK_CANCEL_ATTACK_CHAIN
 
 /obj/structure/pottery_lathe/proc/start_spinning_pottery(mob/user)
-	update_overlays()
+	update_appearance(UPDATE_OVERLAYS)
 	if(!stored_clay)
 		return
 
@@ -95,7 +95,7 @@
 /obj/structure/pottery_lathe/proc/choose_recipe(mob/user)
 	if(!length(recipes))
 		for(var/datum/pottery_recipe/recipe as anything in typesof(/datum/pottery_recipe))
-			if(is_abstract(recipe))
+			if(IS_ABSTRACT(recipe))
 				continue
 			recipes |= new recipe
 

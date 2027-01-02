@@ -1,8 +1,6 @@
 /obj/item/weapon
-	name = ""
-	desc = ""
-	icon_state = "sabre"
-	icon = 'icons/roguetown/weapons/32.dmi'
+	abstract_type = /obj/item/weapon
+	name = "weapon"
 	lefthand_file = 'icons/mob/inhands/weapons/rogue_lefthand.dmi'
 	righthand_file = 'icons/mob/inhands/weapons/rogue_righthand.dmi'
 	force = 15
@@ -13,18 +11,17 @@
 	sharpness = IS_SHARP
 	possible_item_intents = list(SWORD_CUT, SWORD_THRUST)
 	can_parry = TRUE
-	wlength = 45
 	sellprice = 1
 	has_inspect_verb = TRUE
-	pickup_sound = "rustle" // Sound list define strings are in code/game/sound.dm
+	pickup_sound = /datum/sound_effect/rummaging
 	parrysound = list('sound/combat/parry/parrygen.ogg')
 	drop_sound = 'sound/foley/dropsound/mace_drop.ogg'
-	anvilrepair = /datum/skill/craft/weaponsmithing
+	anvilrepair = /datum/attribute/skill/craft/weapon_repair
 	obj_flags = CAN_BE_HIT
 	blade_dulling = DULLING_BASH
 	resistance_flags = FIRE_PROOF
-	max_integrity = 200
-	wdefense = 3
+	max_integrity = INTEGRITY_STATIC_200
+	wdefense = GOOD_PARRY
 	experimental_onhip = TRUE
 	experimental_onback = TRUE
 	embedding = list(
@@ -32,34 +29,42 @@
 		"embedded_pain_multiplier" = 1,
 		"embedded_fall_chance" = 0,
 	)
-	var/initial_sl
-	var/list/possible_enhancements
-	var/renamed_name
-	var/axe_cut = 0
 	istrainable = TRUE // You can train weapon skills on a dummy with these.
+	pickpocket_difficulty = SKILL_RANK_JOURNEYMAN
+	var/axe_cut = 0
+	var/datum/special_intent/weapon_special
 
-/obj/item/weapon/Initialize()
+/obj/item/weapon/Initialize(mapload)
 	. = ..()
 	if(!destroy_message)
-		var/yea = pick("[src] is broken!", "[src] is useless!", "[src] is destroyed!")
-		destroy_message = "<span class='warning'>[yea]</span>"
+		destroy_message = span_warning("[pick("[src] is broken!", "[src] is useless!", "[src] is destroyed!")]")
+
+	if(weapon_special)
+		weapon_special = new weapon_special
+
+/obj/item/weapon/Destroy(force)
+	if(istype(weapon_special))
+		QDEL_NULL(weapon_special)
+	return ..()
 
 /obj/item/weapon/attack_hand(mob/user)
-	if(istype(user, /mob/living/carbon/human/species/werewolf)) //slop fix
-		return TRUE
-	. = ..()
+	if(is_species(user, /datum/species/werewolf)) //slop fix
+		return FALSE
 
-/obj/item/weapon/pickup(mob/user)
-	. = ..()
-	if(HAS_TRAIT(user, TRAIT_RAVOX_CURSE))
+	if(HAS_TRAIT(user, TRAIT_RAVOX_CURSE) && prob(33))
 		var/mob/living/carbon/human/H = user
 		to_chat(H, span_warning("The idea repulses me!"))
 		H.cursed_freak_out()
-		H.Paralyze(20)
-		return
+		H.Paralyze(4 SECONDS)
+		return FALSE
 
-/obj/item/weapon/get_examine_string(mob/user, thats = FALSE)
-	return "[thats? "That's ":""]<b>[get_examine_name(user)]</b>"
+	. = ..()
+
+/obj/item/weapon/examine(mob/user)
+	. = ..()
+
+	if(istype(weapon_special))
+		. += weapon_special.get_examine()
 
 /obj/item/weapon/get_dismemberment_chance(obj/item/bodypart/affecting, mob/user)
 	if(!get_sharpness() || !affecting.can_dismember(src))
@@ -96,8 +101,10 @@
 	var/probability = (nuforce * (total_dam / affecting.max_damage) - 5) //More weight given to total damage accumulated on the limb
 	if(affecting.body_zone == BODY_ZONE_HEAD) //Decapitations are harder to pull off in general
 		probability *= 0.5
+	if(user?.zone_selected in list(BODY_ZONE_PRECISE_NOSE, BODY_ZONE_PRECISE_R_EYE, BODY_ZONE_PRECISE_L_EYE, BODY_ZONE_PRECISE_EARS))
+		probability = 0
 	var/hard_dismember = HAS_TRAIT(affecting, TRAIT_HARDDISMEMBER)
-	var/easy_dismember = affecting.rotted || affecting.skeletonized || HAS_TRAIT(affecting, TRAIT_EASYDISMEMBER)
+	var/easy_dismember = HAS_TRAIT(affecting, TRAIT_ROTTEN) || affecting.skeletonized || HAS_TRAIT(affecting, TRAIT_EASYDISMEMBER)
 	if(affecting.owner)
 		if(!hard_dismember)
 			hard_dismember = HAS_TRAIT(affecting.owner, TRAIT_HARDDISMEMBER)
@@ -108,3 +115,7 @@
 	else if(easy_dismember)
 		return probability * 1.5
 	return probability
+
+/obj/item/weapon/OnCrafted(dirin, mob/user)
+	. = ..()
+	update_integrity(max_integrity)

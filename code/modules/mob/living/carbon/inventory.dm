@@ -1,28 +1,32 @@
 /mob/living/carbon/get_item_by_slot(slot_id)
 	switch(slot_id)
-		if(SLOT_WEAR_MASK)
+		if(ITEM_SLOT_MASK)
 			return wear_mask
-		if(SLOT_NECK)
+		if(ITEM_SLOT_NECK)
 			return wear_neck
-		if(SLOT_HEAD)
+		if(ITEM_SLOT_HEAD)
 			return head
-		if(SLOT_HANDCUFFED)
+		if(ITEM_SLOT_HANDCUFFED)
 			return handcuffed
-		if(SLOT_LEGCUFFED)
+		if(ITEM_SLOT_LEGCUFFED)
 			return legcuffed
-	return null
+		if(ITEM_SLOT_MOUTH)
+			return mouth
+		if(ITEM_SLOT_GLOVES)
+			return gloves
+		if(ITEM_SLOT_SHOES)
+			return shoes
+		if(ITEM_SLOT_BACK_R)
+			return backr
+		if(ITEM_SLOT_BACK_L)
+			return backl
+	return ..()
 
 /mob/living/carbon/get_slot_by_item(obj/item/looking_for)
 	if(looking_for == backr)
 		return ITEM_SLOT_BACK_R
 
 	if(looking_for == backl)
-		return ITEM_SLOT_BACK_L
-
-	if(backr && (looking_for in backr))
-		return ITEM_SLOT_BACK_R
-
-	if(backl && (looking_for in backl))
 		return ITEM_SLOT_BACK_L
 
 	if(looking_for == wear_mask)
@@ -51,60 +55,92 @@
 	return null
 
 //This is an UNSAFE proc. Use mob_can_equip() before calling this one! Or rather use equip_to_slot_if_possible() or advanced_equip_to_slot_if_possible()
-/mob/living/carbon/equip_to_slot(obj/item/I, slot, initial)
+/mob/living/carbon/equip_to_slot(obj/item/equipping, slot, initial = FALSE, redraw_mob = FALSE)
 	if(!slot)
 		return
-	if(!istype(I))
+	if(!istype(equipping))
 		return
 
-	var/index = get_held_index_of_item(I)
+	var/index = get_held_index_of_item(equipping)
 	if(index)
 		held_items[index] = null
 
-	if(I.pulledby)
-		I.pulledby.stop_pulling()
+	if(equipping.pulledby)
+		equipping.pulledby.stop_pulling()
 
-	I.screen_loc = null
+	equipping.screen_loc = null
 	if(client)
-		client.screen -= I
+		client.screen -= equipping
 	if(observers && observers.len)
-		for(var/M in observers)
-			var/mob/dead/observe = M
+		for(var/mob/dead/observe as anything in observers)
 			if(observe.client)
-				observe.client.screen -= I
-	I.forceMove(src)
-	I.layer = ABOVE_HUD_LAYER
-	I.plane = ABOVE_HUD_PLANE
-	I.appearance_flags |= NO_CLIENT_COLOR
+				observe.client.screen -= equipping
+	equipping.forceMove(src)
+	equipping.plane = ABOVE_HUD_PLANE
+	equipping.appearance_flags |= NO_CLIENT_COLOR
 	var/not_handled = FALSE
 	switch(slot)
-		if(SLOT_WEAR_MASK)
-			wear_mask = I
-			wear_mask_update(I, toggle_off = 0)
-		if(SLOT_HEAD)
-			head = I
-			head_update(I)
-		if(SLOT_NECK)
-			wear_neck = I
-			update_inv_neck(I)
-		if(SLOT_HANDCUFFED)
-			set_handcuffed(I)
+		if(ITEM_SLOT_MASK)
+			if(wear_mask)
+				return
+			wear_mask = equipping
+			wear_mask_update(equipping, toggle_off = 0)
+		if(ITEM_SLOT_HEAD)
+			if(head)
+				return
+			head = equipping
+			head_update(equipping)
+		if(ITEM_SLOT_NECK)
+			if(wear_neck)
+				return
+			wear_neck = equipping
+			update_inv_neck(equipping)
+		if(ITEM_SLOT_HANDCUFFED)
+			set_handcuffed(equipping)
 			update_handcuffed()
-		if(SLOT_LEGCUFFED)
-			legcuffed = I
+		if(ITEM_SLOT_LEGCUFFED)
+			if(legcuffed)
+				return
+			legcuffed = equipping
 			update_inv_legcuffed()
-		if(SLOT_HANDS)
-			put_in_hands(I)
+		if(ITEM_SLOT_HANDS)
+			put_in_hands(equipping)
 			update_inv_hands()
-		if(SLOT_IN_BACKPACK)
+		if(ITEM_SLOT_GLOVES)
+			if(gloves)
+				return
+			gloves = equipping
+			update_inv_gloves()
+			if(equipping.flags_inv & HIDERING)
+				update_inv_ring()
+		if(ITEM_SLOT_SHOES)
+			if(shoes)
+				return
+			shoes = equipping
+			update_inv_shoes()
+		if(ITEM_SLOT_MOUTH)
+			if(mouth)
+				return
+			mouth = equipping
+			update_inv_mouth()
+		if(ITEM_SLOT_BACK_R)
+			if(backr)
+				return
+			backr = equipping
+			update_inv_back()
+		if(ITEM_SLOT_BACK_L)
+			if(backl)
+				return
+			backl = equipping
+			update_inv_back()
+		if(ITEM_SLOT_BACKPACK)
 			not_handled = TRUE
 			if(backr)
-				if(SEND_SIGNAL(backr, COMSIG_TRY_STORAGE_INSERT, I, src, TRUE, !initial)) // If inital is true, item is from job datum and should be silent
+				if(SEND_SIGNAL(backr, COMSIG_TRY_STORAGE_INSERT, equipping, src, TRUE, !initial)) // If inital is true, item is from job datum and should be silent
 					not_handled = FALSE
 			if(backl && not_handled)
-				if(SEND_SIGNAL(backl, COMSIG_TRY_STORAGE_INSERT, I, src, TRUE, !initial)) // If inital is true, item is from job datum and should be silent
+				if(SEND_SIGNAL(backl, COMSIG_TRY_STORAGE_INSERT, equipping, src, TRUE, !initial)) // If inital is true, item is from job datum and should be silent
 					not_handled = FALSE
-
 		else
 			not_handled = TRUE
 
@@ -112,15 +148,15 @@
 	//We cannot call it for items that have not been handled as they are not yet correctly
 	//in a slot (handled further down inheritance chain, probably living/carbon/human/equip_to_slot
 	if(!not_handled)
-		I.equipped(src, slot)
+		equipping.equipped(src, slot)
 
 	if(hud_used)
-		hud_used.throw_icon?.update_icon()
-		hud_used.give_intent?.update_icon()
+		hud_used.throw_icon?.update_appearance(UPDATE_ICON_STATE)
+		hud_used.give_intent?.update_appearance(UPDATE_ICON_STATE)
 
 	return not_handled
 
-/mob/living/carbon/doUnEquip(obj/item/I, force, newloc, no_move, invdrop = TRUE, silent = FALSE)
+/mob/living/carbon/doUnEquip(obj/item/I, force, newloc, no_move, invdrop = TRUE, silent = FALSE, atom/source)
 	. = ..() //Sets the default return value to what the parent returns.
 	if(!. || !I) //We don't want to set anything to null if the parent returned 0.
 		return
@@ -175,9 +211,9 @@
 	return index && hand_bodyparts[index]
 
 //GetAllContents that is reasonable for carbons
-/mob/living/carbon/proc/get_all_gear()
-	var/list/processing_list = get_equipped_items(include_pockets = TRUE) + held_items
-	listclearnulls(processing_list) // handles empty hands
+/mob/living/proc/get_all_gear()
+	var/list/processing_list = get_equipped_items(INCLUDE_POCKETS|INCLUDE_HELD)
+	list_clear_nulls(processing_list) // handles empty hands
 	var/i = 0
 	while(i < length(processing_list))
 		var/atom/A = processing_list[++i]
@@ -194,3 +230,48 @@
 			most_expensive = atom
 			price = atom.sellprice
 	return most_expensive
+
+///Returns a list of all body_zones covered by clothing
+/mob/living/carbon/proc/get_covered_body_zones()
+	RETURN_TYPE(/list)
+	SHOULD_NOT_OVERRIDE(TRUE)
+
+	return cover_flags2body_zones(get_all_covered_flags())
+
+///Returns a bitfield of all zones covered by clothing
+/mob/living/carbon/proc/get_all_covered_flags()
+	SHOULD_NOT_OVERRIDE(TRUE)
+
+	var/covered_flags = NONE
+	for(var/obj/item/worn_item in get_equipped_items())
+		covered_flags |= worn_item.body_parts_covered
+
+	return covered_flags
+
+/mob/living/carbon/is_location_accessible(location, exluded_equipment_slots = NONE)
+	switch(location)
+		// Snowflake checks for these precise zones
+		if(BODY_ZONE_PRECISE_L_EYE, BODY_ZONE_PRECISE_R_EYE)
+			if(is_eyes_covered(~exluded_equipment_slots))
+				return FALSE
+		if(BODY_ZONE_PRECISE_MOUTH)
+			if(is_mouth_covered(~exluded_equipment_slots))
+				return FALSE
+
+	var/covered_flags = NONE
+	for(var/obj/item/worn_item in get_equipped_items())
+		if(worn_item.slot_flags & exluded_equipment_slots)
+			continue
+		covered_flags |= (worn_item.body_parts_covered & ~worn_item.body_parts_access_allowed)
+
+	// NB: we have to convert covered_flags via cover_flags2body_zones here
+	// instead of converting location via body_zones2cover_flags
+	//
+	// our coverage might look something like GROIN|LEGS, which would convert to list(BODY_ZONE_GROIN, BODY_ZONE_L_LEG, BODY_ZONE_R_LEG)
+	// so if we were checking "is BODY_ZONE_CHEST accessible", we would pass - this is correct!
+	//
+	// however, if we convert the location to body zone, we would get CHEST|GROIN
+	// then we would check (CHEST|GROIN) & (GROIN|LEGS) and return FALSE - which is incorrect, the chest is perfectly accessible!
+	// checking for ((CHEST|GROIN) & (GROIN|LEGS)) == (CHEST|GROIN) would also be incorrect,
+	// as it would imply your chest is accessible from lacking groin coverage
+	return !(location in cover_flags2body_zones(covered_flags))

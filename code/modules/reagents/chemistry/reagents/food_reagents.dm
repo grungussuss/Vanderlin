@@ -16,41 +16,77 @@
 	var/hydration_factor = 0
 	var/quality = 0	//affects mood, typically higher for mixed drinks with more complex recipes
 
-/datum/reagent/consumable/on_mob_life(mob/living/carbon/M)
+/datum/reagent/proc/apply_data_buffs(mob/living/eater)
+	var/list/buffs = data?["ingredient_buffs"]
+	if(!length(buffs))
+		return
+	for(var/datum/ingredient_buff/buff as anything in buffs)
+		buff.apply_to(eater)
+
+/datum/reagent/consumable/on_mob_metabolize(mob/living/L)
+	. = ..()
+	apply_data_buffs(L)
+
+/datum/reagent/consumable/on_mob_life(mob/living/carbon/M, efficiency)
 	if(ishuman(M))
 		var/mob/living/carbon/human/H = M
 		if(!HAS_TRAIT(H, TRAIT_NOHUNGER))
-			H.adjust_nutrition(nutriment_factor * metabolization_rate)
-			H.adjust_hydration(hydration_factor * metabolization_rate)
+			var/actual_metabolized = min(volume, metabolization_rate)
+			H.adjust_nutrition(nutriment_factor * actual_metabolized * efficiency)
+			H.adjust_hydration(hydration_factor * actual_metabolized  * efficiency)
 	return ..()
 
-/datum/reagent/consumable/reaction_mob(mob/living/M, method=TOUCH, reac_volume)
-	if (method == INGEST && ishuman(M))
-		var/mob/living/carbon/human/HM = M
+/datum/reagent/consumable/expose_mob(mob/living/exposed_mob, methods = TOUCH, reac_volume)
+	if ((methods & INGEST) && ishuman(exposed_mob))
+		var/mob/living/carbon/human/HM = exposed_mob
+
+		if(HM.culinary_preferences)
+			var/favorite_drink_type = HM.culinary_preferences[CULINARY_FAVOURITE_DRINK]
+			if(favorite_drink_type == type)
+				if(HM.add_stress(/datum/stress_event/favourite_drink))
+					to_chat(HM, span_green("Yum! My favorite drink!"))
+			else if(ispath(type, favorite_drink_type))
+				var/datum/reagent/consumable/favorite_drink_instance = favorite_drink_type
+				var/favorite_drink_name = initial(favorite_drink_instance.name)
+				if(favorite_drink_name == name)
+					if(HM.add_stress(/datum/stress_event/favourite_drink))
+						to_chat(HM, span_green("Yum! My favorite drink!"))
+
+			var/hated_drink_type = HM.culinary_preferences[CULINARY_HATED_DRINK]
+			if(hated_drink_type == type)
+				if(HM.add_stress(/datum/stress_event/hated_drink))
+					to_chat(HM, span_red("Yuck! My hated drink!"))
+			else if(ispath(type, hated_drink_type))
+				var/datum/reagent/consumable/hated_drink_instance = hated_drink_type
+				var/hated_drink_name = initial(hated_drink_instance.name)
+				if(hated_drink_name == name)
+					if(HM.add_stress(/datum/stress_event/hated_drink))
+						to_chat(HM, span_red("Yuck! My hated drink!"))
+
 		if (quality)
 			switch (quality)
 				if (DRINK_NICE)
-					M.add_stress(/datum/stressevent/wine_okay)
+					exposed_mob.add_stress(/datum/stress_event/wine_okay)
 					if (prob(25))
-						to_chat(M, span_green("Not bad."))
+						to_chat(exposed_mob, span_green("Not bad."))
 					if (HM.is_noble() || HM.is_courtier() || HM.is_yeoman())
-						M.remove_stress(/datum/stressevent/noble_bland_food)
+						exposed_mob.remove_stress(/datum/stress_event/noble_bland_food)
 				if (DRINK_GOOD)
-					M.add_stress(/datum/stressevent/wine_good)
+					exposed_mob.add_stress(/datum/stress_event/wine_good)
 					if (prob(25))
-						to_chat(M, span_green("A fine beverage."))
+						to_chat(exposed_mob, span_green("A fine beverage."))
 					if (HM.is_noble() || HM.is_courtier() || HM.is_yeoman())
-						M.remove_stress_list(list(/datum/stressevent/noble_impoverished_food, /datum/stressevent/noble_bland_food))
+						exposed_mob.remove_stress(list(/datum/stress_event/noble_impoverished_food, /datum/stress_event/noble_bland_food))
 				if (DRINK_VERYGOOD to DRINK_FANTASTIC)
 					if (HM.is_noble() || HM.is_courtier() || HM.is_yeoman())
-						M.add_stress(/datum/stressevent/wine_great)
-						M.remove_stress_list(list(/datum/stressevent/noble_desperate, /datum/stressevent/noble_impoverished_food, /datum/stressevent/noble_bland_food, /datum/stressevent/noble_bad_manners, /datum/stressevent/noble_ate_without_table))
+						exposed_mob.add_stress(/datum/stress_event/wine_great)
+						exposed_mob.remove_stress(list(/datum/stress_event/noble_desperate, /datum/stress_event/noble_impoverished_food, /datum/stress_event/noble_bland_food, /datum/stress_event/noble_bad_manners, /datum/stress_event/noble_ate_without_table))
 						if (prob(25))
-							to_chat(M, span_blue("Absolutely exquisite!"))
+							to_chat(exposed_mob, span_blue("Absolutely exquisite!"))
 					else
-						M.add_stress(/datum/stressevent/wine_good)
+						exposed_mob.add_stress(/datum/stress_event/wine_good)
 						if (prob(25))
-							to_chat(M, span_green("Complex, but good."))
+							to_chat(exposed_mob, span_green("Complex, but good."))
 	return ..()
 
 /datum/reagent/consumable/nutriment
@@ -63,13 +99,16 @@
 	var/brute_heal = 0
 	var/burn_heal = 0
 
-/datum/reagent/consumable/nutriment/on_mob_life(mob/living/carbon/M)
+/datum/reagent/consumable/nutriment/on_mob_life(mob/living/carbon/M, efficiency)
 	if(prob(50))
-		M.heal_bodypart_damage(brute_heal,burn_heal, 0)
+		M.heal_bodypart_damage(brute_heal * efficiency,burn_heal * efficiency, 0)
 		. = 1
 	..()
 
 /datum/reagent/consumable/nutriment/on_new(list/supplied_data)
+	. = ..()
+	if(!data)
+		return
 	// taste data can sometimes be ("salt" = 3, "chips" = 1)
 	// and we want it to be in the form ("salt" = 0.75, "chips" = 0.25)
 	// which is called "normalizing"
@@ -78,30 +117,37 @@
 
 	// if data isn't an associative list, this has some WEIRD side effects
 	// TODO probably check for assoc list?
-
-	data = counterlist_normalise(supplied_data)
+	for(var/list/list_data in supplied_data)
+		supplied_data[list_data] = counterlist_normalise(list_data)
 
 /datum/reagent/consumable/nutriment/on_merge(list/newdata, newvolume)
-	if(!islist(newdata) || !newdata.len)
+	. = ..()
+	if(!islist(newdata))
+		return
+	if(!islist(newdata["tastes"]) || !length(newdata["tastes"]))
 		return
 
 	// data for nutriment is one or more (flavour -> ratio)
 	// where all the ratio values adds up to 1
 
 	var/list/taste_amounts = list()
-	if(data)
-		taste_amounts = data.Copy()
+	var/list/taste_data = data?["tastes"]
+	if(taste_data)
+		taste_amounts = taste_data.Copy()
 
 	counterlist_scale(taste_amounts, volume)
 
-	var/list/other_taste_amounts = newdata.Copy()
+	var/list/new_taste_data = newdata["tastes"]
+	var/list/other_taste_amounts = new_taste_data.Copy()
+
 	counterlist_scale(other_taste_amounts, newvolume)
-
 	counterlist_combine(taste_amounts, other_taste_amounts)
-
 	counterlist_normalise(taste_amounts)
+	LAZYSET(data, "tastes", taste_amounts)
 
-	data = taste_amounts
+/datum/reagent/consumable/nutriment/get_taste_description(mob/living/taster)
+	var/list/possible_tastes = LAZYACCESS(data, "tastes")
+	return possible_tastes || ..()
 
 /datum/reagent/consumable/nutriment/vitamin
 	name = "Vitamin"
@@ -110,10 +156,25 @@
 	brute_heal = 1
 	burn_heal = 1
 
-/datum/reagent/consumable/nutriment/vitamin/on_mob_life(mob/living/carbon/M)
-	if(M.satiety < 600)
-		M.satiety += 30
+/datum/reagent/consumable/nutriment/vitamin/on_mob_life(mob/living/carbon/affected_mob, delta_time)
 	. = ..()
+	if(affected_mob.satiety < MAX_SATIETY)
+		affected_mob.satiety += 15 * delta_time
+
+/datum/reagent/consumable/nutriment/bone_marrow
+	name = "Bone Marrow"
+	description = "Marrow straight from the source."
+
+	brute_heal = 1
+	burn_heal = 1
+
+/datum/reagent/consumable/nutriment/bone_marrow/on_mob_metabolize(mob/living/L)
+	. = ..()
+	L.add_chem_effect(CE_BLOODRESTORE, 4, "[type]")
+
+/datum/reagent/consumable/nutriment/bone_marrow/on_mob_end_metabolize(mob/living/L)
+	. = ..()
+	L.remove_chem_effect(CE_BLOODRESTORE, "[type]")
 
 /datum/reagent/consumable/sugar
 	name = "Sugar"
@@ -139,10 +200,11 @@
 /datum/reagent/consumable/sugar/molasses
 	name ="Molasses"
 	color = "#835c5c"
+	price_per_unit = 0.175
 
 /datum/reagent/consumable/sodiumchloride
-	name = "Table Salt"
-	description = "A salt made of sodium chloride. Commonly used to season food."
+	name = "Sea Salt"
+	description = "Commonly used to season food."
 	reagent_state = SOLID
 	color = "#FFFFFF" // rgb: 255,255,255
 	taste_description = "salt"
@@ -161,6 +223,11 @@
 	// no color (ie, black)
 	taste_description = "pepper"
 
+/datum/reagent/consumable/ollie_oil
+	name = "Ollie Oil"
+	description = "Vanderlin's preferred way to consume its ollies."
+	color = "#555f41"
+	taste_description = "peppery oil"
 
 /datum/reagent/drug/mushroomhallucinogen
 	name = "Mushroom Hallucinogen"
@@ -169,25 +236,25 @@
 	metabolization_rate = 0.2 * REAGENTS_METABOLISM
 	taste_description = "mushroom"
 
-/datum/reagent/drug/mushroomhallucinogen/on_mob_life(mob/living/carbon/M)
+/datum/reagent/drug/mushroomhallucinogen/on_mob_life(mob/living/carbon/M, efficiency)
 	if(!M.slurring)
 		M.slurring = 1
 	switch(current_cycle)
 		if(1 to 5)
-			M.Dizzy(5)
-			M.set_drugginess(30)
+			M.set_dizzy(10 SECONDS * efficiency)
+			M.set_drugginess(30 SECONDS * efficiency)
 			if(prob(10))
 				M.emote(pick("twitch","giggle"))
 		if(5 to 10)
-			M.Jitter(10)
-			M.Dizzy(10)
-			M.set_drugginess(35)
+			M.adjust_jitter(10 SECONDS * efficiency)
+			M.set_dizzy(20 SECONDS * efficiency)
+			M.set_drugginess(35 SECONDS * efficiency)
 			if(prob(20))
 				M.emote(pick("twitch","giggle"))
 		if (10 to INFINITY)
-			M.Jitter(20)
-			M.Dizzy(20)
-			M.set_drugginess(40)
+			M.adjust_jitter(20 SECONDS * efficiency)
+			M.set_dizzy(30 SECONDS * efficiency)
+			M.set_drugginess(40 SECONDS * efficiency)
 			if(prob(30))
 				M.emote(pick("twitch","giggle"))
 	..()
@@ -201,17 +268,17 @@
 
 /datum/reagent/consumable/honey
 	name = "Honey"
-	description = "Sweet sweet honey that decays into sugar. Has antibacterial and natural healing properties."
+	description = "Sweet, sweet honey that decays into sugar. Has antibacterial and natural healing properties."
 	color = "#d3a308"
 	nutriment_factor = 15 * REAGENTS_METABOLISM
 	metabolization_rate = 1 * REAGENTS_METABOLISM
 	taste_description = "sweetness"
 
-/datum/reagent/consumable/honey/on_mob_life(mob/living/carbon/M)
+/datum/reagent/consumable/honey/on_mob_life(mob/living/carbon/M, efficiency)
 	M.reagents.add_reagent(/datum/reagent/consumable/sugar,3)
 	if(prob(55))
-		M.adjustBruteLoss(-1*REM, 0)
-		M.adjustFireLoss(-1*REM, 0)
-		M.adjustOxyLoss(-1*REM, 0)
-		M.adjustToxLoss(-1*REM, 0)
+		M.adjustBruteLoss(-1*REM * efficiency, 0)
+		M.adjustFireLoss(-1*REM * efficiency, 0)
+		M.adjustOxyLoss(-1*REM * efficiency, 0)
+		M.adjustToxLoss(-1*REM * efficiency, 0)
 	..()

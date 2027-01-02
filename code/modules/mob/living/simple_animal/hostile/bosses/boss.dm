@@ -1,4 +1,5 @@
 /mob/living/simple_animal/hostile/boss
+	abstract_type = /mob/living/simple_animal/hostile/boss
 	name = "A Perfectly Generic Boss Placeholder"
 	desc = ""
 	robust_searching = 1
@@ -31,8 +32,7 @@
 /mob/living/simple_animal/hostile/boss/Destroy()
 	qdel(atb)
 	atb = null
-	for(var/ab in boss_abilities)
-		var/datum/action/boss/AB = ab
+	for(var/datum/action/boss/AB as anything in boss_abilities)
 		AB.boss = null
 		AB.Remove(src)
 		qdel(AB)
@@ -51,7 +51,7 @@
 	var/needs_target = TRUE //Does the boss need to have a target? (Only matters for the AI)
 	var/say_when_triggered = "" //What does the boss Say() when the ability triggers?
 
-/datum/action/boss/Trigger()
+/datum/action/boss/Trigger(trigger_flags)
 	. = ..()
 	if(.)
 		if(!istype(boss, boss_type))
@@ -97,8 +97,7 @@
 	if(!L)
 		return 0
 	abilities = L
-	for(var/ab in abilities)
-		var/datum/action/boss/AB = ab
+	for(var/datum/action/boss/AB as anything in abilities)
 		if(AB.boss_cost > highest_cost)
 			highest_cost = AB.boss_cost
 
@@ -125,8 +124,7 @@
 			return //Let's save our points for a better ability (unless we're at max points, in which case we can't save anymore!)
 		if(!boss.client)
 			abilities = shuffle(abilities)
-			for(var/ab in abilities)
-				var/datum/action/boss/AB = ab
+			for(var/datum/action/boss/AB as anything in abilities)
 				if(prob(AB.usage_probability) && AB.Trigger())
 					break
 

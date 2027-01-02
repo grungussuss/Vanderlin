@@ -24,12 +24,26 @@
 		_A.mouse_opacity = initial(_A.mouse_opacity)
 	if(drop_all_on_destroy)
 		do_quick_empty()
-	for(var/i in slaves)
-		var/datum/component/storage/slave = i
+	for(var/datum/component/storage/slave as anything in slaves)
 		slave.change_master(null)
 	QDEL_LIST(_contents_limbo)
 	_user_limbo = null
 	return ..()
+
+/datum/component/storage/concrete/dump_harddel_info()
+	if(harddel_deets_dumped)
+		return
+	harddel_deets_dumped = TRUE
+	. = list()
+	if(parent)
+		. += "Parent's Type: [parent.type]"
+	if(master)
+		. += "Master's Type [master.type]"
+	for(var/datum/component/storage/S as anything in slaves)
+		. += "Slave Type: [S.type]"
+	if(is_using)
+		. += "WAS BEING USED [is_using]"
+	return .
 
 /datum/component/storage/concrete/master()
 	return src
@@ -51,8 +65,7 @@
 	if(!isatom(parent))
 		return COMPONENT_INCOMPATIBLE
 	if(transfer_contents_on_component_transfer)
-		for(var/i in _contents_limbo)
-			var/atom/movable/AM = i
+		for(var/atom/movable/AM as anything in _contents_limbo)
 			AM.forceMove(parent)
 		_contents_limbo = null
 	if(_user_limbo)
@@ -69,8 +82,7 @@
 
 /datum/component/storage/concrete/refresh_mob_views()
 	. = ..()
-	for(var/i in slaves)
-		var/datum/component/storage/slave = i
+	for(var/datum/component/storage/slave as anything in slaves)
 		slave.refresh_mob_views()
 
 /datum/component/storage/concrete/proc/on_slave_link(datum/component/storage/S)
@@ -95,8 +107,7 @@
 
 /datum/component/storage/concrete/can_see_contents()
 	. = ..()
-	for(var/i in slaves)
-		var/datum/component/storage/slave = i
+	for(var/datum/component/storage/slave as anything in slaves)
 		. |= slave.can_see_contents()
 
 //Resets screen loc and other vars of something being removed from storage.
@@ -131,7 +142,7 @@
 	refresh_mob_views()
 	if(isobj(parent))
 		var/obj/O = parent
-		O.update_icon()
+		O.update_appearance()
 	return TRUE
 
 /datum/component/storage/concrete/proc/slave_can_insert_object(datum/component/storage/slave, obj/item/I, stop_messages = FALSE, mob/M)
@@ -170,14 +181,13 @@
 	refresh_mob_views()
 	I.mouse_opacity = MOUSE_OPACITY_OPAQUE //So you can click on the area around the item to equip it, instead of having to pixel hunt
 	if(ismovable(parent))
-		if(ismob(parent:loc))
-			parent:loc:encumbrance_to_speed()
+		if(isliving(parent:loc))
+			parent:loc:update_carry_weight()
 	if(M)
 		if(M.client && M.active_storage != src)
 			M.client.screen -= I
 		if(M.observers && M.observers.len)
-			for(var/i in M.observers)
-				var/mob/dead/observe = i
+			for(var/mob/dead/observe as anything in M.observers)
 				if(observe.client && observe.active_storage != src)
 					observe.client.screen -= I
 		if(!remote)
@@ -190,7 +200,6 @@
 /datum/component/storage/concrete/update_icon()
 	if(isobj(parent))
 		var/obj/O = parent
-		O.update_icon()
-	for(var/i in slaves)
-		var/datum/component/storage/slave = i
+		O.update_appearance()
+	for(var/datum/component/storage/slave as anything in slaves)
 		slave.update_icon()

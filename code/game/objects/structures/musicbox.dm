@@ -59,9 +59,9 @@
 	mid_length = 4 MINUTES
 	volume = 70
 	extra_range = 8
-	falloff = 0
+	falloff_exponent = 0
 	persistent_loop = TRUE
-	var/stress2give = /datum/stressevent/music
+	var/stress2give = /datum/stress_event/music
 	channel = CHANNEL_JUKEBOX
 
 /datum/looping_sound/musloop/on_hear_sound(mob/M)
@@ -73,12 +73,12 @@
 
 /obj/structure/fake_machine/musicbox
 	name = "wax music device"
-	desc = "A marvelous device invented to record sermons. Aleksandar Gemrald Sparks invented this machine to discover prophecies of Psydon's return but failed. It now brings us strange music from another realm."
+	desc = "A marvelous device created by Heartfelts artificers before its fall, it plays a variety of songs from across Faience, as if their performers were within the same room."
 	icon = 'icons/roguetown/misc/machines.dmi'
 	icon_state = "music0"
 	density = TRUE
 	anchored = TRUE
-	max_integrity = 0
+	resistance_flags = INDESTRUCTIBLE
 	rattle_sound = 'sound/misc/machineno.ogg'
 	unlock_sound = 'sound/misc/beep.ogg'
 	lock_sound = 'sound/misc/beep.ogg'
@@ -100,7 +100,8 @@
 	. = ..()
 	qdel(soundloop)
 
-/obj/structure/fake_machine/musicbox/update_icon()
+/obj/structure/fake_machine/musicbox/update_icon_state()
+	. = ..()
 	icon_state = "music[playing]"
 
 /obj/structure/fake_machine/musicbox/examine(mob/user)
@@ -108,7 +109,7 @@
 	. += "Volume: [curvol]/100"
 	if(lock_check(TRUE))
 		. += span_info("It's [locked() ? "locked" : "unlocked"].")
-		. += span_info("It's keyhole has [access2string()] etched next to it.")
+		. += span_info("Its keyhole has [access2string()] etched next to it.")
 
 /obj/structure/fake_machine/musicbox/proc/toggle_music()
 	if(!playing)
@@ -122,12 +123,12 @@
 	soundloop.cursound = null
 	soundloop.volume = curvol
 	soundloop.start()
-	update_icon()
+	update_appearance(UPDATE_ICON_STATE)
 
 /obj/structure/fake_machine/musicbox/proc/stop_playing()
 	playing = FALSE
 	soundloop.stop()
-	update_icon()
+	update_appearance(UPDATE_ICON_STATE)
 
 /obj/structure/fake_machine/musicbox/attack_hand(mob/user)
 	. = ..()
@@ -148,14 +149,14 @@
 		to_chat(user, span_info("I change my mind..."))
 		return
 	user.visible_message(span_info("[user] presses a button on \the [src]."),span_info("I press a button on \the [src]."))
-	playsound(loc, pick('sound/misc/keyboard_select (1).ogg','sound/misc/keyboard_select (2).ogg','sound/misc/keyboard_select (3).ogg','sound/misc/keyboard_select (4).ogg'), 100, FALSE, -1)
+	playsound(src, pick('sound/misc/keyboard_select (1).ogg','sound/misc/keyboard_select (2).ogg','sound/misc/keyboard_select (3).ogg','sound/misc/keyboard_select (4).ogg'), 100, FALSE, -1)
 
 	if(button_selection=="Stop/Start")
 		toggle_music()
 
 	if(button_selection=="Change Song")
 		var/songlists_selection = input(user, "Which song list?", "\The [src]") as null | anything in list("CHILL"=MUSIC_TAVCAT_CHILL, "FUCK"=MUSIC_TAVCAT_FUCK, "PARTY"=MUSIC_TAVCAT_PARTY, "SCUM"=MUSIC_TAVCAT_SCUM, "DAMN"=MUSIC_TAVCAT_DAMN, "MISC"=MUSIC_TAVCAT_MISC)
-		playsound(loc, pick('sound/misc/keyboard_select (1).ogg','sound/misc/keyboard_select (2).ogg','sound/misc/keyboard_select (3).ogg','sound/misc/keyboard_select (4).ogg'), 100, FALSE, -1)
+		playsound(src, pick('sound/misc/keyboard_select (1).ogg','sound/misc/keyboard_select (2).ogg','sound/misc/keyboard_select (3).ogg','sound/misc/keyboard_select (4).ogg'), 100, FALSE, -1)
 		user.visible_message(span_info("[user] presses a button on \the [src]."),span_info("I press a button on \the [src]."))
 		var/chosen_songlists_selection = null
 		if(songlists_selection=="CHILL")
@@ -176,7 +177,7 @@
 		if(!song_selection)
 			to_chat(user, span_info("I change my mind..."))
 			return
-		playsound(loc, pick('sound/misc/keyboard_select (1).ogg','sound/misc/keyboard_select (2).ogg','sound/misc/keyboard_select (3).ogg','sound/misc/keyboard_select (4).ogg'), 100, FALSE, -1)
+		playsound(src, pick('sound/misc/keyboard_select (1).ogg','sound/misc/keyboard_select (2).ogg','sound/misc/keyboard_select (3).ogg','sound/misc/keyboard_select (4).ogg'), 100, FALSE, -1)
 		user.visible_message(span_info("[user] presses a button on \the [src]."),span_info("I press a button on \the [src]."))
 		curfile = chosen_songlists_selection[song_selection]
 		stop_playing()
@@ -189,7 +190,7 @@
 		if(!volume_selection)
 			to_chat(user, span_info("I change my mind..."))
 			return
-		playsound(loc, pick('sound/misc/keyboard_select (1).ogg','sound/misc/keyboard_select (2).ogg','sound/misc/keyboard_select (3).ogg','sound/misc/keyboard_select (4).ogg'), 100, FALSE, -1)
+		playsound(src, pick('sound/misc/keyboard_select (1).ogg','sound/misc/keyboard_select (2).ogg','sound/misc/keyboard_select (3).ogg','sound/misc/keyboard_select (4).ogg'), 100, FALSE, -1)
 		user.visible_message(span_info("[user] presses a button on \the [src]."),span_info("I press a button on \the [src]."))
 		volume_selection = clamp(volume_selection, 1, 100)
 		if(curvol<volume_selection)
@@ -197,7 +198,7 @@
 		else
 			to_chat(user, span_info("I make \the [src] quieter."))
 		curvol = volume_selection
-		playsound(loc, 'sound/misc/beep.ogg', 100, FALSE, -1)
+		playsound(src, 'sound/misc/beep.ogg', 100, FALSE, -1)
 		stop_playing()
 		start_playing()
 
@@ -219,4 +220,11 @@
 /obj/structure/fake_machine/musicbox/tavern/Initialize()
 	. = ..()
 	soundloop.extra_range = 12
-	soundloop.falloff = 6
+	soundloop.falloff_exponent = 6
+
+#undef MUSIC_TAVCAT_CHILL
+#undef MUSIC_TAVCAT_FUCK
+#undef MUSIC_TAVCAT_PARTY
+#undef MUSIC_TAVCAT_SCUM
+#undef MUSIC_TAVCAT_DAMN
+#undef MUSIC_TAVCAT_MISC

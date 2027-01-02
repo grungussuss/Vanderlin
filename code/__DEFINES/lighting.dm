@@ -65,7 +65,7 @@
 ///slightly desaturated bright yellow.
 #define LIGHT_COLOR_HOLY_MAGIC	"#FFF743"
 /// deep crimson
-#define LIGHT_COLOR_BLOOD_MAGIC	"#D00000"
+#define LIGHT_COLOR_BLOOD_MAGIC	"#802121"
 
 //These ones aren't a direct colour like the ones above, because nothing would fit
 /// Warm orange color, leaning strongly towards yellow. rgb(250, 160, 25)
@@ -85,13 +85,25 @@
 #define LIGHT_RANGE_FIRE		3
 
 #define LIGHTING_PLANE_ALPHA_VISIBLE 255
-#define LIGHTING_PLANE_ALPHA_LESSER_NV_TRAIT 236
-#define LIGHTING_PLANE_ALPHA_NV_TRAIT 222
-#define LIGHTING_PLANE_ALPHA_DARKVISION 220
-#define LIGHTING_PLANE_ALPHA_MOSTLY_VISIBLE 192
-/// For lighting alpha, small amounts lead to big changes. even at 128 its hard to figure out what is dark and what is light, at 64 you almost can't even tell.
-#define LIGHTING_PLANE_ALPHA_MOSTLY_INVISIBLE 128
+#define LIGHTING_PLANE_ALPHA_HALF_ELVEN_EYES 236
+#define LIGHTING_PLANE_ALPHA_ELVEN_EYES 222
+#define LIGHTING_PLANE_ALPHA_BESTIALSENSE 215
+#define LIGHTING_PLANE_ALPHA_DARKVISION 192
+/// For lighting alpha, small amounts lead to big changes. even at 128 it's hard to figure out what is dark and what is light, at 64 you almost can't even tell.
+#define LIGHTING_PLANE_ALPHA_PERFECT_DARKVISION 128
+#define LIGHTING_PLANE_ALPHA_NOCSHADES 64
 #define LIGHTING_PLANE_ALPHA_INVISIBLE 0
+
+#define LIGHTING_NV_EYES_TIER_1 LIGHTING_PLANE_ALPHA_DARKVISION
+#define LIGHTING_NV_EYES_TIER_2 LIGHTING_PLANE_ALPHA_PERFECT_DARKVISION
+#define LIGHTING_NV_EYES_TIER_3 LIGHTING_PLANE_ALPHA_INVISIBLE
+
+#define SEE_IN_DARK_DEFAULT_EYES 4
+#define SEE_IN_DARK_HALF_ELVEN_EYES 6
+#define SEE_IN_DARK_ELVEN_EYES 7
+#define SEE_IN_DARK_DARKVISION 8
+#define SEE_IN_DARK_XRAY_VISION 10
+#define SEE_IN_DARK_NOC_SHADES 12
 
 //lighting area defines
 /// dynamic lighting disabled (area stays at full brightness)
@@ -115,20 +127,33 @@
 #define FLASH_LIGHT_POWER 3
 #define FLASH_LIGHT_RANGE 3.8
 
-#define EMISSIVE_BLOCK_GENERIC 1
+// Emissive blocking.
+/// Uses vis_overlays to leverage caching so that very few new items need to be made for the overlay. For anything that doesn't change outline or opaque area much or at all.
+#define EMISSIVE_BLOCK_GENERIC 0
 /// Uses a dedicated render_target object to copy the entire appearance in real time to the blocking layer. For things that can change in appearance a lot from the base state, like humans.
-#define EMISSIVE_BLOCK_UNIQUE 2
+#define EMISSIVE_BLOCK_UNIQUE 1
+/// Don't block any emissives. Useful for things like, pieces of paper?
+#define EMISSIVE_BLOCK_NONE 2
 
-/// The color applied to all emissive overlays.
-#define EMISSIVE_COLOR "#FFFFFF"
-/// The color applied to all emissive blockers. Is meant to be the exact opposite of the EMMISIVE_COLOR
-#define EM_BLOCK_COLOR "#000000"
-/// A set of appearance flags applied to all emissive and emissive blocker overlays.
-#define EMISSIVE_APPEARANCE_FLAGS (KEEP_APART|KEEP_TOGETHER|RESET_COLOR|RESET_TRANSFORM)
+#define _EMISSIVE_COLOR(val) list(0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,1, val,val,val,0)
+/// The color matrix applied to all emissive overlays. Should be solely dependent on alpha and not have RGB overlap with [EM_BLOCK_COLOR].
+#define EMISSIVE_COLOR _EMISSIVE_COLOR(1)
+/// A globaly cached version of [EMISSIVE_COLOR] for quick access.
+GLOBAL_LIST_INIT(emissive_color, EMISSIVE_COLOR)
+
+#define _EM_BLOCK_COLOR(val) list(0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,val, 0,0,0,0)
+/// The color matrix applied to all emissive blockers. Should be solely dependent on alpha and not have RGB overlap with [EMISSIVE_COLOR].
+#define EM_BLOCK_COLOR _EM_BLOCK_COLOR(1)
+/// A globaly cached version of [EM_BLOCK_COLOR] for quick access.
+GLOBAL_LIST_INIT(em_block_color, EM_BLOCK_COLOR)
+
 /// The color matrix used to mask out emissive blockers on the emissive plane. Alpha should default to zero, be solely dependent on the RGB value of [EMISSIVE_COLOR], and be independant of the RGB value of [EM_BLOCK_COLOR].
 #define EM_MASK_MATRIX list(0,0,0,1/3, 0,0,0,1/3, 0,0,0,1/3, 0,0,0,0, 1,1,1,0)
 /// A globaly cached version of [EM_MASK_MATRIX] for quick access.
 GLOBAL_LIST_INIT(em_mask_matrix, EM_MASK_MATRIX)
+
+/// KEEP_APART to prevent parent hooking, KEEP_TOGETHER for children, and we reset the color of our parent so emissives get proper coloring based on [EMISSIVE_COLOR]
+#define EMISSIVE_APPEARANCE_FLAGS (KEEP_APART|KEEP_TOGETHER|RESET_COLOR)
 
 /// Returns the red part of a #RRGGBB hex sequence as number
 #define GETREDPART(hexa) hex2num(copytext(hexa, 2, 4))
@@ -148,3 +173,9 @@ GLOBAL_LIST_INIT(em_mask_matrix, EM_MASK_MATRIX)
 #define MOVABLE_LIGHT 2
 
 #define LIGHT_ATTACHED (1<<0)
+
+/// What counts as being able to see in the dark
+#define LIGHTING_NIGHTVISION_THRESHOLD 7
+
+/// The amount of lumcount on a tile for it to be considered dark (used to determine reading)
+#define LIGHTING_TILE_IS_DARK 0.2

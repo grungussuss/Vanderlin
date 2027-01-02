@@ -4,6 +4,9 @@ SUBSYSTEM_DEF(pollution)
 	flags = SS_BACKGROUND
 	runlevels = RUNLEVEL_GAME | RUNLEVEL_POSTGAME
 	wait = 2 SECONDS
+
+	theatrical_msg = "Covering nose..."
+
 	/// Currently active pollution
 	var/list/active_pollution = list()
 	/// All pollution in the world
@@ -20,16 +23,15 @@ SUBSYSTEM_DEF(pollution)
 	var/list/singletons = list()
 
 /datum/controller/subsystem/pollution/stat_entry(msg)
-	msg += "|AT:[active_pollution.len]|P:[all_polution.len]"
+	msg = "|AT:[length(active_pollution)]|P:[length(all_polution)]"
 	return ..()
 
 /datum/controller/subsystem/pollution/Initialize()
 	//Initialize singletons
-	for(var/type in subtypesof(/datum/pollutant))
-		var/datum/pollutant/pollutant_cast = type
-		if(!length(pollutant_cast::name))
+	for(var/datum/pollutant/pollutant_cast as anything in subtypesof(/datum/pollutant))
+		if(!initial(pollutant_cast.name))
 			continue
-		singletons[type] = new type()
+		singletons[pollutant_cast] = new pollutant_cast()
 	return ..()
 
 /datum/controller/subsystem/pollution/fire(resumed = FALSE)
@@ -43,10 +45,10 @@ SUBSYSTEM_DEF(pollution)
 			current_run_cache.len--
 			processed_this_run[pollution] = TRUE
 			pollution.process_cell()
-			if(TICK_CHECK_LOW)
-				return
+			// if(TICK_CHECK)
+			// 	return
 		dissapation_ticker++
-		if(dissapation_ticker >= TICKS_TO_DISSIPATE * 4)
+		if(dissapation_ticker >= TICKS_TO_DISSIPATE)
 			pollution_task = POLLUTION_TASK_DISSIPATE
 			dissapation_ticker = 0
 			current_run_cache = all_polution.Copy()
@@ -55,6 +57,6 @@ SUBSYSTEM_DEF(pollution)
 			var/datum/pollution/pollution = current_run_cache[current_run_cache.len]
 			current_run_cache.len--
 			pollution.scrub_amount(POLLUTION_HEIGHT_DIVISOR, FALSE, TRUE)
-			if(TICK_CHECK_LOW)
+			if(TICK_CHECK)
 				return
 		pollution_task = POLLUTION_TASK_PROCESS

@@ -61,13 +61,13 @@ GLOBAL_LIST_EMPTY(buildmode_appearance_cache)
 	buttons = list()
 	li_cb = CALLBACK(src, PROC_REF(post_login))
 	holder.player_details.post_login_callbacks += li_cb
-	create_buttons()
+	create_buttons(c)
 	holder.screen += buttons
 	holder.click_intercept = src
 	mode.enter_mode(src)
 	current_category = BM_CATEGORY_TURF
 	open_item_browser()
-	RegisterSignal(holder.mob, COMSIG_MOUSE_ENTERED, PROC_REF(on_mouse_moved))
+	RegisterSignal(holder.mob, COMSIG_MOB_MOUSE_ENTERED, PROC_REF(on_mouse_moved))
 	RegisterSignal(holder.mob, COMSIG_ATOM_MOUSE_ENTERED, PROC_REF(on_mouse_moved_pre))
 
 /**
@@ -82,7 +82,7 @@ GLOBAL_LIST_EMPTY(buildmode_appearance_cache)
 		item_browser.close()
 		item_browser = null
 	if(holder?.mob)
-		UnregisterSignal(holder.mob, COMSIG_MOUSE_ENTERED)
+		UnregisterSignal(holder.mob, COMSIG_MOB_MOUSE_ENTERED)
 		UnregisterSignal(holder.mob, COMSIG_ATOM_MOUSE_ENTERED)
 
 	qdel(src)
@@ -129,18 +129,23 @@ GLOBAL_LIST_EMPTY(buildmode_appearance_cache)
 /**
  * Create the buildmode UI buttons
  */
-/datum/buildmode/proc/create_buttons()
-	modebutton = new /atom/movable/screen/buildmode/mode(src)
+/datum/buildmode/proc/create_buttons(client/client)
+	var/datum/hud/hud_used = client?.mob?.hud_used
+	modebutton = new /atom/movable/screen/buildmode/mode(null, hud_used, src)
 	buttons += modebutton
-	buttons += new /atom/movable/screen/buildmode/help(src)
-	dirbutton = new /atom/movable/screen/buildmode/bdir(src)
+	buttons += new /atom/movable/screen/buildmode/help(null, hud_used, src)
+	dirbutton = new /atom/movable/screen/buildmode/bdir(null, hud_used, src)
 	buttons += dirbutton
-
-	categorybutton = new /atom/movable/screen/buildmode/category(src)
+	categorybutton = new /atom/movable/screen/buildmode/category(null, hud_used, src)
 	buttons += categorybutton
-	buttons += new /atom/movable/screen/buildmode/quit(src)
-	build_options_grid(subtypesof(/datum/buildmode_mode), modeswitch_buttons, /atom/movable/screen/buildmode/modeswitch)
-	build_options_grid(list(SOUTH, EAST, WEST, NORTH, NORTHWEST), dirswitch_buttons, /atom/movable/screen/buildmode/dirswitch)
+
+	var/atom/movable/screen/buildmode/items/itembutton = new(null, hud_used, src)
+	buttons += itembutton
+
+	buttons += new /atom/movable/screen/buildmode/quit(null, hud_used, src)
+
+	build_options_grid(subtypesof(/datum/buildmode_mode), modeswitch_buttons, /atom/movable/screen/buildmode/modeswitch, hud_used)
+	build_options_grid(list(SOUTH, EAST, WEST, NORTH, NORTHWEST, NORTHEAST, SOUTHWEST, SOUTHEAST), dirswitch_buttons, /atom/movable/screen/buildmode/dirswitch, hud_used)
 	build_options_grid(list(
 		BM_CATEGORY_TURF,
 		BM_CATEGORY_OBJ,
@@ -150,7 +155,7 @@ GLOBAL_LIST_EMPTY(buildmode_appearance_cache)
 		BM_CATEGORY_CLOTHING,
 		BM_CATEGORY_REAGENT_CONTAINERS,
 		BM_CATEGORY_FOOD,
-	), category_buttons, /atom/movable/screen/buildmode/categoryswitch)
+	), category_buttons, /atom/movable/screen/buildmode/categoryswitch, hud_used)
 
 /**
  * Create or update the preview appearance that follows the cursor
@@ -193,8 +198,9 @@ GLOBAL_LIST_EMPTY(buildmode_appearance_cache)
 	update_preview_position()
 
 /proc/get_pixel_offsets_from_screenloc(params)
-	var/list/pa = params2list(params)
-	var/screen_loc = pa["screen-loc"]
+	var/list/modifiers = params2list(params)
+	var/screen_loc = LAZYACCESS(modifiers, SCREEN_LOC)
+
 	if(!screen_loc || !istext(screen_loc))
 		return null
 
@@ -243,7 +249,6 @@ GLOBAL_LIST_EMPTY(buildmode_appearance_cache)
 	preview_image.pixel_x = pixel_x_offset
 	preview_image.pixel_y = pixel_y_offset
 
-
 /**
  * Update the preview object's position and appearance
  */
@@ -257,6 +262,7 @@ GLOBAL_LIST_EMPTY(buildmode_appearance_cache)
 	else
 		preview_image.pixel_x = pixel_x_offset
 		preview_image.pixel_y = pixel_y_offset
+	preview_image.dir = build_dir
 
 /**
  * Clear the current preview
@@ -291,6 +297,8 @@ GLOBAL_LIST_EMPTY(buildmode_appearance_cache)
  */
 /datum/buildmode/proc/create_pixel_positioning_dummy()
 	clear_pixel_positioning_dummy()
+	if(!preview_image)
+		return
 	pixel_positioning_dummy = new /atom/movable/buildmode_pixel_dummy(get_turf(preview_image.loc), src)
 
 /**
@@ -309,27 +317,26 @@ GLOBAL_LIST_EMPTY(buildmode_appearance_cache)
  * @param {atom} object - The object clicked on
  * @return {bool} - Whether the click was handled
  */
-/datum/buildmode/proc/InterceptClickOn(mob/user, params, atom/object)
-	var/list/pa = params2list(params)
-	var/left_click = pa.Find("left")
-	var/right_click = pa.Find("right")
+/datum/buildmode/proc/InterceptClickOn(mob/user, list/modifiers, atom/object)
+	var/left_click = LAZYACCESS(modifiers, LEFT_CLICK)
+	var/right_click = LAZYACCESS(modifiers, RIGHT_CLICK)
 
 	if(selected_item && !istype(mode, /datum/buildmode_mode/advanced))
 		if(left_click)
-			place_object(get_turf(object), user, params)
+			place_object(get_turf(object), user, modifiers)
 			return TRUE
 
 		if(right_click)
 			clear_selection()
 			return TRUE
-	return mode.handle_click(user.client, params, object)
+	return mode.handle_click(user.client, modifiers, object)
 
 /**
  * New buildmode category button
  */
-/atom/movable/screen/buildmode/category/update_icon()
+/atom/movable/screen/buildmode/category/update_name()
+	. = ..()
 	var/category_name = "None"
-
 	switch(bd.current_category)
 		if(BM_CATEGORY_TURF)
 			category_name = "Turfs"
@@ -341,7 +348,6 @@ GLOBAL_LIST_EMPTY(buildmode_appearance_cache)
 			category_name = "Items"
 
 	name = "Build Category: [category_name]"
-	icon_state = "buildcategory"
 
 /**
  * Toggle BuildMode admin command
@@ -373,7 +379,7 @@ GLOBAL_LIST_EMPTY(buildmode_appearance_cache)
 	var/datum/buildmode/parent_buildmode
 	var/skip = FALSE
 
-/atom/movable/buildmode_pixel_dummy/New(loc, datum/buildmode/bm)
+/atom/movable/buildmode_pixel_dummy/Initialize(mapload, datum/buildmode/bm)
 	. = ..()
 	parent_buildmode = bm
 

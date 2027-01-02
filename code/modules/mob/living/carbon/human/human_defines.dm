@@ -9,11 +9,12 @@
 	hud_type = /datum/hud/human
 	base_intents = list(INTENT_HELP, INTENT_DISARM, INTENT_GRAB, INTENT_HARM)
 	possible_mmb_intents = list(INTENT_STEAL, INTENT_JUMP, INTENT_KICK, INTENT_BITE, INTENT_GIVE)
-	can_buckle = TRUE
 	buckle_lying = 0
 	mob_biotypes = MOB_ORGANIC|MOB_HUMANOID
 
-	ambushable = TRUE //! DEPRECATED VAR, USE TRAIT_NOAMBUSH
+	ambushable = TRUE
+	maxHealth = BRAIN_DAMAGE_DEATH
+	health = BRAIN_DAMAGE_DEATH
 
 	voice_pitch = 1
 
@@ -25,7 +26,8 @@
 
 	var/detail_color = "000"
 
-	var/skin_tone = "caucasian1"	//Skin tone
+	var/skin_tone = SKIN_COLOR_CONTINENTAL
+	var/datum/culture/culture = /datum/culture/universal/ambiguous
 
 	var/lip_style = null	//no lipstick by default- arguably misleading, as it could be used for general makeup
 	var/lip_color = "white"
@@ -58,18 +60,17 @@
 	var/obj/item/cloak = null
 	var/obj/item/clothing/wear_shirt = null
 
+	var/hygiene = HYGIENE_LEVEL_NORMAL
+
 	///for the intent of dodge this is your armor class that you have worn (its highest worn)
 	var/worn_armor_class = ARMOR_CLASS_NONE
 
 	var/special_voice = "" // For changing our voice. Used by a symptom.
 
-	var/name_override //For temporary visible name changes
-
 	var/datum/physiology/physiology
 
 	var/list/datum/bioware = list()
 
-	var/static/list/can_ride_typecache = typecacheof(list(/mob/living/carbon/human))
 	var/lastpuke = 0
 	var/last_fire_update
 	var/account_id //! DEPRECATED
@@ -80,9 +81,6 @@
 	dodgecd = FALSE
 	dodgetime = 0
 
-//	var/alignment = ALIGNMENT_TN
-
-	var/advjob = null
 	var/canseebandits = FALSE
 
 	//Familytree datum
@@ -91,7 +89,18 @@
 	var/mob/living/carbon/spouse_mob
 	var/image/spouse_indicator
 	var/setspouse
+	var/setchild
+	var/setparent
+	var/setsibling
+	var/gender_choice_pref = ANY_GENDER
 	var/familytree_pref = FAMILY_NONE
+	var/family_adoption_pref = FALSE
+	var/was_divorced          = FALSE
+	var/list/accepted_patron_faiths  = list()
+	var/list/accepted_family_species = list()
+	var/same_species_family   = FALSE
+	var/list/family_job_filter       = list()
+
 	var/datum/heritage/family_datum
 	var/list/temp_ui_list = list()
 
@@ -99,23 +108,33 @@
 
 	var/original_name = null
 
-	var/buried = FALSE // Whether the body is buried or not.
-	var/funeral = FALSE // Whether the body has received rites or not.
+	/// Whether the body is buried or not.
+	var/buried = FALSE
+	/// Whether the body has received rites or not.
+	var/funeral = FALSE
+	/// Final words to have displayed if body is buried, set by an observer that has went to the afterlife
+	var/final_words
 
-	var/datum/devotion/cleric_holder/cleric = null // Used for cleric_holder for priests
+	var/datum/devotion/cleric = null // Used for cleric_holder for priests
+	var/datum/inspiration/inspiration = null
+	var/list/selected_instrument_buffs
+	var/datum/rage/rage_datum = null //teehee
 
 	var/headshot_link = null
 	var/flavortext = null
+	var/flavortext_display = null
+	var/ooc_notes = null
+	var/ooc_notes_display = null
+	var/ooc_extra_link
+	var/ooc_extra
 
 	var/confession_points = 0 // Used to track how many confessions the Inquisitor has gotten signed. Used to buy items at mailboxes.
 	var/purchase_history = null // Used to track what the Inquisitor has bought from the mailbox.
-	var/has_confessed = FALSE // Used to track if they have confessed it was written onto a confession paper
+	var/breathe_tick = 0 // Used for gas mask delays.
 
 	var/merctype = 0 // Used for mercenary backgrounds - check mail.dm
+	var/mercdesc // Description used for mercenary statue.
 	var/tokenclaimed = FALSE // Check for one-time tri reward.
-
-	// Boolean. Usually set only to TRUE for non-Eoran church roles.
-	var/virginity = FALSE
 
 	possible_rmb_intents = list(/datum/rmb_intent/feint,\
 	/datum/rmb_intent/aimed,\
@@ -126,8 +145,14 @@
 
 	rot_type = /datum/component/rot/corpse
 
-	blocks_emissive = EMISSIVE_BLOCK_UNIQUE
-	var/datum/charflaw/charflaw
+	/// voice type of the mob
+	var/voice_type = null //  defines what sound pack we use. keep this null so mobs resort to their typical gender typing - preferences set this
+
+	blocks_emissive = NONE
+	var/list/datum/quirk/quirks = list()
+
+	/// Assoc list of culinary preferences of the mob
+	var/list/culinary_preferences = list()
 
 	/// List of curses on this mob
 	var/list/curses = list()
@@ -137,10 +162,11 @@
 
 	var/mob/stored_mob = null // werewolf bullshit
 
-	fovangle = FOV_DEFAULT // our fov
+	var/datum/family_member/family_member_datum
 
-	var/mob/living/carbon/human/hostagetaker //Stores the person that took us hostage in a var, allows us to force them to attack the mob and such
-	var/mob/living/carbon/human/hostage //What hostage we have
+	var/temp_debuff_level = null
+
+	fovangle = FOV_DEFAULT // our fov
 
 //Checking the highest armor class worn
 //Limb armors use the second highest armor class

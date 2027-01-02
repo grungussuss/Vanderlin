@@ -1,39 +1,19 @@
-
-/mob/living/simple_animal/hostile/retaliate/saiga/update_icon()
-	cut_overlays()
-	..()
-	if(stat != DEAD)
-		if(ssaddle)
-			var/mutable_appearance/saddlet = mutable_appearance(icon, "saddle-f-above", 4.3)
-			add_overlay(saddlet)
-			saddlet = mutable_appearance(icon, "saddle-f")
-			add_overlay(saddlet)
-		if(has_buckled_mobs())
-			var/mutable_appearance/mounted = mutable_appearance(icon, "saiga_mounted", 4.3)
-			add_overlay(mounted)
-
-/mob/living/simple_animal/hostile/retaliate/saiga/tamed(mob/user)
-	..()
-	deaggroprob = 30
-	if(can_buckle)
-		AddComponent(/datum/component/riding/saiga)
-
 /mob/living/simple_animal/hostile/retaliate/saiga
-	icon = 'icons/roguetown/mob/monster/saiga.dmi'
 	name = "saiga"
-	desc = "Proud beasts of burden, warmounts, and symbols of luxury alike. Especially sacred to the steppe people of the Northeast Regions."
+	desc = "Proud beasts of burden, war mounts, and symbols of luxury alike. Especially sacred to the steppe people of the Northeast Regions."
+	icon = 'icons/roguetown/mob/monster/saiga.dmi'
 	icon_state = "saiga"
 	icon_living = "saiga"
 	icon_dead = "saiga_dead"
 	icon_gib = "saiga_gib"
-	pixel_x = -8
+	SET_BASE_PIXEL(-8, 0)
 
 	animal_species = /mob/living/simple_animal/hostile/retaliate/saigabuck
-	faction = list("saiga")
+	faction = list(FACTION_NEUTRAL)
 	gender = FEMALE
 	footstep_type = FOOTSTEP_MOB_SHOE
 	emote_see = list("looks around.", "chews some leaves.")
-	move_to_delay = 9
+	move_to_delay = 8
 
 	botched_butcher_results = list(/obj/item/reagent_containers/food/snacks/meat/steak = 1,
 						/obj/item/natural/hide = 1,
@@ -47,8 +27,8 @@
 						/obj/item/reagent_containers/food/snacks/fat = 1,
 						/obj/item/natural/hide = 4,
 						/obj/item/alch/sinew = 2,
-						/obj/item/alch/bone = 1,
-						/obj/item/natural/head/saiga = 1)
+						/obj/item/alch/bone = 1)
+	head_butcher = /obj/item/natural/head/saiga
 
 	health = FEMALE_SAIGA_HEALTH
 	maxHealth = FEMALE_SAIGA_HEALTH
@@ -71,17 +51,20 @@
 	base_speed = 15
 	base_constitution = 8
 	base_strength = 9
-	childtype = list(/mob/living/simple_animal/hostile/retaliate/saiga/saigakid = 70,
-					/mob/living/simple_animal/hostile/retaliate/saiga/saigakid/boy = 30)
 	can_buckle = TRUE
 	buckle_lying = FALSE
 	can_saddle = TRUE
-	aggressive = TRUE
 	remains_type = /obj/effect/decal/remains/saiga
 
 	ai_controller = /datum/ai_controller/saiga
 
+	genetics = /datum/animal_genetics/saiga
+	generate_genetics = TRUE
+	indexed = TRUE
 
+	living_flags = MOVES_ON_ITS_OWN|CAN_BE_FIREMANNED
+
+	var/can_breed = TRUE
 
 	var/static/list/pet_commands = list(
 		/datum/pet_command/idle,
@@ -96,7 +79,6 @@
 		/datum/pet_command/calm,
 	)
 
-
 /obj/effect/decal/remains/saiga
 	name = "remains"
 	gender = PLURAL
@@ -104,13 +86,61 @@
 	icon = 'icons/roguetown/mob/monster/saiga.dmi'
 
 /mob/living/simple_animal/hostile/retaliate/saiga/Initialize()
+	AddComponent(/datum/component/obeys_commands, pet_commands) // here due to signal overridings from pet commands // due to signal overridings from pet commands
 	. = ..()
-	AddComponent(/datum/component/obeys_commands, pet_commands)
 	AddElement(/datum/element/ai_retaliate)
 
-	if(tame)
-		tamed(owner)
 	ADD_TRAIT(src, TRAIT_IGNOREDAMAGESLOWDOWN, TRAIT_GENERIC)
+
+	if(can_breed)
+		AddComponent(\
+			/datum/component/breed,\
+			list(/mob/living/simple_animal/hostile/retaliate/saiga, /mob/living/simple_animal/hostile/retaliate/saigabuck),\
+			3 MINUTES, \
+			list(/mob/living/simple_animal/hostile/retaliate/saiga/saigakid = 90, /mob/living/simple_animal/hostile/retaliate/saiga/saigakid/boy = 10),\
+			CALLBACK(src, PROC_REF(after_birth)),\
+		)
+
+/mob/living/simple_animal/hostile/retaliate/saiga/update_overlays()
+	. = ..()
+
+	if(istype(genetics))
+		var/datum/animal_gene/undercoat/UC = genetics.get_gene_by_exclusion_group(GENE_GROUP_UNDERCOAT)
+		var/datum/animal_gene/coat_color/CC = genetics.get_gene_by_exclusion_group(GENE_GROUP_COAT_COLOR)
+		var/datum/animal_gene/emissive = genetics.get_gene_by_exclusion_group(GENE_GROUP_EMISSIVE)
+
+		var/mutable_appearance/body = mutable_appearance(icon, "[icon_state]_reg1")
+		var/mutable_appearance/underbody = mutable_appearance(icon, "[icon_state]_reg2")
+		if(emissive)
+			var/mutable_appearance/glowing = emissive_appearance(icon, "[icon_state]_reg2")
+			. += glowing
+		if(CC)
+			body.color = CC.get_color()
+			if(!UC)
+				underbody.color = CC.get_color()
+			else
+				underbody.color = UC.get_color()
+		. += body
+		. += underbody
+
+	if(stat <= DEAD)
+		return
+	if(ssaddle)
+		var/mutable_appearance/saddlet = mutable_appearance(icon, "saddle-f-above", 4.3)
+		. += saddlet
+		saddlet = mutable_appearance(icon, "saddle-f")
+		. += saddlet
+	if(has_buckled_mobs())
+		var/mutable_appearance/mounted = mutable_appearance(icon, "saiga_mounted", 4.3)
+		. += mounted
+
+/mob/living/simple_animal/hostile/retaliate/saiga/tamed(mob/user)
+	. = ..()
+	deaggroprob = 30
+	if(.) // was already tamed
+		return
+	if(can_buckle)
+		AddElement(/datum/element/ridable, /datum/component/riding/creature/saiga)
 
 /mob/living/simple_animal/hostile/retaliate/saiga/get_sound(input)
 	switch(input)
@@ -125,60 +155,24 @@
 
 
 /mob/living/simple_animal/hostile/retaliate/saiga/simple_limb_hit(zone)
-	if(!zone)
-		return ""
 	switch(zone)
-		if(BODY_ZONE_PRECISE_R_EYE)
-			return "head"
-		if(BODY_ZONE_PRECISE_L_EYE)
-			return "head"
-		if(BODY_ZONE_PRECISE_NOSE)
+		if(BODY_ZONE_PRECISE_NOSE, BODY_ZONE_PRECISE_MOUTH)
 			return "snout"
-		if(BODY_ZONE_PRECISE_MOUTH)
-			return "snout"
-		if(BODY_ZONE_PRECISE_SKULL)
-			return "head"
-		if(BODY_ZONE_PRECISE_EARS)
-			return "head"
-		if(BODY_ZONE_PRECISE_NECK)
-			return "neck"
-		if(BODY_ZONE_PRECISE_L_HAND)
-			return "foreleg"
-		if(BODY_ZONE_PRECISE_R_HAND)
-			return "foreleg"
-		if(BODY_ZONE_PRECISE_L_FOOT)
-			return "leg"
-		if(BODY_ZONE_PRECISE_R_FOOT)
-			return "leg"
-		if(BODY_ZONE_PRECISE_STOMACH)
-			return "stomach"
-		if(BODY_ZONE_HEAD)
-			return "head"
-		if(BODY_ZONE_R_LEG)
-			return "leg"
-		if(BODY_ZONE_L_LEG)
-			return "leg"
-		if(BODY_ZONE_R_ARM)
-			return "foreleg"
-		if(BODY_ZONE_L_ARM)
-			return "foreleg"
-
 	return ..()
 
 /mob/living/simple_animal/hostile/retaliate/saigabuck
-	icon = 'icons/roguetown/mob/monster/saiga.dmi'
 	name = "saigabuck"
+	icon = 'icons/roguetown/mob/monster/saiga.dmi'
 	icon_state = "buck"
 	icon_living = "buck"
 	icon_dead = "buck_dead"
 	icon_gib = "buck_gib"
-	pixel_x = -8
+	SET_BASE_PIXEL(-8, 0)
 
-	faction = list("saiga")
+	faction = list(FACTION_NEUTRAL)
 	footstep_type = FOOTSTEP_MOB_SHOE
 	emote_see = list("stares.")
-	turns_per_move = 3
-	move_to_delay = 9
+	move_to_delay = 8
 
 	botched_butcher_results = list(/obj/item/reagent_containers/food/snacks/meat/steak = 1,
 						/obj/item/reagent_containers/food/snacks/fat = 1,
@@ -190,10 +184,12 @@
 						/obj/item/alch/sinew = 2,
 						/obj/item/alch/bone = 1)
 	perfect_butcher_results = list(/obj/item/reagent_containers/food/snacks/meat/steak = 3,
+						/obj/item/reagent_containers/food/snacks/meat/ribs = 1,
 						/obj/item/reagent_containers/food/snacks/fat = 1,
 						/obj/item/natural/hide = 5,
 						/obj/item/alch/sinew = 2,
 						/obj/item/alch/bone = 1)
+	head_butcher = /obj/item/natural/head/saiga
 
 	health = MALE_SAIGA_HEALTH
 	maxHealth = MALE_SAIGA_HEALTH
@@ -203,6 +199,7 @@
 					/obj/item/reagent_containers/food/snacks/produce/fruit/apple)
 	pooptype = /obj/item/natural/poo/horse
 
+	gender = MALE
 	base_intents = list(/datum/intent/simple/hind_kick)
 	attack_sound = list('sound/vo/mobs/saiga/attack (1).ogg','sound/vo/mobs/saiga/attack (2).ogg')
 	attack_verb_continuous = "kicks"
@@ -222,12 +219,15 @@
 	can_saddle = TRUE
 	tame_chance = 25
 	bonus_tame_chance = 15
-	aggressive = TRUE
 	remains_type = /obj/effect/decal/remains/saiga
 
 	ai_controller = /datum/ai_controller/saiga
 
+	genetics = /datum/animal_genetics/saiga
+	generate_genetics = TRUE
+	indexed = TRUE
 
+	living_flags = MOVES_ON_ITS_OWN|CAN_BE_FIREMANNED
 
 	var/static/list/pet_commands = list(
 		/datum/pet_command/idle,
@@ -242,19 +242,51 @@
 		/datum/pet_command/calm,
 	)
 
-/mob/living/simple_animal/hostile/retaliate/saigabuck/update_icon()
-	cut_overlays()
-	..()
-	if(stat != DEAD)
-		if(ssaddle)
-			var/mutable_appearance/saddlet = mutable_appearance(icon, "saddle-above", 4.3)
-			add_overlay(saddlet)
-			saddlet = mutable_appearance(icon, "saddle")
-			add_overlay(saddlet)
-		if(has_buckled_mobs())
-			var/mutable_appearance/mounted = mutable_appearance(icon, "buck_mounted", 4.3)
-			add_overlay(mounted)
+/mob/living/simple_animal/hostile/retaliate/saigabuck/Initialize()
+	AddComponent(/datum/component/obeys_commands, pet_commands) // here due to signal overridings from pet commands // due to signal overridings from pet commands
+	. = ..()
+	AddElement(/datum/element/ai_retaliate)
 
+	ADD_TRAIT(src, TRAIT_IGNOREDAMAGESLOWDOWN, TRAIT_GENERIC)
+
+	AddComponent(\
+		/datum/component/breed,\
+		can_breed_with = list(/mob/living/simple_animal/hostile/retaliate/saiga, /mob/living/simple_animal/hostile/retaliate/saigabuck),\
+		breed_timer = 2 MINUTES\
+	)
+
+/mob/living/simple_animal/hostile/retaliate/saigabuck/update_overlays()
+	. = ..()
+
+	if(istype(genetics))
+		var/datum/animal_gene/undercoat/UC = genetics.get_gene_by_exclusion_group(GENE_GROUP_UNDERCOAT)
+		var/datum/animal_gene/coat_color/CC = genetics.get_gene_by_exclusion_group(GENE_GROUP_COAT_COLOR)
+		var/datum/animal_gene/emissive = genetics.get_gene_by_exclusion_group(GENE_GROUP_EMISSIVE)
+
+		var/mutable_appearance/body = mutable_appearance(icon, "[icon_state]_reg1")
+		var/mutable_appearance/underbody = mutable_appearance(icon, "[icon_state]_reg2")
+		if(emissive)
+			var/mutable_appearance/glowing = emissive_appearance(icon, "[icon_state]_reg2")
+			. += glowing
+		if(CC)
+			body.color = CC.get_color()
+			if(!UC)
+				underbody.color = CC.get_color()
+			else
+				underbody.color = UC.get_color()
+		. += body
+		. += underbody
+
+	if(stat <= DEAD)
+		return
+	if(ssaddle)
+		var/mutable_appearance/saddlet = mutable_appearance(icon, "saddle-above", 4.3)
+		. += saddlet
+		saddlet = mutable_appearance(icon, "saddle")
+		. += saddlet
+	if(has_buckled_mobs())
+		var/mutable_appearance/mounted = mutable_appearance(icon, "saiga_mounted", 4.3)
+		. += mounted
 
 /mob/living/simple_animal/hostile/retaliate/saigabuck/get_sound(input)
 	switch(input)
@@ -267,66 +299,21 @@
 		if("idle")
 			return pick('sound/vo/mobs/saiga/idle (1).ogg','sound/vo/mobs/saiga/idle (2).ogg','sound/vo/mobs/saiga/idle (3).ogg','sound/vo/mobs/saiga/idle (4).ogg','sound/vo/mobs/saiga/idle (5).ogg','sound/vo/mobs/saiga/idle (6).ogg','sound/vo/mobs/saiga/idle (7).ogg')
 
-/mob/living/simple_animal/hostile/retaliate/saigabuck/Initialize()
-	. = ..()
-	AddComponent(/datum/component/obeys_commands, pet_commands)
-	AddElement(/datum/element/ai_retaliate)
-
-
-	if(tame)
-		tamed(owner)
-	ADD_TRAIT(src, TRAIT_IGNOREDAMAGESLOWDOWN, TRAIT_GENERIC)
-
 /mob/living/simple_animal/hostile/retaliate/saigabuck/taunted(mob/user)
 	emote("aggro")
-	return
-
 
 /mob/living/simple_animal/hostile/retaliate/saigabuck/tamed(mob/user)
-	..()
+	. = ..()
 	deaggroprob = 20
+	if(.) // was already tamed
+		return
 	if(can_buckle)
-		AddComponent(/datum/component/riding/saiga)
-
+		AddElement(/datum/element/ridable, /datum/component/riding/creature/saiga)
 
 /mob/living/simple_animal/hostile/retaliate/saigabuck/simple_limb_hit(zone)
-	if(!zone)
-		return ""
 	switch(zone)
-		if(BODY_ZONE_PRECISE_R_EYE)
-			return "head"
-		if(BODY_ZONE_PRECISE_L_EYE)
-			return "head"
-		if(BODY_ZONE_PRECISE_NOSE)
+		if(BODY_ZONE_PRECISE_NOSE, BODY_ZONE_PRECISE_MOUTH)
 			return "snout"
-		if(BODY_ZONE_PRECISE_MOUTH)
-			return "snout"
-		if(BODY_ZONE_PRECISE_SKULL)
-			return "head"
-		if(BODY_ZONE_PRECISE_EARS)
-			return "head"
-		if(BODY_ZONE_PRECISE_NECK)
-			return "neck"
-		if(BODY_ZONE_PRECISE_L_HAND)
-			return "foreleg"
-		if(BODY_ZONE_PRECISE_R_HAND)
-			return "foreleg"
-		if(BODY_ZONE_PRECISE_L_FOOT)
-			return "leg"
-		if(BODY_ZONE_PRECISE_R_FOOT)
-			return "leg"
-		if(BODY_ZONE_PRECISE_STOMACH)
-			return "stomach"
-		if(BODY_ZONE_HEAD)
-			return "head"
-		if(BODY_ZONE_R_LEG)
-			return "leg"
-		if(BODY_ZONE_L_LEG)
-			return "leg"
-		if(BODY_ZONE_R_ARM)
-			return "foreleg"
-		if(BODY_ZONE_L_ARM)
-			return "foreleg"
 	return ..()
 
 
@@ -340,7 +327,7 @@
 
 	animal_species = null
 	gender = FEMALE
-	pass_flags = PASSTABLE | PASSMOB
+	pass_flags = PASSMOB
 	mob_size = MOB_SIZE_SMALL
 
 	botched_butcher_results = list(/obj/item/reagent_containers/food/snacks/meat/mince/beef = 1)
@@ -359,11 +346,14 @@
 	base_strength = 5
 	base_speed = 5
 	defprob = 50
-	pixel_x = -16
+	SET_BASE_PIXEL(-16, 0)
 	adult_growth = /mob/living/simple_animal/hostile/retaliate/saiga
-	tame = TRUE
+	start_tamed = TRUE
 	can_buckle = FALSE
-	aggressive = TRUE
+
+	can_breed = FALSE
+
+	generate_genetics = FALSE
 
 	ai_controller = /datum/ai_controller/saiga_kid
 
@@ -381,19 +371,21 @@
 	adult_growth = /mob/living/simple_animal/hostile/retaliate/saigabuck
 
 /mob/living/simple_animal/hostile/retaliate/saiga/tame
-	tame = TRUE
+	start_tamed = TRUE
+	indexed = FALSE
 
 /mob/living/simple_animal/hostile/retaliate/saigabuck/tame
-	tame = TRUE
+	start_tamed = TRUE
+	indexed = FALSE
 
 /mob/living/simple_animal/hostile/retaliate/saigabuck/tame/saddled/Initialize()
 	. = ..()
 	var/obj/item/natural/saddle/S = new(src)
 	ssaddle = S
-	update_icon()
+	update_appearance(UPDATE_OVERLAYS)
 
 /mob/living/simple_animal/hostile/retaliate/saiga/tame/saddled/Initialize()
 	. = ..()
 	var/obj/item/natural/saddle/S = new(src)
 	ssaddle = S
-	update_icon()
+	update_appearance(UPDATE_OVERLAYS)

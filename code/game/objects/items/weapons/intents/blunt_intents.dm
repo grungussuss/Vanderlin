@@ -1,0 +1,102 @@
+
+// MACE DERIVING INTENTS //
+// MACE STRIKE INTENTS
+/datum/intent/mace/strike
+	name = "strike"
+	blade_class = BCLASS_BLUNT
+	attack_verb = list("strikes", "hits")
+	hitsound = /datum/sound_effect/metalblunt
+	penfactor = AP_CLUB_STRIKE
+	icon_state = "instrike"
+	misscost = 5
+	item_damage_type = "blunt"
+
+/datum/intent/mace/strike/wood
+	hitsound = /datum/sound_effect/woodblunt
+
+/datum/intent/mace/strike/heavy
+	penfactor = AP_CLUB_HEAVY_STRIKE
+	swingdelay = 2
+	icon_state = "instrike"
+	misscost = 12
+
+/datum/intent/mace/strike/shovel
+	hitsound = /datum/sound_effect/shovelhit
+	penfactor = 10
+	icon_state = "instrike"
+
+/datum/intent/mace/strike/polehammer
+	reach = 2
+	acc_bonus = 10
+	penfactor = 20
+
+// MACE SMASH INTENTS //
+/datum/intent/mace/smash
+	name = "smash"
+	blade_class = BCLASS_SMASH
+	attack_verb = list("smashes")
+	hitsound = /datum/sound_effect/metalblunt
+	penfactor = AP_CLUB_SMASH
+	damfactor = 1.1
+	clickcd = 14
+	swingdelay = 3
+	icon_state = "insmash"
+	misscost = 10
+	item_damage_type = "blunt"
+	acc_bonus = 10
+
+/datum/intent/mace/smash/wood
+	hitsound = /datum/sound_effect/woodblunt
+
+/datum/intent/mace/smash/heavy
+	penfactor = AP_HEAVY_SMASH
+	damfactor = 1.2
+	clickcd = 16
+	swingdelay = 3
+	misscost = 22
+	warnie = "mobwarning"
+
+/datum/intent/mace/thrust
+	name = "thrust"
+	blade_class = BCLASS_STAB
+	attack_verb = list("stabs")
+	animname = "stab"
+	icon_state = "instab"
+	reach = 2
+	clickcd = 16
+	warnie = "mobwarning"
+	hitsound = /datum/sound_effect/genstab
+	penfactor = 40
+	swingdelay = 1
+	misscost = 15
+	item_damage_type = "stab"
+	acc_bonus = 12
+
+/datum/intent/mace/warhammer/stab
+	name = "thrust"
+	icon_state = "instab"
+	blade_class = BCLASS_STAB
+	attack_verb = list("thrusts", "stabs")
+	animname = "stab"
+	hitsound = /datum/sound_effect/genstab
+	penfactor = 20
+	damfactor = 0.8
+	misscost = 5
+	item_damage_type = "stab"
+	acc_bonus = 12
+
+/datum/intent/mace/warhammer/impale
+	name = "impale"
+	icon_state = "inimpale"
+	blade_class = BCLASS_PICK
+	attack_verb = list("picks", "impales")
+	animname = "stab"
+	hitsound = /datum/sound_effect/genstab
+	clickcd = 20
+	misscost = 20
+	chargetime = 2 SECONDS
+	penfactor = 50
+	damfactor = 0.9
+	item_damage_type = "stab"
+	acc_bonus = 12
+

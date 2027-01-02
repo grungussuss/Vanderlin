@@ -38,9 +38,6 @@ SUBSYSTEM_DEF(mapping)
 	///list of all z level indices that form multiz connections and whether theyre linked up or down
 	///list of lists, inner lists are of the form: list("up or down link direction" = TRUE)
 	var/list/multiz_levels = list()
-	///shows the default gravity value for each z level. recalculated when gravity generators change.
-	///associative list of the form: list("[z level num]" = max generator gravity in that z level OR the gravity level trait)
-	var/list/gravity_by_z_level = list()
 	var/datum/space_level/transit
 	var/datum/space_level/empty_space
 	var/num_of_res_levels = 1
@@ -54,15 +51,26 @@ SUBSYSTEM_DEF(mapping)
 
 /datum/controller/subsystem/mapping/PreInit()
 #ifdef FORCE_MAP
-	config = load_map_config(FORCE_MAP)
+	config = load_map_config(FORCE_MAP, FORCE_MAP_DIRECTORY)
 #else
 	config = load_map_config(error_if_missing = FALSE)
 #endif
-	// After assigning a config datum to var/config, we check which map ajudstment fits the current config
+
+#ifdef FORCE_RANDOM_WORLD_GEN
+	config = load_map_config("kalypso")
+	log_world("FORCE_RANDOM_WORLD_GEN enabled - loading Kalypso only for random world generation")
+#endif
+	config.post_load()
+
+#ifndef FORCE_RANDOM_WORLD_GEN
+	// After assigning a config datum to var/config, we check which map adjustment fits the current config
 	for(var/datum/map_adjustment/adjust as anything in subtypesof(/datum/map_adjustment))
 		if(!adjust.map_file_name)
 			continue
 		var/map = config.map_file
+		if(islist(map))
+			var/list/maps = map
+			map = maps[1]
 		if(!map)
 			break
 		if(map_adjustment)
@@ -70,24 +78,40 @@ SUBSYSTEM_DEF(mapping)
 			break
 		if(adjust.map_file_name != map)
 			continue
-		map_adjustment = new adjust() // map_adjustment has multiple procs that'll be called from needed places (i.e. job_change)
+		map_adjustment = new adjust()
 		log_world("Loaded '[map]' map adjustment.")
 		break
+#endif
 	return ..()
 
 /datum/controller/subsystem/mapping/Initialize(timeofday)
 	retainer = new
 	if(initialized)
 		return
+
+#ifdef FORCE_RANDOM_WORLD_GEN
+	// Skip normal initialization and go straight to random world gen
+	log_world("Initializing random world generation...")
+	initialize_random_world_generation()
+	return ..()
+#endif
+
 	if(config.defaulted)
 		var/old_config = config
 		config = global.config.defaultmap
 		if(!config || config.defaulted)
 			to_chat(world, "<span class='boldannounce'>Unable to load next or default map config, defaulting to Vanderlin</span>")
 			config = old_config
+
+	// Apply default town ZTRAIT here and not in load config because it's used for otherZ (It shoulldn't be)
+	for(var/list/z_level in config.traits)
+		if(!(ZTRAIT_TOWN in z_level))
+			z_level[ZTRAIT_TOWN] = TRUE
+
 	if(map_adjustment)
 		map_adjustment.on_mapping_init()
 		log_world("Applied '[map_adjustment.map_file_name]' map adjustment: on_mapping_init()")
+
 	loadWorld()
 	require_area_resort()
 	process_teleport_locs()			//Sets up the wizard teleport locations
@@ -97,12 +121,7 @@ SUBSYSTEM_DEF(mapping)
 	require_area_resort()
 	initialize_reserved_level(transit.z_value)
 	generate_z_level_linkages()
-	calculate_default_z_level_gravities()
 	return ..()
-
-/datum/controller/subsystem/mapping/proc/calculate_default_z_level_gravities()
-	for(var/z_level in 1 to length(z_list))
-		calculate_z_level_gravity(z_level)
 
 /datum/controller/subsystem/mapping/proc/generate_z_level_linkages()
 	for(var/z_level in 1 to length(z_list))
@@ -122,16 +141,6 @@ SUBSYSTEM_DEF(mapping)
 	multiz_levels[z_level] = new /list(LARGEST_Z_LEVEL_INDEX)
 	multiz_levels[z_level][Z_LEVEL_UP] = !!z_above
 	multiz_levels[z_level][Z_LEVEL_DOWN] = !!z_below
-
-/datum/controller/subsystem/mapping/proc/calculate_z_level_gravity(z_level_number)
-	if(!isnum(z_level_number) || z_level_number < 1)
-		return FALSE
-
-	var/max_gravity = 0
-
-	max_gravity = max_gravity || level_trait(z_level_number, ZTRAIT_GRAVITY) || 0//just to make sure no nulls
-	gravity_by_z_level["[z_level_number]"] = max_gravity
-	return max_gravity
 
 
 /datum/controller/subsystem/mapping/Recover()
@@ -153,8 +162,9 @@ SUBSYSTEM_DEF(mapping)
 	multiz_levels = SSmapping.multiz_levels
 
 #define INIT_ANNOUNCE(X) to_chat(world, span_boldannounce("[X]")); log_world(X)
-/datum/controller/subsystem/mapping/proc/LoadGroup(list/errorList, name, path, files, list/traits, list/default_traits, silent = FALSE)
+/datum/controller/subsystem/mapping/proc/LoadGroup(list/errorList, name, path, files, list/traits, list/default_traits, silent = FALSE, delve = 0)
 	. = list()
+
 	var/start_time = REALTIMEOFDAY
 
 	if (!islist(files))  // handle single-level maps
@@ -163,75 +173,84 @@ SUBSYSTEM_DEF(mapping)
 	// check that the total z count of all maps matches the list of traits
 	var/total_z = 0
 	var/list/parsed_maps = list()
-	for (var/file in files)
+	for(var/file in files)
 		var/full_path = "_maps/[path]/[file]"
 		var/datum/parsed_map/pm = new(file(full_path))
 		var/bounds = pm?.bounds
-		if (!bounds)
+		if(!bounds)
 			errorList |= full_path
 			continue
+
 		parsed_maps[pm] = total_z  // save the start Z of this file
 		total_z += bounds[MAP_MAXZ] - bounds[MAP_MINZ] + 1
 
-	if (!length(traits))  // null or empty - default
-		for (var/i in 1 to total_z)
+	if(!length(traits))  // null or empty - default
+		for(var/i in 1 to total_z)
 			traits += list(default_traits)
 	else if (total_z != traits.len)  // mismatch
 		INIT_ANNOUNCE("WARNING: [traits.len] trait sets specified for [total_z] z-levels in [path]!")
-		if (total_z < traits.len)  // ignore extra traits
+		if(total_z < length(traits))  // ignore extra traits
 			traits.Cut(total_z + 1)
-		while (total_z > traits.len)  // fall back to defaults on extra levels
+		while(total_z > length(traits))  // fall back to defaults on extra levels
 			traits += list(default_traits)
 
 	// preload the relevant space_level datums
 	var/start_z = world.maxz + 1
 	var/i = 0
-	for (var/level in traits)
-		add_new_zlevel("[name][i ? " [i + 1]" : ""]", level)
+	for(var/level in traits)
+		add_new_zlevel("[name][i ? " [i + 1]" : ""]", level, delve = delve)
 		++i
 
 	// load the maps
-	for (var/P in parsed_maps)
-		var/datum/parsed_map/pm = P
-		if (!pm.load(1, 1, start_z + parsed_maps[P], no_changeturf = TRUE, new_z = TRUE))
+	for(var/datum/parsed_map/pm as anything in parsed_maps)
+		if(!pm.load(1, 1, start_z + parsed_maps[pm], no_changeturf = TRUE, new_z = TRUE))
 			errorList |= pm.original_path
+		else
+			SSpathfinder.load_navmap(pm.original_path, start_z + parsed_maps[pm])
 
 	log_game("Loaded [name] in [(REALTIMEOFDAY - start_time)/10]s!")
 
 	return parsed_maps
 
 /datum/controller/subsystem/mapping/proc/loadWorld()
-	//if any of these fail, something has gone horribly, HORRIBLY, wrong
+	// If any of these fail, something has gone horribly, HORRIBLY, wrong
 	var/list/FailedZs = list()
 
-	// ensure we have space_level datums for compiled-in maps
+	// Ensure we have space_level datums for compiled-in maps
 	InitializeDefaultZLevels()
 
 	// load the station
 	station_start = world.maxz + 1
-	#ifdef TESTING
+#ifdef TESTING
 	INIT_ANNOUNCE("Loading [config.map_name]...")
-	#endif
+#endif
 
-	LoadGroup(FailedZs, "Station", config.map_path, config.map_file, config.traits, ZTRAITS_TOWN)
+	LoadGroup(FailedZs, config.map_name, config.map_path, config.map_file, config.traits, ZTRAITS_TOWN, delve = config.delve)
 
 	var/list/otherZ = list()
-
 	for(var/map_json in config.other_z)
 		otherZ += load_map_config(map_json)
-	#ifndef NO_DUNGEON
-	otherZ += load_map_config("_maps/map_files/shared/dungeon.json")
-	#endif
+
+#ifndef NO_DUNGEON
+	// Load base dungeon level
+	if(config.map_name != "Voyage")
+		otherZ += load_map_config("map_files/shared/dungeon")
+
+#endif
 
 	//For all maps
-
-	#ifndef LOWMEMORYMODE
-	otherZ += load_map_config("_maps/map_files/shared/underworld.json") // don't load underworld on lowmem
-	#endif
+#ifndef LOWMEMORYMODE
+	otherZ += load_map_config("map_files/shared/underworld") // don't load underworld on lowmem
+#endif
 
 	if(length(otherZ))
-		for(var/datum/map_config/OtherZ in otherZ)
-			LoadGroup(FailedZs, OtherZ.map_name, OtherZ.map_path, OtherZ.map_file, OtherZ.traits, ZTRAITS_STATION)
+		for(var/datum/map_config/OtherZ as anything in otherZ)
+			if(OtherZ.defaulted)
+				continue
+			for(var/list/z_level in OtherZ.traits)
+				if(!(ZTRAIT_OUTLAND in z_level))
+					z_level[ZTRAIT_OUTLAND] = TRUE
+			LoadGroup(FailedZs, OtherZ.map_name, OtherZ.map_path, OtherZ.map_file, OtherZ.traits, ZTRAITS_OUTLAND, delve = OtherZ.delve)
 
 	if(SSdbcore.Connect())
 		var/datum/DBQuery/query_round_map_name = SSdbcore.NewQuery({"
@@ -240,28 +259,21 @@ SUBSYSTEM_DEF(mapping)
 		query_round_map_name.Execute()
 		qdel(query_round_map_name)
 
-	#ifndef LOWMEMORYMODE
-	// TODO: remove this when the DB is prepared for the z-levels getting reordered
-	while (world.maxz < (5 - 1) && space_levels_so_far < config.space_ruin_levels)
-		++space_levels_so_far
-		add_new_zlevel("Empty Area [space_levels_so_far]", ZTRAITS_SPACE)
-	#endif
-
 	if(LAZYLEN(FailedZs))	//but seriously, unless the server's filesystem is messed up this will never happen
 		var/msg = "RED ALERT! The following map files failed to load: [FailedZs[1]]"
-		if(FailedZs.len > 1)
+		if(length(FailedZs) > 1)
 			for(var/I in 2 to FailedZs.len)
 				msg += ", [FailedZs[I]]"
 		msg += ". Yell at your server host!"
 		INIT_ANNOUNCE(msg)
+
 #undef INIT_ANNOUNCE
 
 	// Custom maps are removed after station loading so the map files does not persist for no reason.
-	if(config.map_path == "custom")
+	if(config.map_path == CUSTOM_MAP_PATH)
 		fdel("_maps/custom/[config.map_file]")
 		// And as the file is now removed set the next map to default.
-		next_map_config = load_map_config(default_to_van = TRUE)
-
+		next_map_config = load_default_map_config()
 
 /datum/controller/subsystem/mapping/proc/maprotate()
 	if(map_voted)
@@ -274,12 +286,8 @@ SUBSYSTEM_DEF(mapping)
 	var/pmv = CONFIG_GET(flag/preference_map_voting)
 	if(pmv)
 		for (var/client/c in GLOB.clients)
-			var/vote = c.prefs.preferred_map
-			if (!vote)
-				if (global.config.defaultmap)
-					mapvotes[global.config.defaultmap.map_name] += 1
-				continue
-			mapvotes[vote] += 1
+			if (global.config.defaultmap)
+				mapvotes[global.config.defaultmap.map_name] += 1
 	else
 		for(var/M in global.config.maplist)
 			mapvotes[M] = 1
@@ -319,7 +327,7 @@ SUBSYSTEM_DEF(mapping)
 
 /datum/controller/subsystem/mapping/proc/changemap(datum/map_config/VM)
 	if(!VM.MakeNextMap())
-		next_map_config = load_map_config(default_to_van = TRUE)
+		next_map_config = load_default_map_config()
 		message_admins("Failed to set new map with next_map.json for [VM.map_name]! Using default as backup!")
 		return
 
@@ -365,6 +373,7 @@ SUBSYSTEM_DEF(mapping)
 	if(!level_trait(z,ZTRAIT_RESERVED))
 		clearing_reserved_turfs = FALSE
 		CRASH("Invalid z level prepared for reservations.")
+	build_area_turfs(z, TRUE)
 	var/turf/A = get_turf(locate(16, 16,z))
 	var/turf/B = get_turf(locate(world.maxx - 16,world.maxy - 16,z))
 	var/block = block(A, B)
@@ -372,24 +381,24 @@ SUBSYSTEM_DEF(mapping)
 		// No need to empty() these, because it's world init and they're
 		// already /turf/open/space/basic.
 		var/turf/T = t
-		T.flags_1 |= UNUSED_RESERVATION_TURF_1
+		T.turf_flags |= UNUSED_RESERVATION_TURF
 	unused_turfs["[z]"] = block
 	reservation_ready["[z]"] = TRUE
 	clearing_reserved_turfs = FALSE
 
 /datum/controller/subsystem/mapping/proc/reserve_turfs(list/turfs)
-	for(var/i in turfs)
-		var/turf/T = i
+	var/area/default_area = GLOB.areas_by_type[world.area]
+	for(var/turf/T as anything in turfs)
 		T.empty(RESERVED_TURF_TYPE, RESERVED_TURF_TYPE, null, TRUE)
 		LAZYINITLIST(unused_turfs["[T.z]"])
 		unused_turfs["[T.z]"] |= T
-		T.flags_1 |= UNUSED_RESERVATION_TURF_1
-		GLOB.areas_by_type[world.area].contents += T
+		T.turf_flags |= UNUSED_RESERVATION_TURF
+		if(T.loc != default_area)
+			T.change_area(T.loc, default_area)
 		CHECK_TICK
 
 /datum/controller/subsystem/mapping/proc/reg_in_areas_in_z(list/areas)
-	for(var/B in areas)
-		var/area/A = B
+	for(var/area/A as anything in areas)
 		A.reg_in_areas_in_z()
 
 /datum/controller/subsystem/mapping/proc/get_isolated_ruin_z()
@@ -480,3 +489,43 @@ SUBSYSTEM_DEF(mapping)
 		if(!istype(trait, trait_type))
 			continue
 		trait.remove_tracked(removing)
+
+/datum/controller/subsystem/mapping/proc/initialize_random_world_generation()
+	// Ensure we have space_level datums for compiled-in maps
+	InitializeDefaultZLevels()
+
+	// Load only Kalypso as the base
+	station_start = world.maxz + 1
+
+	#ifdef TESTING
+	message_admins("Loading Kalypso for random world generation...")
+	#endif
+
+	var/list/FailedZs = list()
+	LoadGroup(FailedZs, "Kalypso", config.map_path, config.map_file, config.traits, ZTRAITS_TOWN)
+
+	if(LAZYLEN(FailedZs))
+		var/msg = "RED ALERT! Failed to load Kalypso for random world generation: [FailedZs[1]]"
+		message_admins(msg)
+		return
+
+	// Skip loading other z-levels - we only want Kalypso
+	log_world("Kalypso loaded successfully for random world generation")
+
+	// Generate the random world content
+	generate_random_world()
+
+	// Basic post-load setup
+	require_area_resort()
+	process_teleport_locs()
+	preloadTemplates()
+
+	// Add minimal transit level
+	transit = add_new_zlevel("Transit/Reserved", list(ZTRAIT_RESERVED = TRUE))
+	require_area_resort()
+	initialize_reserved_level(transit.z_value)
+	generate_z_level_linkages()
+
+
+/datum/controller/subsystem/mapping/proc/generate_random_world()
+	generate_complete_world()

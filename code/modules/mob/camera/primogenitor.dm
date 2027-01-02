@@ -10,10 +10,8 @@
 	layer = FLY_LAYER
 	plane = GAME_PLANE_UPPER
 	see_invisible = SEE_INVISIBLE_LIVING
-	uses_intents = FALSE
 	lighting_alpha = LIGHTING_PLANE_ALPHA_INVISIBLE
 	pass_flags = PASSCLOSEDTURF | PASSMOB | PASSTABLE
-	next_move_modifier = 0
 	var/obj/item/clothing/head/crown/serpcrown/containment
 	/// beam attached to the projectile
 	var/locomotion_hand_outgoing
@@ -51,10 +49,8 @@
 /mob/camera/primogenitor/proc/relay_speech_to_containment(message, bubble_type, list/spans, sanitize, datum/language/language, ignore_spam, forced)
 	containment.say(message)
 
-/mob/camera/primogenitor/proc/relay_speech_to_spirit(datum/source, ...)
+/mob/camera/primogenitor/proc/relay_speech_to_spirit(datum/source, list/arguments)
 	SIGNAL_HANDLER
-	var/list/arguments = args.Copy()
-	arguments.Cut(1, 2)
 	if(current_projection)
 		current_projection.Hear(arglist(arguments))
 		return
@@ -141,27 +137,28 @@
 		return FALSE
 
 	var/mob/dead/astral_projection/projection = new(A.loc, A)
+	current_projection = projection
 	projection.spirit = src
 	projection.ckey = ckey
-	projection.AddComponent(/datum/component/leash, A, projection.range_limit, null, null, "curse0", 'icons/effects/beam.dmi', TRUE, CALLBACK(src, TYPE_PROC_REF(/mob/dead/astral_projection, link_break_callback)))
+	projection.AddComponent(/datum/component/leash, A, projection.range_limit, null, null, "curse0", 'icons/effects/beam.dmi', TRUE, CALLBACK(projection, TYPE_PROC_REF(/mob/dead/astral_projection, link_break_callback)))
 	if(A == containment)
 		projection.projection_source_is_containment = TRUE
 
 	return TRUE
 
-/mob/camera/primogenitor/Hear(message, atom/movable/speaker, datum/language/message_language, raw_message, radio_freq, list/spans, message_mode)
+/mob/camera/primogenitor/Hear(message, atom/movable/speaker, datum/language/message_language, raw_message, radio_freq, list/spans, list/message_mods = list(), original_message)
 	. = ..()
 	if(!client)
 		return
 
 	// Create map text prior to modifying message for goonchat
-	create_chat_message(speaker, message_language, raw_message, spans, message_mode)
+	create_chat_message(speaker, message_language, raw_message, spans)
 	// Recompose message for AI hrefs, language incomprehension.
-	message = compose_message(speaker, message_language, raw_message, radio_freq, spans, message_mode)
+	message = compose_message(speaker, message_language, raw_message, radio_freq, spans, message_mods)
 	// voice muffling
 	if(isliving(speaker))
 		var/mob/living/living_speaker = speaker
-		if(living_speaker != src && living_speaker.client && src.can_hear()) //src.client already checked above
+		if(living_speaker != src && living_speaker.client && !HAS_TRAIT(src, TRAIT_DEAF)) //src.client already checked above
 			log_message("heard [key_name(living_speaker)] say: [raw_message]", LOG_SAY, "#0978b8", FALSE)
 	show_message(message, MSG_AUDIBLE)
 	return message

@@ -1,234 +1,142 @@
-/mob/living/carbon/human/proc/vampire_telepathy()
-	set name = "Telepathy"
-	set category = "VAMPIRE"
+/mob/living/carbon/human/proc/sire_spawn()
+	set name = "Sire Mortal"
+	set category = "RoleUnique.Vampire"
 
 	if(!mind)
 		return
 
-	var/datum/antagonist/vampire/vamp_datum = mind.has_antag_datum(/datum/antagonist/vampire)
-	if(!vamp_datum)
+	if(!clan)
+		return
+	if(!clan_position?.can_assign_positions)
+		to_chat(src, span_warning("I cannot sire..."))
 		return
 
-	var/datum/team/vampires/vamp_team = vamp_datum.team
-	if(!vamp_team)
+	var/obj/item/grabbing/bite/bite = get_item_by_slot(ITEM_SLOT_MOUTH)
+	if(!ishuman(bite?.grabbed) || bite.sublimb_grabbed != BODY_ZONE_PRECISE_NECK)
+		to_chat(src, span_warning("I must have someone's neck within my jaws."))
+		return
+	var/mob/living/carbon/human/victim = bite.grabbed
+	if(!(victim.ckey || ckey(victim.last_mind?.key)))
+		to_chat(src, span_warning("[victim.p_theyre(TRUE)] too simple to be sired."))
+		return
+	if(HAS_TRAIT(victim, TRAIT_VAMP_OFFERED))
+		to_chat(src, span_warning("[victim.p_theyve(TRUE)] already been offered a blessing."))
+		return
+	var/obj/item/organ/brain/victim_brain = victim.getorgan(/obj/item/organ/brain)
+	if(!victim_brain)
+		to_chat(src, span_warning("[victim.p_their(TRUE)] brain is gone."))
+		return
+	if(victim_brain.brain_death)
+		to_chat(src, span_warning("[victim.p_their(TRUE)] brain is too damaged."))
+		return
+	if(!CAN_HAVE_BLOOD(victim))
+		to_chat(src, span_warning("[victim.p_their(TRUE)] does not have blood."))
+		return
+	if(victim.get_blood_volume() > BLOOD_VOLUME_BAD)
+		to_chat(src, span_warning("[victim.p_their(TRUE)] blood is not thin enough to be sired."))
+		return
+	if(IS_DEADITE(victim))
+		to_chat(src, span_warning("The dead already walk. This one is the Dark Lady's servant."))
+	if(victim.mind.has_antag_datum(/datum/antagonist/werewolf))
+		to_chat(src, span_warning("[victim] tastes of beast. [victim.p_they()] will not sire."))
+		return
+	if(stat == DEAD && (world.time - victim.timeofdeath) > 4 MINUTES)
+		to_chat(src, span_warning("[victim.p_their(TRUE)] body has gone stiff. Too far gone to sire."))
+		return
+	if(tgui_alert(src, "Would you like to sire a new spawn?", "THE CURSE OF KAIN", list("MAKE IT SO", "I RESCIND")) != "MAKE IT SO")
+		to_chat(src, span_warning("I decide [victim] is unworthy."))
+		return
+	INVOKE_ASYNC(victim, TYPE_PROC_REF(/mob/living/carbon/human, vampire_conversion_prompt), src)
+
+/mob/living/carbon/human/proc/vampire_telepathy()
+	var/TELEPATHY_COOLDOWN = 30 SECONDS
+
+	set name = "Telepathy"
+	set category = "RoleUnique.Vampire"
+
+	if(!mind)
 		return
 
+	if(!clan)
+		return
+
+	if(world.time < src.last_telepathy_use + TELEPATHY_COOLDOWN)
+		var/remaining = round((src.last_telepathy_use + TELEPATHY_COOLDOWN - world.time) / 10, 1)
+		to_chat(src, span_warning("You must wait [remaining] seconds before using Telepathy again!"))
+		return
 
 	var/msg = browser_input_text(src, "Send a message", "COMMAND", max_length = MAX_MESSAGE_LEN, multiline = TRUE)
 	if(!msg)
 		return
-	if(stat > CONSCIOUS)
+
+	if(src.bloodpool > 25)
+		src.adjust_bloodpool(-25)
+	else
+		to_chat(src, span_danger("I don't have enough blood to send a telepathy message!"))
 		return
 
+	// set cooldown
+	src.last_telepathy_use = world.time
+
 	var/message = span_narsie("<B>A message from <span style='color:#[voice_color]'>[real_name]</span>: [msg]</B>")
-	to_chat(vamp_team.members, message)
-
-// Spells
-/obj/effect/proc_holder/spell/targeted/transfix
-	name = "Transfix"
-	overlay_state = "transfix"
-	releasedrain = 100
-	chargedrain = 0
-	chargetime = 0
-	range = 7
-	warnie = "sydwarning"
-	movement_interrupt = FALSE
-	chargedloop = null
-	invocation_type = "shout"
-	associated_skill = /datum/skill/magic/blood
-	antimagic_allowed = TRUE
-	recharge_time = 10 SECONDS
-	include_user = 0
-	max_targets = 1
-	/// Ignore crosses and give a different message
-	var/powerful = FALSE
-	/// Willpower divisor from INT
-	var/int_divisor = 3.3
-	/// Faces of blood die
-	var/blood_dice = 9
-	/// Faces of will die
-	var/will_dice = 6
-
-/obj/effect/proc_holder/spell/targeted/transfix/cast(list/targets, mob/user = usr)
-	var/msg = input("Soothe them. Dominate them. Speak and they will succumb.", "Transfix") as text|null
-	if(length(msg) < 10)
-		to_chat(user, span_userdanger("This not enough to ensnare their mind!"))
-		return FALSE
-	var/bloodskill = user.get_skill_level(/datum/skill/magic/blood)
-	var/bloodroll = roll(bloodskill, blood_dice)
-	user.say(msg)
-	if(powerful)
-		user.visible_message("<font color='red'>[user]'s eyes glow a ghastly red as they project their will outwards!</font>")
-	for(var/mob/living/carbon/human/L in targets)
-		if(L.stat)
-			continue
-		var/datum/antagonist/vampire/VD = L.mind?.has_antag_datum(/datum/antagonist/vampire)
-		if(VD)
-			continue
-		if(L.cmode)
-			will_dice++
-		var/willpower = round(L.STAINT / int_divisor, 1)
-		var/willroll = roll(willpower, will_dice)
-		// If the vampire failed badly
-		var/knowledgable = (willroll - bloodroll) >= 3
-
-		var/found_psycross = FALSE
-		if(!powerful)
-			for(var/obj/item/clothing/neck/psycross/silver/I in L.contents) //Subpath fix.
-				found_psycross = TRUE
-				break
-
-		if(bloodroll >= willroll)
-			if(found_psycross == TRUE)
-				var/extra = "!"
-				if(knowledgable)
-					extra = ", I sense the caster was [user]!"
-				to_chat(L, "<font color='white'>The silver psycross shines and protect me from unholy magic[extra]</font>")
-				to_chat(user, span_userdanger("[L] has my BANE! It causes me to fail to ensnare their mind!"))
-				break
-			L.drowsyness = min(L.drowsyness + 50, 150)
-			switch(L.drowsyness)
-				if(0 to 50)
-					to_chat(L, "You feel like a curtain is coming over your mind.")
-					to_chat(user, "Their mind gives way slightly.")
-					L.Slowdown(20)
-				if(51 to 90)
-					to_chat(L, "Your eyelids force themselves shut as you feel intense lethargy.")
-					to_chat(user, "They will not be able to resist much more.")
-					L.eyesclosed = TRUE
-					L.become_blind("eyelids")
-					if(L.hud_used)
-						for(var/atom/movable/screen/eye_intent/eyet in L.hud_used.static_inventory)
-							eyet.update_icon(L)
-					L.Slowdown(50)
-				if(91 to INFINITY)
-					to_chat(L, span_userdanger("You can't take it anymore. Your legs give out as you fall into the dreamworld."))
-					to_chat(user, "They're mine now.")
-					L.eyesclosed = TRUE
-					L.become_blind("eyelids")
-					if(L.hud_used)
-						for(var/atom/movable/screen/eye_intent/eyet in L.hud_used.static_inventory)
-							eyet.update_icon(L)
-					L.Slowdown(50)
-					sleep(5 SECONDS)
-					if(!QDELETED(L))
-						L.Sleeping(1 MINUTES)
-			continue
-		///Reward the user with the caster if they managed to roll higher than the blood magic
-		else
-			if(found_psycross == TRUE)
-				to_chat(L, "<font color='white'>The silver psycross shines and protect me from unholy magic, i sense the caster was [user]!</font>")
-				to_chat(user, span_userdanger("[L] has my BANE! It causes me to fail to ensnare their mind!"))
-			else
-				to_chat(user, span_userdanger("I fail to ensnare their mind!"))
-				if(!powerful)
-					var/holypower = L.get_skill_level(/datum/skill/magic/holy)
-					var/magicpower = round(L.get_skill_level(/datum/skill/magic/arcane) * 0.6, 1)
-					var/roll = roll(1 + holypower + magicpower, 5)
-					if(roll > bloodroll)
-						to_chat(L, "I feel like the unholy magic came from [user]. I should use my magic or miracles on them.")
-	return TRUE
-
-/obj/effect/proc_holder/spell/targeted/transfix/master
-	name = "Subjugate"
-	overlay_state = "transfixmaster"
-	releasedrain = 150
-	max_targets = 0
-	powerful = TRUE
+	log_telepathy("[key_name(src)] used vampiric telepathy to say: [msg]")
+	to_chat(clan?.clan_members, message)
 
 /mob/living/carbon/human/proc/disguise_button()
 	set name = "Disguise"
-	set category = "VAMPIRE"
+	set category = "RoleUnique.Vampire"
 
-	var/datum/antagonist/vampire/VD = mind?.has_antag_datum(/datum/antagonist/vampire)
-	if(!VD)
+	var/datum/component/vampire_disguise/disguise_comp = GetComponent(/datum/component/vampire_disguise)
+	if(!disguise_comp)
+		to_chat(src, span_warning("I cannot disguise myself."))
 		return
-	if(world.time < VD.last_transform + 30 SECONDS)
-		var/timet2 = (VD.last_transform + 30 SECONDS) - world.time
-		to_chat(src, "<span class='warning'>No.. not yet. [round(timet2/10)]s</span>")
-		return
-	if(VD.disguised)
-		VD.last_transform = world.time
-		vampire_undisguise(VD)
+
+	if(disguise_comp.disguised)
+		disguise_comp.remove_disguise(src)
 	else
-		if(VD.vitae < 100)
-			to_chat(src, "<span class='warning'>I don't have enough Vitae!</span>")
-			return
-		VD.last_transform = world.time
-		vampire_disguise(VD)
+		disguise_comp.apply_disguise(src)
 
 /mob/living/carbon/human/proc/vampire_disguise(datum/antagonist/vampire/VD)
-	if(!VD)
+	if(clan)
 		return
-	VD.disguised = TRUE
-	skin_tone = VD.cache_skin
-	var/obj/item/organ/eyes/eyes = getorganslot(ORGAN_SLOT_EYES)
-
-	set_hair_color(VD.cache_hair, FALSE)
-	set_facial_hair_color(VD.cache_hair, FALSE)
-	eyes.eye_color = VD.cache_eyes
-	mob_biotypes = MOB_ORGANIC
-	update_body()
-	update_body_parts(redraw = TRUE)
-	to_chat(src, span_notice("My true form is hidden."))
+	var/datum/component/vampire_disguise/disguise_comp = GetComponent(/datum/component/vampire_disguise)
+	disguise_comp.apply_disguise(src)
 
 /mob/living/carbon/human/proc/vampire_undisguise(datum/antagonist/vampire/VD)
-	if(!VD)
+	if(clan)
 		return
-	VD.disguised = FALSE
-
-	var/obj/item/organ/eyes/eyes = getorganslot(ORGAN_SLOT_EYES)
-
-	mob_biotypes = MOB_UNDEAD
-	skin_tone = "c9d3de"
-	set_hair_color("#181a1d", FALSE)
-	set_facial_hair_color("#181a1d", FALSE)
-	eyes.eye_color = "#ff0000"
-	update_body()
-	update_body_parts(redraw = TRUE)
-	to_chat(src, span_danger("My true form is revealed."))
+	var/datum/component/vampire_disguise/disguise_comp = GetComponent(/datum/component/vampire_disguise)
+	disguise_comp.remove_disguise(src)
 
 
 /mob/living/carbon/human/proc/blood_strength()
 	set name = "Night Muscles"
-	set category = "VAMPIRE"
+	set category = "RoleUnique.Vampire"
 
-	var/cooldown = FALSE
-	var/cooldown_time = 3000 // Five minutes cooldown
-
-	var/datum/antagonist/vampire/VD = mind.has_antag_datum(/datum/antagonist/vampire)
-	if(!VD)
+	if(!clan)
 		return
-	if(VD.disguised)
+	if(SEND_SIGNAL(src, COMSIG_DISGUISE_STATUS))
 		to_chat(src, span_warning("My curse is hidden."))
 		return
-	if(VD.vitae < 500)
+	if(bloodpool < 500)
 		to_chat(src, span_warning("Not enough vitae."))
 		return
-	if(has_status_effect(/datum/status_effect/buff/bloodstrength))
-		to_chat(src, span_warning("Already active."))
-		return
-	if(cooldown)
-		to_chat(src, span_warning("I can't cast it yet!"))
+
 
 	// Gain experience towards blood magic
 	var/mob/living/carbon/human/licker = usr
-	var/boon = usr.get_learning_boon(/datum/skill/magic/blood)
-	var/amt2raise = licker.STAINT*2
-	usr.adjust_experience(/datum/skill/magic/blood, floor(amt2raise * boon), FALSE)
-	VD.adjust_vitae(-500)
+	var/boon = usr.get_learning_boon(/datum/attribute/skill/magic/blood)
+	var/amt2raise = GET_MOB_ATTRIBUTE_VALUE(licker, STAT_INTELLIGENCE)*2
+	usr.adjust_experience(/datum/attribute/skill/magic/blood, floor(amt2raise * boon), FALSE)
+	adjust_bloodpool(-500)
 	apply_status_effect(/datum/status_effect/buff/bloodstrength)
 	to_chat(src, "<span class='greentext'>! NIGHT MUSCLES !</span>")
 	src.playsound_local(get_turf(src), 'sound/misc/vampirespell.ogg', 100, FALSE, pressure_affected = FALSE)
-	cooldown = TRUE
-	sleep(cooldown_time)
-	to_chat(src, "<span class='info'>My [name] ability is ready to be casted again.</span>")
-	cooldown = FALSE
 
 /datum/status_effect/buff/bloodstrength
 	id = "bloodstrength"
 	alert_type = /atom/movable/screen/alert/status_effect/buff/bloodstrength
-	effectedstats = list(STATKEY_STR = 6)
+	effectedstats = list(STAT_STRENGTH = 6)
 	duration = 1 MINUTES
 
 /atom/movable/screen/alert/status_effect/buff/bloodstrength
@@ -238,91 +146,56 @@
 
 /mob/living/carbon/human/proc/blood_celerity()
 	set name = "Quickening"
-	set category = "VAMPIRE"
+	set category = "RoleUnique.Vampire"
 
-	var/cooldown = FALSE
-	var/cooldown_time = 3000 // Five minutes cooldown
-
-	var/datum/antagonist/vampire/VD = mind.has_antag_datum(/datum/antagonist/vampire)
-	if(!VD)
+	if(!clan)
 		return
-	if(VD.disguised)
+	if(SEND_SIGNAL(src, COMSIG_DISGUISE_STATUS))
 		to_chat(src, "<span class='warning'>My curse is hidden.</span>")
 		return
-	if(VD.vitae < 500)
+	if(bloodpool < 500)
 		to_chat(src, "<span class='warning'>Not enough vitae.</span>")
 		return
-	if(has_status_effect(/datum/status_effect/buff/celerity))
-		to_chat(src, "<span class='warning'>Already active.</span>")
-		return
-	if(cooldown)
-		to_chat(src, "<span class='warning'>I can't cast it yet!</span>")
+
 	// Gain experience towards blood magic
 	var/mob/living/carbon/human/licker = usr
-	var/boon = usr.get_learning_boon(/datum/skill/magic/blood)
-	var/amt2raise = licker.STAINT*2
-	usr.adjust_experience(/datum/skill/magic/blood, floor(amt2raise * boon), FALSE)
-	VD.adjust_vitae(-500)
+	var/boon = usr.get_learning_boon(/datum/attribute/skill/magic/blood)
+	var/amt2raise = GET_MOB_ATTRIBUTE_VALUE(licker, STAT_INTELLIGENCE)*2
+	usr.adjust_experience(/datum/attribute/skill/magic/blood, floor(amt2raise * boon), FALSE)
+	adjust_bloodpool(-500)
 	apply_status_effect(/datum/status_effect/buff/celerity)
 	to_chat(src, "<span class='greentext'>! QUICKENING !</span>")
 	src.playsound_local(get_turf(src), 'sound/misc/vampirespell.ogg', 100, FALSE, pressure_affected = FALSE)
-	cooldown = TRUE
-	sleep(cooldown_time)
-	to_chat(src, "<span class='info'>My [name] ability is ready to be casted again.</span>")
-	cooldown = FALSE
 
-/datum/status_effect/buff/celerity
-	id = "celerity"
-	alert_type = /atom/movable/screen/alert/status_effect/buff/celerity
-	effectedstats = list(STATKEY_SPD = 15, STATKEY_PER = 10)
-	duration = 30 SECONDS
-
-/datum/status_effect/buff/celerity/nextmove_modifier()
-	return 0.60
-
-/atom/movable/screen/alert/status_effect/buff/celerity
-	name = "Quickening"
-	desc = ""
-	icon_state = "bleed1"
 
 /mob/living/carbon/human/proc/blood_fortitude()
 	set name = "Armor of Darkness"
-	set category = "VAMPIRE"
-	var/cooldown = FALSE
-	var/cooldown_time = 6000 // Ten minutes cooldown, you get an anticrit 100 melee armor for free with the stats.
+	set category = "RoleUnique.Vampire"
 
-	var/datum/antagonist/vampire/VD = mind.has_antag_datum(/datum/antagonist/vampire)
-	if(!VD)
+	if(clan)
 		return
-	if(VD.disguised)
+	if(SEND_SIGNAL(src, COMSIG_DISGUISE_STATUS))
 		to_chat(src, "<span class='warning'>My curse is hidden.</span>")
 		return
-	if(VD.vitae < 500)
+	if(bloodpool < 500)
 		to_chat(src, "<span class='warning'>Not enough vitae.</span>")
 		return
-	if(has_status_effect(/datum/status_effect/buff/fortitude))
-		to_chat(src, "<span class='warning'>Already active.</span>")
-		return
-	if(cooldown)
-		to_chat(src, "<span class='warning'>I can't cast it yet!</span>")
+
 	// Gain experience towards blood magic
 	var/mob/living/carbon/human/licker = usr
-	var/boon = usr.get_learning_boon(/datum/skill/magic/blood)
-	var/amt2raise = licker.STAINT*2
-	usr.adjust_experience(/datum/skill/magic/blood, floor(amt2raise * boon), FALSE)
-	VD.adjust_vitae(-500)
+	var/boon = usr.get_learning_boon(/datum/attribute/skill/magic/blood)
+	var/amt2raise = GET_MOB_ATTRIBUTE_VALUE(licker, STAT_INTELLIGENCE)*2
+	usr.adjust_experience(/datum/attribute/skill/magic/blood, floor(amt2raise * boon), FALSE)
+	adjust_bloodpool(-500)
 	apply_status_effect(/datum/status_effect/buff/fortitude)
 	to_chat(src, "<span class='greentext'>! ARMOR OF DARKNESS !</span>")
 	src.playsound_local(get_turf(src), 'sound/misc/vampirespell.ogg', 100, FALSE, pressure_affected = FALSE)
-	cooldown = TRUE
-	sleep(cooldown_time)
-	to_chat(src, "<span class='info'>My [name] ability is ready to be casted again.</span>")
-	cooldown = FALSE
+
 
 /datum/status_effect/buff/fortitude
 	id = "fortitude"
 	alert_type = /atom/movable/screen/alert/status_effect/buff/fortitude
-	effectedstats = list(STATKEY_END = 20, STATKEY_CON = 20)
+	effectedstats = list(STAT_ENDURANCE = 20, STAT_CONSTITUTION = 20)
 	duration = 30 SECONDS
 
 /atom/movable/screen/alert/status_effect/buff/fortitude
@@ -336,7 +209,7 @@
 		var/mob/living/carbon/human/H = owner
 		QDEL_NULL(H.skin_armor)
 		H.skin_armor = new /obj/item/clothing/armor/skin_armor/vampire_fortitude(H)
-	owner.add_stress(/datum/stressevent/weed)
+	owner.add_stress(/datum/stress_event/weed)
 
 /datum/status_effect/buff/fortitude/on_remove()
 	if(ishuman(owner))
@@ -351,48 +224,11 @@
 	desc = ""
 	icon_state = null
 	body_parts_covered = FULL_BODY
-	armor = list("blunt" = 100, "slash" = 100, "stab" = 100,  "piercing" = 0, "fire" = 0, "acid" = 0)
+	armor_type = /datum/armor/skin/vampire
 	prevent_crits = list(BCLASS_CUT, BCLASS_STAB, BCLASS_BLUNT, BCLASS_TWIST)
 	blocksound = SOFTHIT
 	blade_dulling = DULLING_BASHCHOP
-	sewrepair = TRUE
-	max_integrity = 0
+	sewrepair = null
+	resistance_flags = INDESTRUCTIBLE
 
-/mob/living/carbon/human/proc/vamp_regenerate()
-	set name = "Regenerate"
-	set category = "VAMPIRE"
-	var/cooldown = FALSE
-	var/cooldown_time = 6000 // Ten minutes cooldown, it's a goddamn AHEAL
 
-	var/silver_curse_status = FALSE
-	for(var/datum/status_effect/debuff/silver_curse/SC in status_effects)
-		silver_curse_status = TRUE
-		break
-	var/datum/antagonist/vampire/VD = mind.has_antag_datum(/datum/antagonist/vampire)
-	if(!VD)
-		return
-	if(VD.disguised)
-		to_chat(src, "<span class='warning'>My curse is hidden.</span>")
-		return
-	if(silver_curse_status)
-		to_chat(src, "<span class='warning'>My BANE is not letting me REGENERATE!.</span>")
-		return
-	if(VD.vitae < 500)
-		to_chat(src, "<span class='warning'>Not enough vitae.</span>")
-		return
-	if(cooldown)
-		to_chat(src, "<span class='warning'>I can't cast it yet!</span>")
-	to_chat(src, "<span class='greentext'>! REGENERATE !</span>")
-	src.playsound_local(get_turf(src), 'sound/misc/vampirespell.ogg', 100, FALSE, pressure_affected = FALSE)
-	VD.adjust_vitae(-500)
-	// Gain experience towards blood magic
-	var/mob/living/carbon/human/licker = usr
-	var/boon = usr.get_learning_boon(/datum/skill/magic/blood)
-	var/amt2raise = licker.STAINT*2
-	usr.adjust_experience(/datum/skill/magic/blood, floor(amt2raise * boon), FALSE)
-	fully_heal(admin_revive = TRUE)
-	licker.grant_undead_eyes()
-	cooldown = TRUE
-	sleep(cooldown_time)
-	to_chat(src, "<span class='info'>My [name] ability is ready to be casted again.</span>")
-	cooldown = FALSE

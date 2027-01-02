@@ -28,15 +28,15 @@
 	if(!window_id)
 		CRASH("created a browser with no window id")
 	src.user = user
-	RegisterSignal(user, COMSIG_PARENT_QDELETING, PROC_REF(user_deleted))
+	RegisterSignal(user, COMSIG_QDELETING, PROC_REF(user_deleted))
 	src.owner = owner
-	RegisterSignal(owner, COMSIG_PARENT_QDELETING, PROC_REF(owner_deleted))
+	RegisterSignal(owner, COMSIG_QDELETING, PROC_REF(owner_deleted))
 	src.window_id = window_id
 	src.title = format_text(title)
 	src.width = width
 	src.height = height
 
-/datum/browser/Destroy(force, ...)
+/datum/browser/Destroy(force)
 	if(!isnull(user))
 		var/client/user_client = isclient(user) ? user : user.client
 		UnregisterSignal(user_client, COMSIG_MOB_CLIENT_MOVED)
@@ -63,6 +63,9 @@
 /datum/browser/proc/add_stylesheet(name, file)
 	if (istype(name, /datum/asset/spritesheet))
 		var/datum/asset/spritesheet/sheet = name
+		stylesheets["spritesheet_[sheet.name].css"] = "data/spritesheets/[sheet.name]"
+	else if (istype(name, /datum/asset/spritesheet_batched))
+		var/datum/asset/spritesheet_batched/sheet = name
 		stylesheets["spritesheet_[sheet.name].css"] = "data/spritesheets/[sheet.name]"
 	else
 		var/asset_name = "[name].css"
@@ -105,8 +108,8 @@
 			</head>
 			<body scroll=auto>
 				<div class='uiWrapper'>
-					<div class='uiTitle'><tt>[title]</tt></div>
-					<div class='uiContent'>
+					[title ? "<div class='uiTitle'><tt>[title]</tt></div>" : ""]
+					<div class='[title ? "uiContent" : ""]'>
 						[body]
 					</div>
 				</div>
@@ -114,18 +117,24 @@
 		</html>"}
 
 /datum/browser/proc/open(use_onclose = TRUE)
+	if(!user)
+		return
 	if(isnull(window_id))	//null check because this can potentially nuke goonchat
 		stack_trace("Browser [title] tried to open with a null ID")
 		to_chat(user, "<span class='danger'>The [title] browser you tried to open failed a sanity check! Please report this on github!</span>")
 		return
 	var/window_size = ""
-	if (width && height)
-		window_size = "size=[width]x[height];"
+	var/scaling = 1
+	var/client/user_client = isclient(user) ? user : user.client
+	if(user_client?.window_scaling)
+		scaling = user_client.window_scaling
+	if(width && height)
+		window_size = "size=[width * scaling]x[height * scaling];"
 	var/datum/asset/simple/namespaced/common/common_asset = get_asset_datum(/datum/asset/simple/namespaced/common)
 	common_asset.send(user)
-	if (stylesheets.len)
+	if(length(stylesheets))
 		SSassets.transport.send_assets(user, stylesheets)
-	if (scripts.len)
+	if(length(scripts))
 		SSassets.transport.send_assets(user, scripts)
 	user << browse(build_page(), "window=[window_id];[window_size][window_options]")
 	if (use_onclose)
@@ -134,9 +143,14 @@
 /datum/browser/proc/setup_onclose()
 	set waitfor = 0 //winexists sleeps, so we don't need to.
 	for (var/i in 1 to 10)
-		if (user && winexists(user, window_id))
-			onclose(user, window_id, owner)
+		if(isclient(user) && winexists(user, window_id))
+			var/client/client_user = user
+			onclose(client_user.mob, window_id, owner)
 			break
+		else
+			if (user?.client && winexists(user?.client, window_id))
+				onclose(user, window_id, owner)
+				break
 
 /datum/browser/proc/close()
 	if(!isnull(window_id))//null check because this can potentially nuke goonchat

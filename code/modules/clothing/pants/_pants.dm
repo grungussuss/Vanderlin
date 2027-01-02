@@ -9,16 +9,16 @@
 
 	body_parts_covered = GROIN|LEGS
 	resistance_flags = FLAMMABLE
-	max_integrity = INTEGRITY_WORST
+	max_integrity = INTEGRITY_OLD_WORST
 	prevent_crits = list(BCLASS_LASHING)
 	permeability_coefficient = 0.9
 	slot_flags = ITEM_SLOT_PANTS
-	armor = list("blunt" = 0, "slash" = 0, "stab" = 0,  "piercing" = 0, "fire" = 0, "acid" = 0)
+	armor_type = /datum/armor/none
 
 	equip_sound = 'sound/foley/equip/cloak_equip.ogg'
-	pickup_sound = 'sound/foley/equip/cloak_take_off.ogg'
-	break_sound = 'sound/foley/cloth_rip.ogg'
-	drop_sound = 'sound/foley/dropsound/cloth_drop.ogg'
+	pickup_sound = /datum/sound_effect/cloth_pickup
+	break_sound = /datum/sound_effect/cloth_rip
+	drop_sound = /datum/sound_effect/cloth_drop
 
 	dropshrink = 0.8
 
@@ -32,7 +32,8 @@
 	r_sleeve_status = SLEEVE_NORMAL
 	l_sleeve_status = SLEEVE_NORMAL
 
-	sewrepair = TRUE
+	sewrepair = /datum/attribute/skill/misc/sewing/mending
+	dyeable = TRUE
 	anvilrepair = null
 
 	var/fitted = NO_FEMALE_UNIFORM // For use in alternate clothing styles for women
@@ -43,15 +44,15 @@
 	var/obj/item/clothing/accessory/attached_accessory
 	var/mutable_appearance/accessory_overlay
 	var/mutantrace_variation = NO_MUTANTRACE_VARIATION //Are there special sprites for specific situations? Don't use this unless you need to.
-	var/freshly_laundered = FALSE
+	abstract_type = /obj/item/clothing/pants
 
-/obj/item/clothing/pants/worn_overlays(isinhands = FALSE)
-	. = list()
+/obj/item/clothing/pants/worn_overlays(mutable_appearance/standing, isinhands = FALSE, icon_file, dummy_block = FALSE)
+	. = ..()
 	if(!isinhands)
 		if(accessory_overlay)
 			. += accessory_overlay
 
-/obj/item/clothing/pants/attackby(obj/item/I, mob/user, params)
+/obj/item/clothing/pants/attackby(obj/item/I, mob/user, list/modifiers)
 	if(!attach_accessory(I, user))
 		return ..()
 
@@ -62,6 +63,12 @@
 		M.update_inv_pants()
 
 
+/obj/item/clothing/pants/get_examine_string(mob/user, thats)
+	. = ..()
+	if(attached_accessory)
+		. += " with [icon2html(attached_accessory, user)] \a [attached_accessory]"
+
+
 /obj/item/clothing/pants/equipped(mob/user, slot)
 	..()
 	if(adjusted)
@@ -70,11 +77,7 @@
 		if(!alt_covers_chest)
 			body_parts_covered |= CHEST
 
-	if(slot == SLOT_PANTS && freshly_laundered)
-		freshly_laundered = FALSE
-		SEND_SIGNAL(user, COMSIG_ADD_MOOD_EVENT, "fresh_laundry", /datum/mood_event/fresh_laundry)
-
-	if(attached_accessory && slot != SLOT_HANDS && ishuman(user))
+	if(attached_accessory && !(slot & ITEM_SLOT_HANDS) && ishuman(user))
 		var/mob/living/carbon/human/H = user
 		attached_accessory.on_uniform_equip(src, user)
 		if(attached_accessory.above_suit)
@@ -173,11 +176,3 @@
 		if(!alt_covers_chest)
 			body_parts_covered |= CHEST
 	return adjusted
-
-/obj/item/clothing/pants/examine(mob/user)
-	. = ..()
-	if(freshly_laundered)
-		. += "It looks fresh and clean."
-
-/obj/item/clothing/pants/rank
-	dying_key = DYE_REGISTRY_UNDER

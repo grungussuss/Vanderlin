@@ -90,7 +90,7 @@
 		return null
 
 /datum/SDQL_parser/proc/tokenl(i)
-	return lowertext(token(i))
+	return LOWER_TEXT(token(i))
 
 /datum/SDQL_parser/proc/query_options(i, list/node)
 	var/list/options = list()
@@ -99,6 +99,9 @@
 	query(i, node)
 	if(length(options))
 		node["options"] = options
+
+#define SDQL2_VALID_OPTION_TYPES list("proccall", "select", "priority", "autogc" , "sequential")
+#define SDQL2_VALID_OPTION_VALUES list("async", "blocking", "force_nulls", "skip_nulls", "high", "normal", "keep_alive" , "true")
 
 //option_assignment:	query_option '=' define
 /datum/SDQL_parser/proc/option_assignment(i, list/node, list/assignment_list = list())
@@ -112,6 +115,9 @@
 		parse_error("Invalid optoin value: [val]")
 	assignment_list[type] = val
 	return (i + 3)
+
+#undef SDQL2_VALID_OPTION_TYPES
+#undef SDQL2_VALID_OPTION_VALUES
 
 //option_assignments: option_assignment, [',' option_assignments]
 /datum/SDQL_parser/proc/option_assignments(i, list/node, list/store)
@@ -605,7 +611,7 @@
 		node += "null"
 		i++
 
-	else if(lowertext(copytext(token(i), 1, 3)) == "0x" && isnum(hex2num(copytext(token(i), 3))))
+	else if(LOWER_TEXT(copytext(token(i), 1, 3)) == "0x" && isnum(hex2num(copytext(token(i), 3))))
 		node += hex2num(copytext(token(i), 3))
 		i++
 

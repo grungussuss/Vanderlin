@@ -13,11 +13,14 @@ You can use the run_loc_bottom_left and run_loc_top_right to get turfs for testi
 
 GLOBAL_DATUM(current_test, /datum/unit_test)
 GLOBAL_VAR_INIT(failed_any_test, FALSE)
-GLOBAL_VAR(test_log)
+/// When unit testing, all logs sent to log_mapping are stored here and retrieved in log_mapping unit test.
+GLOBAL_LIST_EMPTY(unit_test_mapping_logs)
 
 /// The name of the test that is currently focused.
 /// Use the PERFORM_ALL_TESTS macro instead.
 GLOBAL_VAR_INIT(focused_test, focused_test())
+/// Global assoc list of required mapping items, [item typepath] to [required item datum].
+GLOBAL_LIST_EMPTY(required_map_items)
 
 /proc/focused_test()
 	for(var/datum/unit_test/unit_test as anything in subtypesof(/datum/unit_test))
@@ -69,8 +72,8 @@ GLOBAL_VAR_INIT(focused_test, focused_test())
 /datum/unit_test/Destroy()
 	QDEL_LIST(allocated)
 	// clear the test area
-	for(var/turf/turf as anything in Z_TURFS(run_loc_floor_bottom_left.z))
-		for(var/content as anything in turf.contents)
+	for(var/turf/turf in Z_TURFS(run_loc_floor_bottom_left.z))
+		for(var/content in turf.contents)
 			if(istype(content, /obj/effect/landmark))
 				continue
 			qdel(content)
@@ -91,11 +94,17 @@ GLOBAL_VAR_INIT(focused_test, focused_test())
 /// Instances allocated through this proc will be destroyed when the test is over
 /datum/unit_test/proc/allocate(type, ...)
 	var/list/arguments = args.Copy(2)
-	if (!arguments.len)
-		arguments = list(run_loc_floor_bottom_left)
-	else if (arguments[1] == null)
-		arguments[1] = run_loc_floor_bottom_left
-	var/instance = new type(arglist(arguments))
+	if(ispath(type, /atom))
+		if (!arguments.len)
+			arguments = list(run_loc_floor_bottom_left)
+		else if (arguments[1] == null)
+			arguments[1] = run_loc_floor_bottom_left
+	var/instance
+	// Byond will throw an index out of bounds if arguments is empty in that arglist call. Sigh
+	if(length(arguments))
+		instance = new type(arglist(arguments))
+	else
+		instance = new type()
 	allocated += instance
 	return instance
 
@@ -126,14 +135,35 @@ GLOBAL_VAR_INIT(focused_test, focused_test())
 		/obj/item/storage/fancy,
 		//needs a mob passed to view it
 		/atom/movable/screen/credit,
-		//invalid without mob/living passed
-		/obj/shapeshift_holder,
 		// requires a pod passed
 		/obj/effect/DPfall,
 		/obj/effect/DPtarget,
 		// prompts loc for input
 		/obj/item/clothing/shirt/grenzelhoft,
+		// Sets usr on initialise,
+		/obj/item/sendingstonesummoner,
+		// sets all it's shit on initialize
+		/obj/effect/temp_visual/offered_item_effect,
+		// This should be obvious
+		/obj/merge_conflict_marker,
+		///this object exists purely to create a template spawning it in is nah
+		/obj/effect/landmark/house_spot,
+		/// stuff in this sets everyting in initialize args
+		/obj/effect/fuse,
+		///shit that calls explosion() should probably not be called in empty space
+		/obj/effect/temp_visual/target/meteor,
+		/obj/effect/meatvine_controller,
+		//Single use case holder atom requiring a user
+		/atom/movable/looking_holder,
+		///same as with the primordials
+		/obj/effect/primordial_pool,
 	)
+	/// ???
+	ignore += typesof(/obj/effect/bombard_zone)
+	/// Spawns a lot of shit
+	ignore += typesof(/obj/structure/meatvine)
+	///this does some wonky things that we don't want in a test area
+	ignore += typesof(/obj/structure/stockpile_storage)
 	//these are VERY situational and need info passed
 	ignore += typesof(/obj/effect/abstract)
 	//needs a lich passed
@@ -148,16 +178,26 @@ GLOBAL_VAR_INIT(focused_test, focused_test())
 	//We have a baseturf limit of 10, adding more than 10 baseturf helpers will kill CI, so here's a future edge case to fix.
 	ignore += typesof(/obj/effect/baseturf_helper)
 	//Expects a mob to holderize, we have nothing to give
-	ignore += typesof(/obj/item/clothing/head/mob_holder)
+	ignore += typesof(/obj/item/mob_holder)
 	//Needs cards passed into the initilazation args
 	ignore += typesof(/obj/item/toy/cards/cardhand)
 	//needs multiple atoms passed
 	ignore += typesof(/obj/effect/buildmode_line)
 	//runtimes without a landmark to spawn on
 	ignore += typesof(/obj/structure/industrial_lift)
+	//will delay the test a LOT and cause a ton of spawns
+	ignore += typesof(/obj/effect/landmark/mapGenerator)
 
 	ignore += typesof(/obj/effect/spawner)
 	ignore += typesof(/atom/movable/screen)
+	ignore += typesof(/obj/abstract)
+	///these have turf changing race conditions when spawned specifically for create and destroy.
+	ignore += typesof(/mob/living/simple_animal/hostile/retaliate/primordial)
+
+	// Ignore all abstract types as they shouldn't be made
+	for(var/datum/sometype as anything in subtypesof(/datum))
+		if(IS_ABSTRACT(sometype))
+			ignore += sometype
 
 	return ignore
 
@@ -166,8 +206,7 @@ GLOBAL_VAR_INIT(focused_test, focused_test())
 
 	var/list/tests_to_run = subtypesof(/datum/unit_test)
 	var/list/focused_tests = list()
-	for(var/_test_to_run in tests_to_run)
-		var/datum/unit_test/test_to_run = _test_to_run
+	for(var/datum/unit_test/test_to_run as anything in tests_to_run)
 		if (initial(test_to_run.focus))
 			focused_tests += test_to_run
 	if(length(focused_tests))
@@ -196,7 +235,7 @@ GLOBAL_VAR_INIT(focused_test, focused_test())
 	if(ispath(test_path, /datum/unit_test/focus_only))
 		return
 
-	if(initial(test_path.abstract_type) == test_path)
+	if(IS_ABSTRACT(test_path))
 		return
 
 	var/datum/unit_test/test = new test_path
@@ -222,6 +261,7 @@ GLOBAL_VAR_INIT(focused_test, focused_test())
 
 		var/list/log_entry = list()
 		var/list/fail_reasons = test.fail_reasons
+		var/map_name = SSmapping.config.map_name
 
 		for(var/reasonID in 1 to LAZYLEN(fail_reasons))
 			var/text = fail_reasons[reasonID][1]
@@ -231,7 +271,7 @@ GLOBAL_VAR_INIT(focused_test, focused_test())
 			test.log_for_test(text, "error", file, line)
 
 			// Normal log message
-			log_entry += "\tFAILURE #[reasonID]: [text] at [file]:[line]"
+			log_entry += "\tFAILURE #[reasonID]: [text] at [file]:[line] on [map_name]"
 
 		if(length(log_entry))
 			message = log_entry.Join("\n")

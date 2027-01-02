@@ -72,7 +72,7 @@
 	* Ideally this would be items placed ontop of the mannequin
 	* instead of this. If we did the everything ontop of this
 	* mannequin becomes its equipment on spawn we couldnt
-	* choose if a tabbard is placed on a mannequins armor
+	* choose if a tabbard is placed on a mannequin's armor
 	* or cloak slot. Predefined spawners with a New(items_to_wear)
 	* list can define where each object is equipped but it would
 	* require code or subtypes.
@@ -100,7 +100,7 @@
 			if(slot)
 				MannequinEquip(clothing, slot)
 
-	update_icon()
+	update_appearance(UPDATE_OVERLAYS)
 
 /obj/structure/mannequin/attack_hand(mob/living/user)
 	if(user.a_intent.name == "punch")
@@ -127,15 +127,9 @@
 /obj/structure/mannequin/MouseDrop(atom/over_object)
 	. = ..()
 	var/mob/living/M = usr
-	if(!istype(M) || M.incapacitated(ignore_grab = TRUE) || !Adjacent(M) || unchangeable)
+	if(!istype(M) || M.incapacitated(IGNORE_GRAB) || !Adjacent(M) || unchangeable)
 		return
 	ShowInventory(M)
-
-/obj/structure/mannequin/update_icon()
-	..()
-	overlays.Cut()
-	underlays.Cut()
-	CreateOverlays()
 
 /*
 * This is where the button presses from ShowInventory() go.
@@ -144,7 +138,7 @@
 */
 /obj/structure/mannequin/Topic(href, href_list)
 	..()
-	if(tipped_over || !(iscarbon(usr)) || usr.incapacitated(ignore_grab = TRUE) || !Adjacent(usr))
+	if(tipped_over || !(iscarbon(usr)) || usr.incapacitated(IGNORE_GRAB) || !Adjacent(usr))
 		return
 	var/mob/living/carbon/user = usr
 	switch(href_list["command"])
@@ -179,7 +173,7 @@
 			if(user?.client)
 				user << browse(null, "window=mannequin[REF(src)]")
 			return
-	update_icon()
+	update_appearance(UPDATE_OVERLAYS)
 	ShowInventory(user)
 
 //Mannequin Interaction UI
@@ -206,7 +200,7 @@
 	. += "<BR><B>Belt:</B> <A href='byond://?src=[REF(src)];command=item_placement;item_slot=[BODY_ZONE_PRECISE_GROIN]'>[makeStrippingButton(clothing[SLOT_MANNEQUIN_BELT])]</A>"
 	. += "<BR><B>Ring:</B> <A href='byond://?src=[REF(src)];command=item_placement;item_slot=[SLOT_MANNEQUIN_RING]'>[makeStrippingButton(clothing[SLOT_MANNEQUIN_RING])]</A>" //No direct slot to equip.
 
-/obj/structure/mannequin/attackby(obj/item/I, mob/user)
+/obj/structure/mannequin/attackby(obj/item/I, mob/user, list/modifiers)
 	if(user.cmode || user.a_intent == INTENT_HARM || user.a_intent == INTENT_DISARM)
 		if(!tipped_over)
 			TipOver()
@@ -217,7 +211,7 @@
 //Mannequin exploded.
 /obj/structure/mannequin/Destroy()
 	DropAll()
-	..()
+	return ..()
 
 /obj/structure/mannequin/examine(mob/user)
 	..()
@@ -310,15 +304,15 @@
 	if(isclothing(item_to_check))
 		var/obj/item/clothing/C = item_to_check
 		//Thank you DM Refrence website for telling me how to find out negative if in arguments.
-		if(!(gender in C.allowed_sex) || !("human" in C.allowed_race))
-			to_chat(user, "<span class='warning'>This clothing wont fit this mannequins frame.</span>")
+		if(!(gender in C.allowed_sex) || !(SPEC_ID_HUMEN in C.allowed_race))
+			to_chat(user, "<span class='warning'>This clothing won't fit this mannequin's frame.</span>")
 			return FALSE
 
 	if(item_to_check.slot_flags & selected_area)
 		return TRUE
 
 	if(user)
-		to_chat(user, "<span class='warning'>\The [item_to_check] doesn't fit on the mannequins [PlacementDescriber(selected_area)].</span>")
+		to_chat(user, "<span class='warning'>\The [item_to_check] doesn't fit on the mannequin's [PlacementDescriber(selected_area)].</span>")
 	return FALSE
 
 /*
@@ -337,7 +331,7 @@
 	O.forceMove(src)
 	clothing[item_slot] = O
 
-	update_icon()
+	update_appearance(UPDATE_OVERLAYS)
 	return O
 
 /obj/structure/mannequin/proc/MannequinUnequip(obj/item/O, item_slot)
@@ -349,26 +343,26 @@
 	O.forceMove(get_turf(src))
 	clothing[item_slot] = null
 
-	update_icon()
+	update_appearance(UPDATE_OVERLAYS)
 	return O
 
 /*
 * THIS IS WHAT HAPPENS WHEN YOU
 * HAVE 3 SPRITES FOR EACH BODYPART!!!
 */
-/obj/structure/mannequin/proc/CreateOverlays()
-	//Pain... PAIN!!!.
+/obj/structure/mannequin/update_overlays()
+	. = ..()
 	var/list/mannequin_overlays = list()
 	for(var/cloth_slot in clothing)
 		if(isitem(clothing[cloth_slot]))
 			mannequin_overlays += FormatOverlay(clothing[cloth_slot], cloth_slot)
 	mannequin_overlays += bodypartsNightmare()
-	overlays += mannequin_overlays
+	. += mannequin_overlays
 
 /*
 * This proc returns a mutative overlay that
 * figures out what icon and icon_state to apply.
-* This is used in update_icon()
+* This is used in update_appearance(UPDATE_OVERLAYS)
 */
 /obj/structure/mannequin/proc/FormatOverlay(obj/item/worn_thing, slot_worn_on)
 	if(!worn_thing)
@@ -529,11 +523,11 @@
 	for(var/slot in clothing)
 		MannequinUnequip(null, slot)
 
-	update_icon()
+	update_appearance(UPDATE_OVERLAYS)
 
 //For knocking the mannequin over whenever it is hit by a hostile.
 /obj/structure/mannequin/proc/TipOver()
-	playsound(get_turf(src), 'sound/foley/dropsound/wooden_drop.ogg', 50, TRUE)
+	playsound(src, 'sound/foley/dropsound/wooden_drop.ogg', 50, TRUE)
 	density = FALSE
 	tipped_over = TRUE
 	DropAll()
@@ -546,7 +540,7 @@
 	for(var/obj/structure/mannequin/O in get_turf(src))
 		if(O.density && !O.tipped_over)
 			return
-	playsound(get_turf(src), 'sound/foley/woodclimb.ogg', 50, TRUE)
+	playsound(src, 'sound/foley/woodclimb.ogg', 50, TRUE)
 	density = TRUE
 	tipped_over = FALSE
 	var/matrix/mat = transform
@@ -727,7 +721,7 @@
 ////Subtypes/////
 /obj/structure/mannequin/male
 	name = "mannequin"
-	desc = "Its unsettlingly still."
+	desc = "It's unsettlingly still."
 	icon_state = "man"
 
 /*

@@ -5,7 +5,7 @@
 	name = "printing press"
 	icon = 'icons/roguetown/misc/machines.dmi'
 	icon_state = "Ppress_Clean"
-	desc = "The Archivist's wonder. Gears, ink, and wood b locks can turn the written word to the printed word."
+	desc = "The Archivist's wonder. Gears, ink, and wood blocks can turn the written word to the printed word."
 	density = TRUE
 	var/cooldown = 0
 	var/printing = FALSE
@@ -15,7 +15,7 @@
 
 	var/static/list/manuel_name_to_path = list()
 
-/obj/machinery/printingpress/attackby(obj/item/O, mob/user, params)
+/obj/machinery/printingpress/attackby(obj/item/O, mob/user, list/modifiers)
 	if(printing)
 		to_chat(user, span_warning("[src] is currently printing. Please wait."))
 		return
@@ -28,8 +28,11 @@
 			to_chat(user, span_notice("This canvas isn't signed."))
 			return
 		// Prompt the user to upload the manuscript
-		var/choice = input(user, "Do you want to add the painting to the archive?") in list("Yes", "No")
+		var/choice = tgui_alert(user, "Do you want to add the painting to the archive?", "Confirm", list("Yes", "No"))
 		if(choice == "Yes")
+			if(is_misc_banned(user.ckey, BAN_MISC_PUBLISH))
+				to_chat(src, span_danger("I have been banned from publishing to the archive."))
+				return
 			upload_painting(user, M)
 			to_chat(user, span_notice("The painting has been uploaded."))
 		else
@@ -39,11 +42,14 @@
 	if(istype(O, /obj/item/manuscript))
 		var/obj/item/manuscript/M = O
 		if(!M.written)
-			to_chat(user, span_notice("This manuscript is has yet to be authored and titled. You'll need to do so before uploading it."))
+			to_chat(user, span_notice("This manuscript has yet to be authored and titled. You'll need to do so before uploading it."))
 			return
 		// Prompt the user to upload the manuscript
-		var/choice = input(user, "Do you want to add the manuscript to the archive?") in list("Yes", "No")
+		var/choice = tgui_alert(user, "Do you want to add the manuscript to the archive?", "Confirm", list("Yes", "No"))
 		if(choice == "Yes")
+			if(is_misc_banned(user.ckey, BAN_MISC_PUBLISH))
+				to_chat(src, span_danger("I have been banned from publishing to the archive."))
+				return
 			upload_manuscript(user, M)
 			// // Optionally delete the manuscript after uploading
 			// qdel(M)
@@ -51,7 +57,8 @@
 		else
 			to_chat(user, span_notice("You decide not to upload the manuscript."))
 		return
-	if(istype(O, /obj/item/paper) && !has_paper)
+	// THIS IS FOR LOADING BLANK PAPER AS MATERIAL
+	if((O.type == /obj/item/paper) && !has_paper)
 		var/obj/item/paper/paper = O
 		if(paper.info)
 			to_chat(user, span_warning("The paper needs to be blank to be put into [src]."))
@@ -91,7 +98,11 @@
 		to_chat(user, span_warning("[src] is empty."))
 		return
 
-/obj/machinery/printingpress/attack_right(mob/user)
+/obj/machinery/printingpress/attack_hand_secondary(mob/user, list/modifiers)
+	. = ..()
+	if(. == SECONDARY_ATTACK_CANCEL_ATTACK_CHAIN)
+		return
+	. = SECONDARY_ATTACK_CANCEL_ATTACK_CHAIN
 	if(printing)
 		to_chat(user, span_warning("[src] is currently printing. Please wait."))
 		return
@@ -127,7 +138,7 @@
 	printing = TRUE
 	src.icon_state = "Ppress_Printing"
 	to_chat(user, span_warning("[src] starts printing..."))
-	playsound(src.loc, 'sound/misc/ppress.ogg', 100, FALSE)
+	playsound(src, 'sound/misc/ppress.ogg', 100, FALSE)
 	// Delete the blank paper as it's consumed during printing
 	if(loaded_paper)
 		qdel(loaded_paper)
@@ -147,7 +158,7 @@
 		visible_message("<span class='notice'>The printing press hums as it produces [book.name].</span>")
 
 	// Printing is done
-	GLOB.vanderlin_round_stats[STATS_BOOKS_PRINTED]++
+	record_round_statistic(STATS_BOOKS_PRINTED)
 	printing = FALSE
 	src.icon_state = "Ppress_Done"
 	cooldown = world.time + PRINTER_COOLDOWN
@@ -182,28 +193,42 @@
 	search_manuscripts(user, search_title, search_author, search_category)
 
 /obj/machinery/printingpress/proc/search_manuscripts(mob/user, search_title, search_author, search_category)
-	var/list/books = list()
+	var/list/matching_books = SSlibrarian.get_books(search_title, search_author, search_category)
+	var/list/available_books = SSlibrarian.pull_player_book_titles()
 
-	books |= SSlibrarian.get_books(search_title, search_author, search_category)
+	var/list/book_data_to_filename = list()
+	for(var/filename in available_books)
+		var/list/book_data = SSlibrarian.file2playerbook(filename)
+		if(book_data && book_data["book_title"])
+			book_data_to_filename[json_encode(book_data)] = filename
+
 	var/dat = "<h3>Manuscript Search Results:</h3><br>"
-	dat += "<table><tr><th>Author</th><th>Title</th><th>Category</th><th>Print</th></tr>"
-	var/list/decoded_books = SSlibrarian.pull_player_book_titles()
-	var/index = 0
-	for(var/list/book in books)
-		dat += "<tr><td>[book["author"]]</td><td>[book["book_title"]]</td><td>[book["category"]]</td><td><a href='byond://?src=[REF(src)];print=1;id=[decoded_books[index]]'>Print</a></td></tr>"
-		index++
-	if (!length(books))
+	dat += "<table><tr><th>Title</th><th>Author</th><th>Category</th><th>Print</th></tr>"
+
+	for(var/list/book in matching_books)
+		var/filename = book_data_to_filename[json_encode(book)]
+		if(filename)
+			dat += "<tr><td>[book["book_title"]]</td><td>[book["author"]]</td><td>[book["category"]]</td><td><a href='byond://?src=[REF(src)];print=1;filename=[url_encode(filename)]'>Print</a></td></tr>"
+
+	if(!length(matching_books))
 		dat += "<tr><td colspan='4'>No results found.</td></tr>"
 
 	dat += "</table>"
-	var/datum/browser/popup = new(user, "printing press", "Which book to print?", 400, 240)
+	var/datum/browser/popup = new(user, "printing press", "Which book to print?", 460, 500)
 	popup.set_content(dat)
 	popup.open()
 
-
 /obj/machinery/printingpress/Topic(href, href_list)
 	if(printing)
-		return // Ignore interactions while printing
+		return
 	if("print" in href_list)
-		var/id = url_encode(href_list["id"])
-		start_printing(usr, "archive", id)
+		var/filename = SANITIZE_FILENAME(href_list["filename"])
+
+		if(!SSlibrarian.player_book_exists(filename))
+			to_chat(usr, span_notice("This book doesn't exist."))
+			return
+
+		start_printing(usr, "archive", filename)
+
+#undef PRINTER_COOLDOWN
+#undef PRINTING_TIME

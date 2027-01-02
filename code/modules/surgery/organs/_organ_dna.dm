@@ -5,6 +5,7 @@
 	var/accessory_type
 	/// Accessory colors thats imprinted.
 	var/accessory_colors
+	var/datum/customizer_choice/organ/customizer_choice
 	/// Whether the DNA shouldn't yield an organ. This is so people can customize species that usually have an organ to not have one.
 	var/disabled = FALSE
 
@@ -22,11 +23,11 @@
 /// Imprints information on the organ.
 /datum/organ_dna/proc/imprint_organ(obj/item/organ/organ, datum/species/species)
 	if(accessory_type)
+		organ.customizer_choice = customizer_choice
 		organ.set_accessory_type(accessory_type, accessory_colors)
 
 /datum/organ_dna/eyes
 	var/eye_color = "#FFFFFF"
-	var/heterochromia = FALSE
 	var/second_color = "#FFFFFF"
 
 /datum/organ_dna/eyes/imprint_organ(obj/item/organ/organ, datum/species/species)
@@ -36,6 +37,7 @@
 	else
 		..()
 	var/obj/item/organ/eyes/eyes_organ = organ
-	eyes_organ.eye_color = eye_color
-	eyes_organ.heterochromia  = heterochromia
-	eyes_organ.second_color = second_color
+	if(eyes_organ.side == RIGHT_SIDE)
+		eyes_organ.eye_color = eye_color
+	else
+		eyes_organ.eye_color = second_color

@@ -1,21 +1,20 @@
 /mob/living/simple_animal/hostile/retaliate/elemental/collossus
 	icon = 'icons/mob/summonable/64x64.dmi'
-	name = "earthen collossus"
+	name = "earthen colossus"
 	icon_state = "collossus"
 	icon_living = "collossus"
 	icon_dead = "vvd"
-	summon_primer = "You are an collossus, a massive elemental. Elementals such as yourself are immeasurably old. Now you've been pulled from your home into a new world, that is decidedly less peaceful then your carefully guarded plane. How you react to these events, only time can tell."
+	summon_primer = "You are a colossus, a massive elemental. Elementals such as yourself are immeasurably old. Now you've been pulled from your home into a new world, that is decidedly less peaceful then your carefully guarded plane. How you react to these events, only time can tell."
 	tier = 4
 	gender = MALE
 	emote_hear = null
 	emote_see = null
 	speak_chance = 1
-	turns_per_move = 3
 	see_in_dark = 6
 	move_to_delay = 16
 	base_intents = list(/datum/intent/simple/elementalt2_unarmed)
 	butcher_results = list()
-	faction = list("elemental")
+	faction = list(FACTION_ELEMENTAL)
 	mob_biotypes = MOB_ORGANIC|MOB_BEAST
 	health = 1500
 	maxHealth = 1500
@@ -39,11 +38,10 @@
 	defdrain = 10
 	del_on_deaggro = 44 SECONDS
 	retreat_health = 0.3
-	food = 0
+
 	attack_sound = list('sound/combat/hits/onstone/wallhit.ogg')
-	pixel_x = -32
+	SET_BASE_PIXEL(-32, 0)
 	dodgetime = 0
-	aggressive = 1
 
 	base_constitution = 20
 	base_endurance = 20
@@ -52,20 +50,24 @@
 
 	ai_controller = /datum/ai_controller/collossus
 
-
-
+	del_on_death = TRUE
 
 /mob/living/simple_animal/hostile/retaliate/elemental/collossus/Initialize()
 	. = ..()
 	AddComponent(/datum/component/ai_aggro_system)
 
 /mob/living/simple_animal/hostile/retaliate/elemental/collossus/death(gibbed)
-	..()
 	var/turf/deathspot = get_turf(src)
 	new /obj/item/natural/elementalrelic(deathspot)
-	update_icon()
+	new /obj/item/natural/melded/t2(deathspot)
+	new /obj/item/natural/elementalfragment(deathspot)
+	new /obj/item/natural/elementalshard(deathspot)
+	new /obj/item/natural/elementalmote(deathspot)
+	new /obj/item/natural/elementalmote(deathspot)
+	new /obj/item/natural/elementalmote(deathspot)
+	new /obj/item/natural/elementalmote(deathspot)
 	spill_embedded_objects()
-	qdel(src)
+	return ..()
 
 /obj/projectile/earthenchunk
 	name = "Elemental Chunk"

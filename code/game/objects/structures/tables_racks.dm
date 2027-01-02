@@ -21,7 +21,7 @@
 	anchored = TRUE
 	layer = TABLE_LAYER
 	climbable = TRUE
-	pass_flags = LETPASSTHROW //You can throw objects over this, despite it's density.")
+	pass_flags_self = LETPASSTHROW|PASSTABLE
 	var/frame
 	var/framestack
 	var/buildstack
@@ -32,18 +32,18 @@
 	max_integrity = 100
 	integrity_failure = 0.33
 	destroy_sound = 'sound/combat/hits/onwood/destroyfurniture.ogg'
-	attacked_sound = list('sound/combat/hits/onwood/woodimpact (1).ogg','sound/combat/hits/onwood/woodimpact (2).ogg')
+	attacked_sound = /datum/sound_effect/woodimpact
 	blade_dulling = DULLING_BASHCHOP
 
+/obj/structure/table/Initialize()
+	. = ..()
+	AddElement(/datum/element/footstep_override, priority = STEP_SOUND_TABLE_PRIORITY, footstep = FOOTSTEP_OLDWOOD, barefootstep = FOOTSTEP_HARD_BAREFOOT, land_sound = 'sound/foley/jumpland/woodland.ogg')
+
 /obj/structure/table/update_icon()
+	. = ..()
 	if(smoothing_flags & SMOOTH_BITMASK)
 		QUEUE_SMOOTH(src)
 		QUEUE_SMOOTH_NEIGHBORS(src)
-
-/obj/structure/table/narsie_act()
-	var/atom/A = loc
-	qdel(src)
-	new /obj/structure/table/wood(A)
 
 /obj/structure/table/attack_paw(mob/user)
 	return attack_hand(user)
@@ -81,15 +81,14 @@
 
 /obj/structure/table/proc/after_added_effects(obj/item/item, mob/user)
 
-/obj/structure/table/CanPass(atom/movable/mover, turf/target)
-	if(istype(mover) && (mover.pass_flags & PASSTABLE))
-		return 1
+/obj/structure/table/CanAllowThrough(atom/movable/mover, turf/target)
+	. = ..()
+	if(.)
+		return
 	if(mover.throwing)
-		return 1
+		return TRUE
 	if(locate(/obj/structure/table) in get_turf(mover))
-		return 1
-	else
-		return !density
+		return TRUE
 
 /obj/structure/table/CanAStarPass(ID, dir, requester)
 	. = !density
@@ -118,97 +117,132 @@
 	if(pushed_mob.loc != loc) //Something prevented the tabling
 		return
 	pushed_mob.Knockdown(30)
-	pushed_mob.apply_damage(10, BRUTE)
+	pushed_mob.apply_damage(10, BRUTE, damage_type = BCLASS_BLUNT)
 	pushed_mob.apply_damage(40, STAMINA)
 	if(user.mind?.martial_art.smashes_tables && user.mind?.martial_art.can_use(user))
 		deconstruct(FALSE)
-	playsound(pushed_mob, "sound/effects/tableslam.ogg", 90, TRUE)
+	playsound(pushed_mob, /datum/sound_effect/tableslam, 90, TRUE)
 	pushed_mob.visible_message("<span class='danger'>[user] slams [pushed_mob] onto \the [src]!</span>", \
 								"<span class='danger'>[user] slams you onto \the [src]!</span>")
 	log_combat(user, pushed_mob, "tabled", null, "onto [src]")
 
 /obj/structure/table/proc/tableheadsmash(mob/living/user, mob/living/pushed_mob)
 	pushed_mob.Knockdown(30)
-	pushed_mob.apply_damage(40, BRUTE, BODY_ZONE_HEAD)
+	pushed_mob.apply_damage(40, BRUTE, BODY_ZONE_HEAD, damage_type = BCLASS_BLUNT)
 	pushed_mob.apply_damage(60, STAMINA)
 	take_damage(50)
 	if(user.mind?.martial_art.smashes_tables && user.mind?.martial_art.can_use(user))
 		deconstruct(FALSE)
-	playsound(pushed_mob, "sound/effects/tableheadsmash.ogg", 90, TRUE)
+	playsound(pushed_mob, /datum/sound_effect/tableheadsmash, 90, TRUE)
 	pushed_mob.visible_message("<span class='danger'>[user] smashes [pushed_mob]'s head against \the [src]!</span>",
 								"<span class='danger'>[user] smashes your head against \the [src]</span>")
 	log_combat(user, pushed_mob, "head slammed", null, "against [src]")
-	SEND_SIGNAL(pushed_mob, COMSIG_ADD_MOOD_EVENT, "table", /datum/mood_event/table_headsmash)
+	pushed_mob.add_stress(/datum/stress_event/table_headsmash)
 
-/obj/structure/table/attackby(obj/item/I, mob/user, params)
-	if(!(flags_1 & NODECONSTRUCT_1))
-		if(I.tool_behaviour == TOOL_SCREWDRIVER && deconstruction_ready)
-			to_chat(user, "<span class='notice'>I start disassembling [src]...</span>")
-			if(I.use_tool(src, user, 20, volume=50))
-				deconstruct(TRUE)
-			return
+/obj/structure/table/screwdriver_act(mob/living/user, obj/item/tool)
+	if(!deconstruction_ready)
+		return NONE
 
-		if(I.tool_behaviour == TOOL_WRENCH && deconstruction_ready)
-			to_chat(user, "<span class='notice'>I start deconstructing [src]...</span>")
-			if(I.use_tool(src, user, 40, volume=50))
-				playsound(src.loc, 'sound/blank.ogg', 50, TRUE)
-				deconstruct(TRUE, 1)
-			return
+	if(tool.use_tool(src, user, 20, volume=50))
+		deconstruct(TRUE)
 
-	if(istype(I, /obj/item/plate/tray))
-		var/obj/item/plate/tray/T = I
-		if(T.contents.len > 0) // If the tray isn't empty
-			for(var/obj/item/scattered_item as anything in T.contents)
-				scattered_item.forceMove(drop_location())
-			user.visible_message(span_notice("[user] empties [I] on [src]."))
-			return
-		// If the tray IS empty, continue on (tray will be placed on the table like other items)
+	return ITEM_INTERACT_SUCCESS
 
-	if(!user.cmode)
-		if(!(I.item_flags & ABSTRACT))
-			if(user.transferItemToLoc(I, drop_location(), silent = FALSE))
-				var/list/click_params = params2list(params)
-				//Center the icon where the user clicked.
-				if(!click_params || !click_params["icon-x"] || !click_params["icon-y"])
-					return
-				//Clamp it so that the icon never moves more than 16 pixels in either direction (thus leaving the table turf)
-				I.pixel_x = initial(I.pixel_x) + CLAMP(text2num(click_params["icon-x"]) - 16, -(world.icon_size/2), world.icon_size/2)
-				I.pixel_y = initial(I.pixel_y) + CLAMP(text2num(click_params["icon-y"]) - 16, -(world.icon_size/2), world.icon_size/2)
-				after_added_effects(I, user)
-				return TRUE
+/obj/structure/table/wrench_act(mob/living/user, obj/item/tool)
+	if(!deconstruction_ready)
+		return NONE
 
-	return ..()
+	if(!deconstruction_ready)
+		return NONE
 
-/obj/structure/table/ongive(mob/user, params)
-	var/obj/item/I = user.get_active_held_item()
-	if(I)
-		if(!(I.item_flags & ABSTRACT))
-			if(user.transferItemToLoc(I, drop_location(), silent = FALSE))
-				var/list/click_params = params2list(params)
-				//Center the icon where the user clicked.
-				if(!click_params || !click_params["icon-x"] || !click_params["icon-y"])
-					return
-				//Clamp it so that the icon never moves more than 16 pixels in either direction (thus leaving the table turf)
-				I.pixel_x = initial(I.pixel_x) + CLAMP(text2num(click_params["icon-x"]) - 16, -(world.icon_size/2), world.icon_size/2)
-				I.pixel_y = initial(I.pixel_y) + CLAMP(text2num(click_params["icon-y"]) - 16, -(world.icon_size/2), world.icon_size/2)
-				return 1
+	if(tool.use_tool(src, user, 40, volume=50))
+		deconstruct(TRUE, TRUE)
 
-/obj/structure/table/deconstruct(disassembled = TRUE, wrench_disassembly = 0)
-	if(disassembled)
-		if(!(flags_1 & NODECONSTRUCT_1))
-			var/turf/T = get_turf(src)
-			if(buildstack)
-				new buildstack(T, buildstackamount)
-			if(!wrench_disassembly)
-				new frame(T)
-			else
-				new framestack(T, framestackamount)
-	qdel(src)
+	return ITEM_INTERACT_SUCCESS
+
+/obj/structure/table/atom_deconstruct(disassembled)
+	. = ..()
+	var/turf/target_turf = get_turf(src)
+	if(buildstack)
+		new buildstack(target_turf, buildstackamount)
+
+	if(frame)
+		new frame(target_turf)
+	else if(framestack)
+		new framestack(get_turf(src), framestackamount)
+
+/obj/structure/table/item_interaction(mob/living/user, obj/item/tool, list/modifiers)
+	if(user.cmode)
+		return NONE
+
+	if(tool.item_flags & ABSTRACT)
+		return NONE
+
+	// Transfer once so dropped() runs only once, with the landing sound deferred.
+	if(!user.transferItemToLoc(tool, drop_location(), silent = TRUE))
+		return NONE
+
+	if(istype(tool, /obj/item/tablecloth))
+		if(try_add_tablecloth(user,tool))
+			return NONE
+
+	var/icon_x = text2num(LAZYACCESS(modifiers, ICON_X))
+	var/icon_y = text2num(LAZYACCESS(modifiers, ICON_Y))
+	// Center the icon where the user clicked. Or the center of the thing
+	if(!icon_x || !icon_y)
+		icon_x = ICON_SIZE_X / 2
+		icon_y = ICON_SIZE_Y / 2
+
+	var/target_x = tool.base_pixel_x + CLAMP(icon_x - 16, -(world.icon_size / 2), world.icon_size / 2)
+	var/target_y = tool.base_pixel_y + CLAMP(icon_y - 16, -(world.icon_size / 2), world.icon_size / 2)
+	var/placement_time = 0.3 SECONDS
+	var/matrix/normal_transform = tool.transform
+	var/normal_alpha = tool.alpha
+	tool.pixel_x = tool.base_pixel_x + (user.x - x) * world.icon_size + user.pixel_x
+	tool.pixel_y = tool.base_pixel_y + (user.y - y) * world.icon_size + user.pixel_y
+	tool.transform = matrix(normal_transform).Scale(0.25)
+	tool.alpha = 0
+	animate(tool, pixel_x = target_x, pixel_y = target_y, transform = normal_transform, alpha = normal_alpha, time = placement_time, easing = SINE_EASING | EASE_OUT)
+	if(tool.drop_sound)
+		addtimer(CALLBACK(src, PROC_REF(play_placement_sound), tool.drop_sound), placement_time)
+
+	after_added_effects(tool, user)
+
+	return ITEM_INTERACT_SUCCESS
+
+/obj/structure/table/proc/play_placement_sound(drop_sound)
+	playsound(src, drop_sound, DROP_SOUND_VOLUME, TRUE, ignore_walls = FALSE)
+
+/obj/structure/table/proc/try_add_tablecloth(mob/living/user, obj/item/tablecloth/cloth)
+	if(!istype(cloth, /obj/item/tablecloth))
+		return FALSE
+	if(locate(/obj/item/tablecloth) in src)
+		balloon_alert(user, "already has tablecloth!")
+		return FALSE
+	if(!user.transferItemToLoc(cloth, src))
+		return FALSE
+
+	vis_contents += cloth
+	cloth.vis_flags |= (VIS_INHERIT_PLANE|VIS_INHERIT_LAYER)
+	return TRUE
+
+/obj/structure/table/proc/remove_tablecloth()
+	var/obj/item/tablecloth/cloth = locate(/obj/item/tablecloth) in src
+	if(!cloth)
+		return FALSE
+	cloth.forceMove(get_turf(src))
+
+	vis_contents -= cloth
+	cloth.vis_flags &= (VIS_INHERIT_PLANE|VIS_INHERIT_LAYER)
+
+/obj/structure/table/examine(mob/user)
+	. = ..()
+	if(locate(/obj/item/tablecloth) in src)
+		. += span_info("The table has a tablecloth on it, you can remove it by interacting with it using your hand.")
 
 /*
  * Wooden tables
  */
-
 /obj/structure/table/wood
 	name = "wooden table"
 	icon = 'icons/roguetown/misc/tables.dmi'
@@ -220,7 +254,7 @@
 
 /obj/structure/table/wood/bar
 	resistance_flags = LAVA_PROOF | FIRE_PROOF | ACID_PROOF
-	flags_1 = NODECONSTRUCT_1
+	obj_flags = CAN_BE_HIT | NO_DEBRIS_AFTER_DECONSTRUCTION
 	max_integrity = 1000
 
 /obj/structure/table/wood/crafted
@@ -300,6 +334,40 @@
 /obj/structure/table/wood/large/corner_blue
 	icon_state = "largetable_alt2"
 
+/obj/structure/table/map
+	icon = 'icons/roguetown/misc/tables.dmi'
+	icon_state = "map_blank"
+	desc = "A table which probably should have a map covering it."
+
+/obj/structure/table/map/enigma
+	icon = 'icons/roguetown/misc/tables.dmi'
+	icon_state = "map_enigma"
+	desc = "A table displaying a map of Enigma."
+
+/obj/structure/table/map/vanderlin
+	icon_state = "map_vanderlin"
+	desc = "A table displaying a map of Vanderlin and Daftmarsh."
+
+/obj/structure/table/map/rosewood
+	icon_state = "map_rosewood"
+	desc = "A table displaying a map of Rosewood and White Palace Pass."
+
+/obj/structure/table/map/deshret
+	icon_state = "map_deshret"
+	desc = "A table displaying a map of Deshret and surrounding deserts."
+
+/obj/structure/table/map/amber
+	icon_state = "map_amber"
+	desc = "A table displaying a map of Amber Hollow. Regardless of serene appearance, the threat of Zizo's Claw underneath never lessens."
+
+/obj/structure/table/map/kingsfield
+	icon_state = "map_kingsfield"
+	desc = "A table displaying a map of the capital of Kingsfield."
+
+/obj/structure/table/map/baotha
+	icon_state = "map_baotha"
+	desc = "A table displaying the lands surrounding the fallen kingdom of Azuria, doomed to ash."
+
 /obj/structure/table/wood/fine
 	icon = 'icons/roguetown/misc/tables.dmi'
 	icon_state = "tablefine"
@@ -354,12 +422,43 @@
 	icon = MAP_SWITCH('icons/obj/smooth_structures/fancy_table_royalblue.dmi', 'icons/obj/structures.dmi')
 	icon_state = "fancy_table_royalblue"
 
+/obj/structure/table/wood/fancy/navy
+	icon = MAP_SWITCH('icons/obj/smooth_structures/fancy_table_navy.dmi', 'icons/obj/structures.dmi')
+	icon_state = "fancy_table_navy"
+
+/obj/structure/table/wood/smooth
+	name = "wooden table"
+	icon = MAP_SWITCH('icons/obj/smooth_structures/tablewood_smooth.dmi', 'icons/obj/structures.dmi')
+	icon_state = "tablewood_smooth"
+	smoothing_flags = SMOOTH_BITMASK | SMOOTH_OBJ
+
 /*	..................   More tables   ................... */
 /obj/structure/table/wood/reinf_long
 	icon_state = "tablewood_reinf"
 
 /obj/structure/table/wood/plain_alt
 	icon_state = "tablewood_plain"
+
+/obj/structure/table/wood/round
+	icon_state = "tablewood_round"
+
+/obj/structure/table/wood/cloth/brown
+	icon_state = "tablecloth_brown"
+
+/obj/structure/table/wood/cloth/beige
+	icon_state = "tablecloth_beige"
+
+/obj/structure/table/wood/cloth/red
+	icon_state = "tablecloth_red"
+
+/obj/structure/table/wood/cloth/blue
+	icon_state = "tablecloth_blue"
+
+/obj/structure/table/wood/cloth/green
+	icon_state = "tablecloth_green"
+
+/obj/structure/table/wood/cloth/purple
+	icon_state = "tablecloth_purple"
 
 /obj/structure/table/wood/large_new
 	icon_state = "alt_largetable_mid"
@@ -389,23 +488,11 @@
 	layer = TABLE_LAYER
 	density = TRUE
 	anchored = TRUE
-	pass_flags = LETPASSTHROW //You can throw objects over this, despite it's density.
+	pass_flags_self = LETPASSTHROW|PASSTABLE
 	max_integrity = 40
 	destroy_sound = 'sound/combat/hits/onwood/destroyfurniture.ogg'
-	attacked_sound = list('sound/combat/hits/onwood/woodimpact (1).ogg','sound/combat/hits/onwood/woodimpact (2).ogg')
+	attacked_sound = /datum/sound_effect/woodimpact
 	blade_dulling = DULLING_BASHCHOP
-
-/obj/structure/rack/examine(mob/user)
-	. = ..()
-// += "<span class='notice'>It's held together by a couple of <b>bolts</b>.</span>"
-
-/obj/structure/rack/CanPass(atom/movable/mover, turf/target)
-	if(src.density == 0) //Because broken racks -Agouri |TODO: SPRITE!|
-		return 1
-	if(istype(mover) && (mover.pass_flags & PASSTABLE))
-		return 1
-	else
-		return 0
 
 /obj/structure/rack/CanAStarPass(ID, dir, requester)
 	. = !density
@@ -422,31 +509,44 @@
 	if(O.loc != src.loc)
 		step(O, get_dir(O, src))
 
-/obj/structure/rack/attackby(obj/item/W, mob/user, params)
+/obj/structure/rack/wrench_act(mob/living/user, obj/item/I)
 	. = ..()
-	if (W.tool_behaviour == TOOL_WRENCH && !(flags_1&NODECONSTRUCT_1) && user.used_intent.type != INTENT_HELP)
-		W.play_tool_sound(src)
-		deconstruct(TRUE)
+	if(user.used_intent.type == INTENT_HELP)
 		return
 
-	if(!user.cmode)
-		if(!(W.item_flags & ABSTRACT))
-			if(user.transferItemToLoc(W, drop_location(), silent = FALSE))
-				var/list/click_params = params2list(params)
-				//Center the icon where the user clicked.
-				if(!click_params || !click_params["icon-x"] || !click_params["icon-y"])
-					return
-				//Clamp it so that the icon never moves more than 16 pixels in either direction (thus leaving the table turf)
-				W.pixel_x = initial(W.pixel_x) + CLAMP(text2num(click_params["icon-x"]) - 16, -(world.icon_size/2), world.icon_size/2)
-				W.pixel_y = initial(W.pixel_y) + CLAMP(text2num(click_params["icon-y"]) - 16, -(world.icon_size/2), world.icon_size/2)
-				return 1
+	I.play_tool_sound(src)
+	deconstruct(TRUE)
+
+/obj/structure/rack/item_interaction(mob/living/user, obj/item/tool, list/modifiers)
+	if(user.cmode)
+		return NONE
+
+	if(tool.item_flags & ABSTRACT)
+		return NONE
+
+	if(!user.temporarilyRemoveItemFromInventory(tool))
+		return NONE
+
+	if(!user.transferItemToLoc(tool, drop_location(), silent = FALSE))
+		return NONE
+
+	var/icon_x = text2num(LAZYACCESS(modifiers, ICON_X))
+	var/icon_y = text2num(LAZYACCESS(modifiers, ICON_Y))
+	// Center the icon where the user clicked. Or the center of the thing
+	if(!icon_x || !icon_y)
+		icon_x = ICON_SIZE_X / 2
+		icon_y = ICON_SIZE_Y / 2
+
+	tool.pixel_x = tool.base_pixel_x + CLAMP(icon_x - 16, -(world.icon_size / 2), world.icon_size / 2)
+	tool.pixel_y = tool.base_pixel_y + CLAMP(icon_y - 16, -(world.icon_size / 2), world.icon_size / 2)
+
+	return ITEM_INTERACT_SUCCESS
 
 /obj/structure/rack/attack_paw(mob/living/user)
 	attack_hand(user)
 
-
-/obj/structure/rack/deconstruct(disassembled = TRUE)
-	qdel(src)
+/obj/structure/rack/atom_deconstruct(disassembled)
+	return
 
 /obj/structure/rack/underworld
 	icon = 'icons/roguetown/misc/structure.dmi'
@@ -455,47 +555,36 @@
 	climb_offset = 10
 
 /obj/structure/rack/shelf
+	name = "shelf"
 	icon = 'icons/roguetown/misc/structure.dmi'
 	icon_state = "shelf"
 	climbable = FALSE
-	dir = SOUTH
-	pixel_y = 32
+	density = FALSE
+	climb_offset = 0
+	SET_BASE_PIXEL(0, 32)
 
 /obj/structure/rack/shelf/big
 	icon_state = "shelf_big"
-	climbable = FALSE
-	dir = SOUTH
-	pixel_y = 16
+	SET_BASE_PIXEL(0, 16)
 
 /obj/structure/rack/shelf/biggest
 	icon_state = "shelf_biggest"
-	pixel_y = 0
+	//this one is big enough it takes up the space of an entire tile, it should be dense
+	climbable = TRUE
+	density = TRUE
+	SET_BASE_PIXEL(0, 0)
 
-/obj/structure/rack/shelf/notdense // makes the wall mounted one less weird in a way, got downside of offset when loaded again tho
+// Shelves have been made nondense. The only functional difference this has now is a lower pixel_y
+/obj/structure/rack/shelf/notdense
 	density = FALSE
-	pixel_y = 24
-
-// Necessary to avoid a critical bug with disappearing weapons.
-/obj/structure/rack/attackby(obj/item/W, mob/user, params)
-	if(!user.cmode)
-		if(!(W.item_flags & ABSTRACT))
-			if(user.transferItemToLoc(W, drop_location(), silent = FALSE))
-				var/list/click_params = params2list(params)
-				if(!click_params || !click_params["icon-x"] || !click_params["icon-y"])
-					return
-				W.pixel_x = initial(W.pixel_x) + CLAMP(text2num(click_params["icon-x"]) - 16, -(world.icon_size/2), world.icon_size/2)
-				W.pixel_y = initial(W.pixel_y) + CLAMP(text2num(click_params["icon-y"]) - 16, -(world.icon_size/2), world.icon_size/2)
-				return 1
-	else
-		. = ..()
-
+	SET_BASE_PIXEL(0, 24)
 
 /obj/structure/table/optable
 	name = "operating table"
 	desc = ""
 	icon = 'icons/obj/surgery.dmi'
 	icon_state = "optable"
-	can_buckle = 1
+	can_buckle = TRUE
 	buckle_lying = NO_BUCKLE_LYING
 	buckle_requires_restraints = 1
 	var/mob/living/carbon/human/patient = null

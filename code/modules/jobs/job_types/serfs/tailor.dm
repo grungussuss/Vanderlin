@@ -1,30 +1,68 @@
+/datum/attribute_holder/sheet/job/tailor
+	attribute_variance = list(
+		/datum/attribute/skill/misc/sewing = list(10, 20),
+		/datum/attribute/skill/craft/tanning = list(10, 20),
+	)
+	raw_attribute_list = list(
+		STAT_INTELLIGENCE = 2,
+		STAT_SPEED = 2,
+		STAT_PERCEPTION = 2,
+		STAT_STRENGTH = -1,
+		/datum/attribute/skill/combat/wrestling = 20,
+		/datum/attribute/skill/combat/unarmed = 10,
+		/datum/attribute/skill/misc/swimming = 10,
+		/datum/attribute/skill/misc/climbing = 20,
+		/datum/attribute/skill/misc/athletics = 10,
+		/datum/attribute/skill/misc/sewing = 30,
+		/datum/attribute/skill/craft/tanning = 30,
+		/datum/attribute/skill/craft/crafting = 30,
+		/datum/attribute/skill/combat/knives = 20,
+		/datum/attribute/skill/misc/sneaking = 20,
+		/datum/attribute/skill/labor/taming = 30,
+		/datum/attribute/skill/misc/medicine = 20,
+		/datum/attribute/skill/educated/reading = 10,
+		/datum/attribute/skill/craft/carpentry = 10,
+		/datum/attribute/skill/misc/stealing = 10,
+		/datum/attribute/skill/educated/mathematics = 20
+	)
+
 /datum/job/tailor
-	title = "Tailor"
+	title = JOB_TAILOR
 	f_title = "Seamstress"
+	alt_titles = list("Dressmaker", "Clothier", "Sewist", "Couturier", "Outfitter")
 	tutorial = "Cloth, linen, silk and leather. \
 	You've tirelessly studied and poured your life into \
 	sewing articles of protection, padding, and fashion for serf and noble alike."
-	flag = TAILOR
 	department_flag = SERFS
 	job_flags = (JOB_ANNOUNCE_ARRIVAL | JOB_SHOW_IN_CREDITS | JOB_EQUIP_RANK | JOB_NEW_PLAYER_JOINABLE)
 	display_order = JDO_TAILOR
-	faction = FACTION_STATION
+	factions = list(FACTION_TOWN)
 	total_positions = 1
 	spawn_positions = 1
-	bypass_lastclass = TRUE
 
-	allowed_sexes = list(MALE, FEMALE)
 	allowed_races = RACES_PLAYER_ALL
 
-	outfit = /datum/outfit/job/tailor
+	outfit = /datum/outfit/tailor
+	give_bank_account = 25
+	knows_the_town = TRUE
+	known_by_the_town = TRUE
 	cmode_music = 'sound/music/cmode/towner/CombatTowner2.ogg'
 
-/datum/outfit/job/tailor
 	job_bitflag = BITFLAG_CONSTRUCTOR
 
-/datum/outfit/job/tailor/pre_equip(mob/living/carbon/human/H)
-	..()
+	attribute_sheet = /datum/attribute_holder/sheet/job/tailor
 
+	traits = list(
+		TRAIT_SEEPRICES
+	)
+	book_type = /obj/item/recipe_book/sewing
+
+/datum/outfit/tailor
+	name = JOB_TAILOR
+	pants = /obj/item/clothing/pants/tights/colored/red
+	shirt = /obj/item/clothing/shirt/undershirt/colored/red
+	armor = /obj/item/clothing/shirt/tunic/colored/red
+	cloak = /obj/item/clothing/cloak/raincloak/furcloak
 	shoes = /obj/item/clothing/shoes/nobleboot
 	head = /obj/item/clothing/head/courtierhat
 	belt = /obj/item/storage/belt/leather
@@ -32,30 +70,19 @@
 	beltl = /obj/item/key/tailor
 	backr = /obj/item/storage/backpack/satchel
 	neck = /obj/item/storage/belt/pouch/coins/mid
-	backpack_contents = list(/obj/item/needle = 1, /obj/item/natural/bundle/cloth = 2, /obj/item/natural/bundle/fibers = 1, /obj/item/dye_pack/luxury = 1, /obj/item/recipe_book/sewing = 1, /obj/item/weapon/knife/villager = 1)
 
-	H.adjust_skillrank(/datum/skill/misc/sewing, pick(4,5), TRUE)
-	H.adjust_skillrank(/datum/skill/craft/tanning, pick(3,4), TRUE)
-	H.adjust_skillrank(/datum/skill/craft/crafting, 3, TRUE)
-	H.adjust_skillrank(/datum/skill/combat/knives, 3, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/sneaking, 2, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/medicine, 2, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/reading, 1, TRUE)
-	H.adjust_skillrank(/datum/skill/craft/carpentry, 1, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/stealing, 1, TRUE)
-	H.adjust_skillrank(/datum/skill/labor/mathematics, 2, TRUE)
-	ADD_TRAIT(H, TRAIT_SEEPRICES, TRAIT_GENERIC)
-	if(H.gender == MALE)
-		pants = /obj/item/clothing/pants/tights/red
-		shirt = /obj/item/clothing/shirt/undershirt/red
-		armor = /obj/item/clothing/shirt/tunic/red
-		cloak = /obj/item/clothing/cloak/raincloak/furcloak
-	else
-		cloak = /obj/item/clothing/cloak/raincloak/furcloak
-		shirt = /obj/item/clothing/shirt/dress/gen/purple
-		armor = /obj/item/clothing/shirt/tunic/purple
-		pants = /obj/item/clothing/pants/tights/purple
-	H.change_stat(STATKEY_INT, 2)
-	H.change_stat(STATKEY_SPD, 2)
-	H.change_stat(STATKEY_PER, 1)
-	H.change_stat(STATKEY_STR, -1)
+	backpack_contents = list(
+		/obj/item/needle = 1,
+		/obj/item/natural/bundle/cloth/full = 1,
+		/obj/item/natural/bundle/fibers/full = 1,
+		/obj/item/dye_pack/luxury = 1,
+		/obj/item/recipe_book/sewing_leather = 1,
+		/obj/item/weapon/knife/villager = 1
+	)
+
+/datum/outfit/tailor/pre_equip(mob/living/carbon/human/equipped_human, visuals_only)
+	. = ..()
+	if(equipped_human.gender == FEMALE)
+		shirt = /obj/item/clothing/shirt/dress/gen/colored/purple
+		armor = /obj/item/clothing/shirt/tunic/colored/purple
+		pants = /obj/item/clothing/pants/tights/colored/purple

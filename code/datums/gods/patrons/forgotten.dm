@@ -2,33 +2,40 @@
 	name = "Psydon"
 	display_name = "Orthodox Psydonite"
 	domain = "God of Humenity, Dreams and Creation"
-	desc = "Deceased, slain by Necra in His final moments. She ripped His body apart to create The Ten... but He's still out there somewhere, right?"
+	desc = "Deceased, slain by Necra in His final moments. She ripped His body apart to create The Ten... we must put Him back together again. Psydon lives on, He will return."
 	flaws = "Grudge-Holding, Judgemental, Self-Sacrificing"
-	worshippers = "Grenzelhofters, Inquisitors, Heroes"
+	worshippers = "Grenzelhoftians, Inquisitors, Heroes"
 	sins = "Apostasy, Demon Worship, Betraying thy Father"
 	boons = "None. His power is divided."
+
 	associated_faith = /datum/faith/psydon
+	prayer_fail = "I can not talk to Him... I need His cross!"
+	confess_lines = list(
+		"THERE IS ONLY ONE TRUE GOD!",
+		"THE SUCCESSORS HALT HIS RETURN!",
+		"PSYDON WILL RETURN!",
+	)
+
+	associated_objects = alist(
+		PATRON_AMULET = list(
+			/obj/item/clothing/neck/psycross/silver,
+			/obj/item/clothing/neck/psycross
+		),
+		PATRON_STRUCTURE = list(
+			/obj/structure/fluff/psycross
+		),
+	)
+
+/datum/patron/psydon/extremist
+	display_name = "Extremist Psydonite"
+	desc = "The Ten are conmen, false prophets, and heathens. The acts of the Tennite church are all tricks to beguile the mind and dissuade you from following the true path of Psydon. My actions prove my faith and His strength. Psydon lives, and you cannot convince me otherwise."
+	flaws = "Stubborn, Fanatical, Spiteful"
+	worshippers = "Fanatics, Misinformed Fools"
+	sins = "Blasphemy, False Prophets, Trickery"
 	confess_lines = list(
 		"THERE IS ONLY ONE GOD!",
-		"THE SUCCESSORS HALT HIS RETURN!",
+		"YOUR FALSE TEN ARE LIES!",
 		"PSYDON LIVES!",
 	)
 
-/datum/patron/psydon/can_pray(mob/living/carbon/human/follower)
-	//We just kind of assume the follower is a human here
-	if(istype(follower.wear_neck, /obj/item/clothing/neck/psycross))
-		return TRUE
 
-	to_chat(follower, span_danger("I can not talk to Him... I need His cross on my neck!"))
-	return FALSE
-
-/datum/patron/psydon/progressive
-	display_name = "Progressive Psydonite"
-	desc = "Necra divided His body in an act of mercy to create The Ten, and since they are inheritors of His will, it's as if He's still here, right?"
-	flaws = "Fatalistic, Sentimental, Acquiescent"
-	worshippers = "Idealistic Dreamers, Optimists, Diplomats"
-	confess_lines = list(
-		"PSYDON AND THE TEN ARE THE RIGHTFUL GODS!",
-		"THE SUCCESSORS ARE HIS MANIFESTATIONS!",
-		"THROUGH THE TEN PSYDON LIVES!",
-	)

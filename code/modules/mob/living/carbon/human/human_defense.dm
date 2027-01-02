@@ -1,92 +1,191 @@
-/mob/living/carbon/human/getarmor(def_zone, type, damage, armor_penetration, blade_dulling)
+/mob/living/carbon/human/getarmor(def_zone, type, damage, armor_penetration, blade_dulling, simulate=FALSE)
 	var/armorval = 0
 	var/organnum = 0
+	//!once phys mods are in change this
+	if(has_status_effect(/datum/status_effect/buff/iron_skin))
+		damage *= 0.75
 
 	if(def_zone)
-		return checkarmor(def_zone, type, damage, armor_penetration, blade_dulling)
-		//If a specific bodypart is targetted, check how that bodypart is protected and return the value.
+		return checkarmor(def_zone, type, damage, armor_penetration, blade_dulling, simulate)
+		//If a specific bodypart is targeted, check how that bodypart is protected and return the value.
 
 	//If you don't specify a bodypart, it checks ALL my bodyparts for protection, and averages out the values
-	for(var/X in bodyparts)
-		var/obj/item/bodypart/BP = X
-		armorval += checkarmor(BP, type, damage, armor_penetration)
+	for(var/obj/item/bodypart/BP as anything in bodyparts)
+		var/list/bp_result = checkarmor(BP, type, damage, armor_penetration, simulate)
+		armorval += bp_result[ARMOR_BLOCK]
 		organnum++
-	return (armorval/max(organnum, 1))
+	return list(ARMOR_BLOCK = (armorval / max(organnum, 1)), "converted_type" = type)
 
 
-/mob/living/carbon/human/proc/checkarmor(def_zone, d_type, damage, armor_penetration, blade_dulling)
+/mob/living/carbon/human/proc/checkarmor(def_zone, d_type, damage, armor_penetration, blade_dulling, simulate=FALSE)
 	if(!d_type)
-		return 0
+		return list(ARMOR_BLOCK = 0, ARMOR_BLUNT_DMG = 0, ARMOR_TYPE_DMG = damage)
 	if(isbodypart(def_zone))
 		var/obj/item/bodypart/CBP = def_zone
 		def_zone = CBP.body_zone
+		if(def_zone == BODY_ZONE_PRECISE_MOUTH)
+			def_zone = BODY_ZONE_HEAD
+
 	var/protection = 0
+	var/edge_protection = 0
 	var/obj/item/clothing/used
 	var/list/body_parts = list(skin_armor, head, wear_mask, wear_wrists, gloves, wear_neck, cloak, wear_armor, wear_shirt, shoes, wear_pants, backr, backl, belt, wear_ring)
+
 	for(var/bp in body_parts)
 		if(!bp)
 			continue
-		if(bp && istype(bp , /obj/item/clothing))
+		if(bp && istype(bp, /obj/item/clothing))
 			var/obj/item/clothing/C = bp
 			if(zone2covered(def_zone, C.body_parts_covered))
-				if(C.max_integrity)
-					if(C.obj_integrity <= 0)
+				if(C.uses_integrity)
+					if(C.get_integrity() <= 0)
 						continue
-				var/val = C.armor.getRating(d_type)
-				// The code below finally fixes the targetting order of armor > shirt > flesh. - Foxtrot (#gundamtanaka)
-				var/obj/item/armorworn = src.get_item_by_slot(SLOT_ARMOR) // The armor we're wearing
-				var/obj/item/shirtworn = src.get_item_by_slot(SLOT_SHIRT) // The shirt we're wearing
-				if(bp == armorworn) // If the targeted bodypart has an armor...
-					if(val > 0) // ...and it's an actual armor with armor values...
+				var/datum/armor/C_armor = C.get_armor()
+				var/val = C_armor.get_rating(d_type)
+				var/obj/item/armorworn = src.get_item_by_slot(ITEM_SLOT_ARMOR)
+				var/obj/item/shirtworn = src.get_item_by_slot(ITEM_SLOT_SHIRT)
+				var/armor_protection = 0
+				if(bp == armorworn && (armorworn.uses_integrity && armorworn.get_integrity() > 0) && zone2covered(def_zone, armorworn.body_parts_covered))
+					if(val > 0)
 						if(val > protection)
 							protection = val
-							used = armorworn // ...force us to use it above all!
-				// If we don't have armor equipped or the one we have is broken...
-				else if(bp == shirtworn && (!armorworn || (armorworn.max_integrity && armorworn.obj_integrity <= 0) || !zone2covered(def_zone, armorworn.body_parts_covered)))
-					if(val > 0) // ...and it's not just a linen shirt...
-						if(val > protection)
+							armor_protection = val
+							edge_protection = C_armor.get_edge_protection(d_type)
+							used = armorworn
+				else if(bp == shirtworn)
+					if(val > 0)
+						if(val > protection && val > armor_protection)
 							protection = val
+							edge_protection = C_armor.get_edge_protection(d_type)
 							if(skin_armor)
 								used = skin_armor
 							else
-								used = shirtworn //  ...skip straight to the shirt slot, and target it!
-				// Otherwise, proceed with normal assignment of bodypart protected by armor that isn't armor or shirt
+								used = shirtworn
 				else if(!istype(bp, wear_armor) && !istype(bp, wear_shirt))
 					if(val > 0)
 						if(val > protection)
 							protection = val
+							edge_protection = C_armor.get_edge_protection(d_type)
 							used = C
-	if(used)
-		if(!blade_dulling)
-			blade_dulling = BCLASS_BLUNT
-		if(used.blocksound)
-			playsound(loc, get_armor_sound(used.blocksound, blade_dulling), 100)
-		used.take_damage(damage, damage_flag = d_type, sound_effect = FALSE, armor_penetration = 100)
-	if(physiology)
-		protection += physiology.armor.getRating(d_type)
-	return protection
 
-/mob/living/carbon/human/proc/checkcritarmor(def_zone, d_type)
+	//drill into the next-best covering layer, as long as the layer we just hit allows it and the attack has enough AP to get through it
+	var/list/damaged_layers = list()
+	if(used)
+		damaged_layers += used
+
+	var/obj/item/clothing/current_layer = used
+	var/current_protection = protection
+	var/current_edge_protection = edge_protection
+
+	/*
+	 * If armor types supports layering, and damage pierces the current max protection we can go a layer below to add into it
+	 *
+	 * Per iteration:
+	 *   Scans 'body_parts' for the next valid, intact, and un-broken layer covering 'def_zone'.
+	 *   Selects the eligible piece with the highest armor rating for 'd_type'.
+	 *   Scales protection and edge protection using a diminishing stack formula (LAYERED_ARMOR_STACK_BONUS).
+	 *   Adds the new layer to 'damaged_layers' so it absorbs damage during execution so it can break aswell.
+	 */
+
+	while(current_layer && current_layer.get_armor().layered_defense && armor_penetration + damage > current_protection)
+		var/obj/item/clothing/next_layer
+		var/next_val = 0
+		var/next_ep = 0
+		for(var/bp in body_parts)
+			if(!bp || (bp in damaged_layers))
+				continue
+			if(!istype(bp, /obj/item/clothing))
+				continue
+			var/obj/item/clothing/C2 = bp
+			if(!zone2covered(def_zone, C2.body_parts_covered))
+				continue
+			if(C2.uses_integrity && C2.get_integrity() <= 0)
+				continue
+			var/datum/armor/C2_armor = C2.get_armor()
+			var/val2 = C2_armor.get_rating(d_type)
+			if(val2 >= next_val)
+				next_val = val2
+				next_ep = C2_armor.get_edge_protection(d_type)
+				next_layer = C2
+
+		if(!next_layer)
+			break
+
+		damaged_layers += next_layer
+		current_protection = min(100, current_protection + (next_val * LAYERED_ARMOR_STACK_BONUS) * (100 - current_protection) / 100)
+		current_edge_protection = min(100, current_edge_protection + (next_ep * LAYERED_ARMOR_STACK_BONUS) * (100 - current_edge_protection) / 100)
+		protection = current_protection
+		edge_protection = current_edge_protection
+		current_layer = next_layer
+
+	var/obj/item/clothing/cloak/boiler/steam_boiler = get_item_by_slot(ITEM_SLOT_BACK_R) || get_item_by_slot(ITEM_SLOT_BACK_L)
+	if(!istype(steam_boiler))
+		steam_boiler = null
+
+	var/boiler_damage = damage / 5
+
+	if(!simulate)
+		for(var/obj/item/clothing/layer_item as anything in damaged_layers)
+			if(layer_item.blocksound)
+				playsound(src, get_armor_sound(layer_item.blocksound, blade_dulling), 100)
+			layer_item.take_damage(damage, damage_flag = d_type, sound_effect = FALSE, armor_penetration = 100)
+
+		if(steam_boiler && def_zone == BODY_ZONE_CHEST)
+			steam_boiler.take_damage(boiler_damage, damage_flag = d_type, sound_effect = FALSE, armor_penetration = 100)
+
+	if(physiology)
+		protection += physiology.armor.get_rating(d_type)
+
+	//EP math here, basically how much converts into ep from your original penetration
+	var/effective_protection = max(0, protection - armor_penetration)
+	var/remaining = max(0, damage - effective_protection)
+
+	var/blunt_dmg = 0
+	var/typed_dmg = 0
+
+	if(remaining <= 0 || !edge_protection || !(d_type in list("slash", "stab", "piercing")))
+		// no EP relevant (blunt attacks, or nothing got through DR anyway)
+		typed_dmg = remaining
+	else
+		blunt_dmg = min(remaining, edge_protection) // EP untouched by armor_penetration as thats specifically for armor. Perhaps we add an ep_pen?
+		typed_dmg = max(0, remaining - edge_protection)
+
+	return list(ARMOR_BLOCK = protection, ARMOR_BLUNT_DMG = blunt_dmg, ARMOR_TYPE_DMG = typed_dmg)
+
+
+/// Return the armor that blocks the crit
+/mob/living/carbon/human/proc/check_crit_armor(def_zone, d_type)
 	if(!d_type)
-		return 0
+		return FALSE
+	var/obj/item/clothing/best_armor
 	if(isbodypart(def_zone))
 		var/obj/item/bodypart/CBP = def_zone
 		def_zone = CBP.body_zone
-	var/list/body_parts = list(head, wear_mask, wear_wrists, wear_shirt, wear_neck, cloak, wear_armor, wear_pants, backr, backl, gloves, shoes, belt, wear_ring)
-	for(var/bp in body_parts)
-		if(!bp)
+	var/list/clothing_slots = list(head, wear_mask, wear_wrists, wear_shirt, wear_neck, cloak, wear_armor, wear_pants, backr, backl, gloves, shoes, belt, wear_ring)
+	for(var/clothing in clothing_slots)
+		if(!clothing)
 			continue
-		if(bp && istype(bp , /obj/item/clothing))
-			var/obj/item/clothing/C = bp
-			if(zone2covered(def_zone, C.body_parts_covered))
-				if(C.obj_integrity > 1)
-					if(d_type in C.prevent_crits)
-						return TRUE
+		if(!istype(clothing, /obj/item/clothing))
+			continue
+		var/obj/item/clothing/article = clothing
+		if(!zone2covered(def_zone, article.body_parts_covered))
+			continue
+		if(article.obj_broken)
+			continue
+		// Snowflake
+		if(d_type == BCLASS_PIERCE)
+			d_type = BCLASS_STAB
+
+		if(d_type in article.prevent_crits)
+			if(!best_armor)
+				best_armor = article
+			else if (round(((best_armor.get_integrity() / best_armor.max_integrity) * 100), 1) < round(((article.get_integrity() / article.max_integrity) * 100), 1)) //We want the armor with highest % integrity
+				best_armor = article
+	return best_armor
 
 /mob/living/carbon/human/on_hit(obj/projectile/P)
 	if(dna && dna.species)
 		dna.species.on_hit(P, src)
-
 
 /mob/living/carbon/human/bullet_act(obj/projectile/P, def_zone = BODY_ZONE_CHEST)
 	if(dna && dna.species)
@@ -151,27 +250,32 @@
 			var/final_block_chance = I.block_chance - (CLAMP((armor_penetration-I.armor_penetration)/2,0,100)) + block_chance_modifier //So armour piercing blades can still be parried by other blades, for example
 			if(I.hit_reaction(src, AM, attack_text, final_block_chance, damage, attack_type))
 				return TRUE
+
 	if(head)
 		var/final_block_chance = head.block_chance - (CLAMP((armor_penetration-head.armor_penetration)/2,0,100)) + block_chance_modifier
 		if(head.hit_reaction(src, AM, attack_text, final_block_chance, damage, attack_type))
 			return TRUE
+
 	if(wear_armor)
 		var/final_block_chance = wear_armor.block_chance - (CLAMP((armor_penetration-wear_armor.armor_penetration)/2,0,100)) + block_chance_modifier
 		if(wear_armor.hit_reaction(src, AM, attack_text, final_block_chance, damage, attack_type))
 			return TRUE
+
 	if(wear_pants)
 		var/final_block_chance = wear_pants.block_chance - (CLAMP((armor_penetration-wear_pants.armor_penetration)/2,0,100)) + block_chance_modifier
 		if(wear_pants.hit_reaction(src, AM, attack_text, final_block_chance, damage, attack_type))
 			return TRUE
+
 	if(wear_neck)
 		var/final_block_chance = wear_neck.block_chance - (CLAMP((armor_penetration-wear_neck.armor_penetration)/2,0,100)) + block_chance_modifier
 		if(wear_neck.hit_reaction(src, AM, attack_text, final_block_chance, damage, attack_type))
 			return TRUE
+
 	return FALSE
 
 /mob/living/carbon/human/proc/check_block()
 	if(mind)
-		if(mind.martial_art && prob(mind.martial_art.block_chance) && mind.martial_art.can_use(src) && in_throw_mode && !incapacitated(FALSE, TRUE))
+		if(mind.martial_art && prob(mind.martial_art.block_chance) && mind.martial_art.can_use(src) && in_throw_mode && !incapacitated(IGNORE_GRAB))
 			return TRUE
 	return FALSE
 
@@ -185,7 +289,7 @@
 	if(istype(AM, /obj/item))
 		I = AM
 		throwpower = I.throwforce
-		if(I.thrownby == src) //No throwing stuff at myself to trigger hit reactions
+		if(I.thrownby?.resolve() == src) //No throwing stuff at myself to trigger hit reactions
 			return ..()
 	if(check_shields(AM, throwpower, "\the [AM.name]", THROWN_PROJECTILE_ATTACK))
 		hitpush = FALSE
@@ -193,14 +297,14 @@
 		blocked = TRUE
 	else if(I)
 		if(((throwingdatum ? throwingdatum.speed : I.throw_speed) >= EMBED_THROWSPEED_THRESHOLD) || I.embedding.embedded_ignore_throwspeed_threshold)
-			if(can_embed(I) && prob(I.embedding.embed_chance) && !HAS_TRAIT(src, TRAIT_PIERCEIMMUNE))
+			if(I.can_embed() && prob(I.embedding.embed_chance) && !HAS_TRAIT(src, TRAIT_PIERCEIMMUNE))
 				//throw_alert("embeddedobject", /atom/movable/screen/alert/embeddedobject)
 				var/obj/item/bodypart/L = pick(bodyparts)
 				L.add_embedded_object(I, silent = FALSE, crit_message = TRUE)
 				emote("embed")
 				L.receive_damage(I.w_class*I.embedding.embedded_impact_pain_multiplier)
 //					visible_message("<span class='danger'>[I] embeds itself in [src]'s [L.name]!</span>","<span class='danger'>[I] embeds itself in my [L.name]!</span>")
-				SEND_SIGNAL(src, COMSIG_ADD_MOOD_EVENT, "embedded", /datum/mood_event/embedded)
+				add_stress(/datum/stress_event/embedded)
 				hitpush = FALSE
 				skipcatch = TRUE //can't catch the now embedded item
 
@@ -212,21 +316,23 @@
 	. = ..()
 
 
-/mob/living/carbon/human/attacked_by(obj/item/I, mob/living/user)
+/mob/living/carbon/human/attacked_by(obj/item/I, mob/living/user, signal)
 	if(!I || !user)
 		return 0
 
-	var/obj/item/bodypart/affecting
 	var/useder = user.zone_selected
-	if(!lying_attack_check(user,I))
+	if(!lying_attack_check(user, I))
 		return 0
+
+	var/accurate = FALSE
 	if(user.tempatarget)
 		useder = user.tempatarget
 		user.tempatarget = null
-	affecting = get_bodypart(check_zone(useder)) //precise attacks, on yourself or someone you are grabbing
-//	else
-//		affecting = get_bodypart_complex(user.used_intent.height2limb(user.aimheight)) //this proc picks a bodypart at random as long as it's in the height list
-	if(!affecting) //missing limb
+		accurate = TRUE
+
+	var/obj/item/bodypart/affecting = get_bodypart(check_zone(useder)) //precise attacks, on yourself or someone you are grabbing
+
+	if(!affecting)
 		to_chat(user, "<span class='warning'>Unfortunately, there's nothing there.</span>")
 		return 0
 
@@ -236,16 +342,18 @@
 	SSblackbox.record_feedback("tally", "zone_targeted", 1, useder)
 
 	// the attacked_by code varies among species
-	return dna.species.spec_attacked_by(I, user, affecting, used_intent, src, useder)
+	return dna.species.spec_attacked_by(I, user, affecting, used_intent, src, useder, accurate, signal)
 
 /mob/living/carbon/human/attack_hand(mob/user)
-	if(..())	//to allow surgery to return properly.
-		return
+	. = ..()
+	if(.)
+		return TRUE
+
 	if(ishuman(user))
 		var/mob/living/carbon/human/H = user
 		dna.species.spec_attack_hand(H, src)
 
-/mob/living/carbon/human/attack_paw(mob/living/carbon/monkey/M)
+/mob/living/carbon/human/attack_paw(mob/living/carbon/M)
 	var/dam_zone = pick(BODY_ZONE_CHEST, BODY_ZONE_PRECISE_L_HAND, BODY_ZONE_PRECISE_R_HAND, BODY_ZONE_L_LEG, BODY_ZONE_R_LEG)
 	var/obj/item/bodypart/affecting = get_bodypart(ran_zone(dam_zone))
 	if(!affecting)
@@ -257,12 +365,10 @@
 	if(M.used_intent.type == INTENT_DISARM) //Always drop item in hand, if no item, get stunned instead.
 		var/obj/item/I = get_active_held_item()
 		if(I && dropItemToGround(I, silent = FALSE))
-			playsound(loc, 'sound/blank.ogg', 25, TRUE, -1)
 			visible_message("<span class='danger'>[M] disarmed [src]!</span>", \
 							"<span class='danger'>[M] disarmed you!</span>", "<span class='hear'>I hear aggressive shuffling!</span>", null, M)
 			to_chat(M, "<span class='danger'>I disarm [src]!</span>")
 		else if(!M.client || prob(5)) // only natural monkeys get to stun reliably, (they only do it occasionaly)
-			playsound(loc, 'sound/blank.ogg', 25, TRUE, -1)
 			if(HAS_TRAIT(src, TRAIT_FLOORED) && !IsParalyzed())
 				Paralyze(40)
 				log_combat(M, src, "pinned")
@@ -313,14 +419,18 @@
 			nodmg = TRUE
 			next_attack_msg += " <span class='warning'>Armor stops the damage.</span>"
 		else
-			affecting.bodypart_attacked_by(M.a_intent.blade_class, damage - armor, M, dam_zone, crit_message = TRUE)
-		visible_message("<span class='danger'>\The [M] [pick(M.a_intent.attack_verb)] [src]![next_attack_msg.Join()]</span>", \
-					"<span class='danger'>\The [M] [pick(M.a_intent.attack_verb)] me![next_attack_msg.Join()]</span>", null, COMBAT_MESSAGE_RANGE)
+			affecting.bodypart_attacked_by(M.a_intent.blade_class, damage - armor, M, dam_zone, crit_message = TRUE, pre_applied = TRUE)
+		visible_message(
+			"<span class='danger'>\The [M] [pick(M.a_intent.attack_verb)] [src]![next_attack_msg.Join()]</span>", \
+			"<span class='danger'>\The [M] [pick(M.a_intent.attack_verb)] me![next_attack_msg.Join()]</span>", null, COMBAT_MESSAGE_RANGE)
 		next_attack_msg.Cut()
 		if(nodmg)
 			return FALSE
 
-/mob/living/carbon/human/ex_act(severity, target, epicenter, devastation_range, heavy_impact_range, light_impact_range, flame_range)
+/mob/living/carbon/human/ex_act(severity, target, epicenter, devastation_range, heavy_impact_range, light_impact_range, flame_range, burns)
+	if(HAS_TRAIT(src, TRAIT_BOMBIMMUNE))
+		return
+
 	..()
 	if (!severity)
 		return
@@ -334,7 +444,7 @@
 	var/dmgmod = round(rand(0.5, 1.5), 0.1)
 	var/bomb_armor = 0
 
-	if(fdist)
+	if(fdist && burns)
 		var/stacks = ((fdist - fodist) * 2)
 		fire_act(stacks)
 
@@ -364,13 +474,16 @@
 			if(bomb_armor)
 				brute_loss = (10 * (2 - round(bomb_armor*0.01, 0.05)) * ldist) - ((10 * (2 - round(bomb_armor*0.01, 0.05))) * fodist)
 				damage_clothes(max(brute_loss - bomb_armor, 0), BRUTE, "blunt")
-	take_overall_damage(brute_loss,burn_loss)
+	if(!burns)
+		brute_loss += burn_loss
+		burn_loss = 0
+
+	take_overall_damage(brute_loss,burn_loss, damage_type = BCLASS_BLUNT)
 
 	//attempt to dismember bodyparts
 	if(severity <= 2)
 		var/max_limb_loss = rand(0, floor(3/severity))
-		for(var/X in bodyparts)
-			var/obj/item/bodypart/BP = X
+		for(var/obj/item/bodypart/BP as anything in bodyparts)
 			if(prob(25/severity) && !prob(15) && BP.body_zone != BODY_ZONE_HEAD && BP.body_zone != BODY_ZONE_CHEST)
 				BP.brute_dam = BP.max_damage
 				BP.dismember()
@@ -532,13 +645,20 @@
 		return
 
 	if(src == M)
-		if(has_status_effect(STATUS_EFFECT_CHOKINGSTRAND))
-			to_chat(src, "<span class='notice'>I attempt to remove the durathread strand from around my neck.</span>")
+		if(has_status_effect(/datum/status_effect/debuff/blood_choke/herald))
+			to_chat(src, span_bloody("I attempt to free myself from the grip of blood magic."))
 			if(do_after(src, 3.5 SECONDS, src))
-				to_chat(src, "<span class='notice'>I succesfuly remove the durathread strand.</span>")
-				remove_status_effect(STATUS_EFFECT_CHOKINGSTRAND)
+				to_chat(src, span_bloody("I successfully escape death's grasp!"))
+				remove_status_effect(/datum/status_effect/debuff/blood_choke/herald)
 			return
 		check_for_injuries(M)
+		return
+
+	if(has_status_effect(/datum/status_effect/debuff/blood_choke/herald))
+		visible_message(span_bloody("[M] attempts to free [src] from the grip of blood magic."), span_bloody("[M] is trying to free me from the grip of blood magic."))
+		if(do_after(src, 3.5 SECONDS, src))
+			visible_message(span_bloody("[M] successfully frees [src] from the grip of blood magic."), span_bloody("[M] has freed me from death's grasp!"))
+			remove_status_effect(/datum/status_effect/debuff/blood_choke/herald)
 		return
 
 	if(wear_armor)
@@ -548,7 +668,7 @@
 
 	return ..()
 
-/mob/living/carbon/human/proc/check_for_injuries(mob/user = src, advanced = FALSE, silent = FALSE, additional = FALSE)
+/mob/living/carbon/human/proc/check_for_injuries(mob/user = src, advanced = FALSE, silent = FALSE, additional = FALSE, show_reagents = FALSE, show_infection = FALSE)
 	var/list/examination = list("<span class='info'>ø ------------ ø")
 	var/m1
 	var/deep_examination = advanced
@@ -560,8 +680,6 @@
 				"<span class='notice'>I check myself for injuries.</span>")
 	else if(user)
 		m1 = "[p_they(TRUE)] [p_are()]"
-		if(!deep_examination)
-			deep_examination = HAS_TRAIT(user, TRAIT_EMPATH)
 		examination += "<span class='notice'>Let's see how [src] is doing.</span>"
 		if(!user.stat && !silent)
 			user.visible_message("<span class='notice'>[user] examines [src].</span>", \
@@ -574,15 +692,16 @@
 	else
 		examination += "<span class='dead'>[m1] dead.</span>"
 
-	switch(blood_volume)
-		if(-INFINITY to BLOOD_VOLUME_SURVIVE)
-			examination += "<span class='artery'><B>[m1] extremely anemic.</B></span>"
-		if(BLOOD_VOLUME_SURVIVE to BLOOD_VOLUME_BAD)
-			examination += "<span class='artery'><B>[m1] very anemic.</B></span>"
-		if(BLOOD_VOLUME_BAD to BLOOD_VOLUME_OKAY)
-			examination += "<span class='artery'>[m1] anemic.</span>"
-		if(BLOOD_VOLUME_OKAY to BLOOD_VOLUME_SAFE)
-			examination += "<span class='artery'>[m1] a little anemic.</span>"
+	if(CAN_HAVE_BLOOD(src))
+		switch(get_blood_volume())
+			if(-INFINITY to BLOOD_VOLUME_SURVIVE)
+				examination += "<span class='artery'><B>[m1] extremely anemic.</B></span>"
+			if(BLOOD_VOLUME_SURVIVE to BLOOD_VOLUME_BAD)
+				examination += "<span class='artery'><B>[m1] very anemic.</B></span>"
+			if(BLOOD_VOLUME_BAD to BLOOD_VOLUME_OKAY)
+				examination += "<span class='artery'>[m1] anemic.</span>"
+			if(BLOOD_VOLUME_OKAY to BLOOD_VOLUME_SAFE)
+				examination += "<span class='artery'>[m1] a little anemic.</span>"
 
 	if(HAS_TRAIT(src, TRAIT_PARALYSIS))
 		if(HAS_TRAIT(src, TRAIT_NO_BITE))
@@ -594,44 +713,154 @@
 
 	var/static/list/body_zones = list(
 		BODY_ZONE_HEAD,
+		BODY_ZONE_PRECISE_MOUTH,
 		BODY_ZONE_CHEST,
 		BODY_ZONE_L_ARM,
 		BODY_ZONE_R_ARM,
 		BODY_ZONE_L_LEG,
 		BODY_ZONE_R_LEG,
 	)
+	var/list/all_untreated = list()
 	for(var/body_zone in body_zones)
 		var/obj/item/bodypart/bodypart = get_bodypart(body_zone)
 		if(!bodypart)
 			examination += "<span class='info'>☼ [capitalize(parse_zone(body_zone))]: <span class='deadsay'><b>MISSING</b></span></span>"
 			continue
 		examination += bodypart.check_for_injuries(user, deep_examination)
+		all_untreated |= bodypart.get_injury_types()
+
+	var/list/organ_status = list()
+	for(var/obj/item/organ/organ as anything in internal_organs)
+		if(!organ)
+			continue
+		if(show_infection && organ.germ_level >= INFECTION_LEVEL_ONE)
+			organ_status += span_infection("[capitalize(organ.name)] ([parse_zone(organ.current_zone)]): infected")
+		if(istype(organ, /obj/item/organ/artery))
+			continue
+		if(organ.damage <= 0 && !CHECK_BITFIELD(organ.organ_flags, ORGAN_FAILING|ORGAN_DESTROYED|ORGAN_NECROTIC|ORGAN_CUT_AWAY))
+			continue
+		organ_status += "[capitalize(organ.name)]: damaged ([round(organ.damage, 1)]/[organ.maxHealth])"
+
+	var/list/organ_wounds = list()
+	for(var/obj/item/bodypart/bodypart as anything in bodyparts)
+		for(var/datum/wound/wound as anything in bodypart.wounds)
+			if(length(wound.organ_efficiency_reduction))
+				organ_wounds |= wound.name
+	for(var/datum/wound/wound as anything in get_wounds())
+		if(!istype(wound, /datum/wound/facial))
+			continue
+		var/datum/wound/facial/facial_wound = wound
+		if(istype(facial_wound, /datum/wound/facial/ears) || istype(facial_wound, /datum/wound/facial/eyes) || istype(facial_wound, /datum/wound/facial/tongue))
+			organ_wounds |= facial_wound.name
+
+	var/organ_summary = "<details><summary>Organs</summary>"
+	if(!length(organ_status) && !length(organ_wounds))
+		organ_summary += "Organs are healthy."
+	else
+		for(var/status_line in organ_status)
+			organ_summary += "[status_line]\n"
+		if(length(organ_wounds))
+			organ_summary += "Wounds: [english_list(organ_wounds)]"
+	organ_summary += "</details>"
+	examination += organ_summary
+
+	if(length(all_untreated))
+		var/list/mechanics_result = list()
+		for(var/wound_type in all_untreated)
+			switch(wound_type)
+				if(WOUND_SLASH, WOUND_PUNCTURE, WOUND_BITE)
+					mechanics_result += "Suture or bandage cuts, bites, or punctures to allow them to heal."
+				if(WOUND_BLUNT, WOUND_LASH)
+					mechanics_result += "Bandage bruises and lashes to allow them to heal."
+				if(WOUND_BURN, WOUND_INTENSE_BURN)
+					mechanics_result += "Disinfect and salve burns to allow them to heal."
+				if("germs")
+					mechanics_result += "Infected injuries can be disinfected by covering them in beer or other disinfectent soaked bandages."
+				if("self_heal")
+					mechanics_result += "Small injuries will heal on their own. Bandage to stop the bleed."
+
+		var/list/result = list()
+		if(length(mechanics_result))
+			var/mechanics_result_str = "<details><summary>Mechanics</summary>"
+			for(var/line in mechanics_result)
+				mechanics_result_str += " - " + span_blue(line) + "\n"
+			mechanics_result_str += "</details>"
+			result += mechanics_result_str
+		for(var/i in 1 to (length(result) - 1))
+			result[i] += "\n"
+
+		examination += result.Join()
+
+	if(show_infection)
+		examination += get_infection_report()
+
 	if(additional)
 		examination += span_info(span_green("[getToxLoss()] TOXIN"))
 		examination += span_info(span_blue("[getOxyLoss()] OXYGEN"))
+
+	if(show_reagents && length(reagents.reagent_list))
+		examination += "ø ------------ ø"
+		for(var/datum/reagent/reagent in reagents.reagent_list)
+			var/toxin_report = ""
+			if(istype(reagent, /datum/reagent/toxin) || istype(reagent, /datum/reagent/poison))
+				toxin_report = " [span_red("\[DANGER\]")]"
+			examination += "<font color = '[reagent.color]'>[reagent.name] ([floor(reagent.volume)])[toxin_report]</font>"
+
 	examination += "ø ------------ ø</span>"
 	if(!silent)
 		to_chat(user, examination.Join("\n"))
 	return examination
 
+/mob/living/carbon/human/proc/get_infection_report()
+	var/list/sites = list()
+	var/total_germs = 0
+	for(var/obj/item/bodypart/part as anything in bodyparts)
+		if(part.germ_level > 0)
+			total_germs += part.germ_level
+			sites += format_germ_level(capitalize(part.name), part.germ_level)
+		for(var/datum/injury/injury as anything in part.injuries)
+			if(injury.germ_level <= 0)
+				continue
+			total_germs += injury.germ_level
+			sites += format_germ_level("[capitalize(part.name)] ([injury.get_desc() || "injury"])", injury.germ_level)
+
+	for(var/obj/item/organ/organ as anything in internal_organs)
+		if(!organ || organ.germ_level <= 0)
+			continue
+		var/side = ""
+		if(organ.side == LEFT_SIDE)
+			side = "left "
+		else if(organ.side == RIGHT_SIDE)
+			side = "right "
+		total_germs += organ.germ_level
+		sites += format_germ_level("[capitalize(parse_zone(organ.current_zone))] ([side][organ.name])", organ.germ_level)
+
+	if(!length(sites))
+		return "Total germs: 0"
+	return "<b>Total germs: [round(total_germs, 0.01)]</b>\n[sites.Join("\n")]"
+
+/mob/living/carbon/human/proc/format_germ_level(site, level)
+	var/reading = "[site]: [round(level, 0.01)]"
+	if(level >= INFECTION_LEVEL_ONE)
+		return span_infection("[reading] (infected)")
+	return reading
+
 /mob/living/carbon/human/proc/check_limb_for_injuries(mob/user = src, choice = BODY_ZONE_CHEST, advanced = FALSE, silent = FALSE)
 	choice = check_zone(choice)
 	var/list/examination = list("<span class='info'>ø ------------ ø")
-	var/deep_examination = advanced
+	var/deep_examination = advanced || HAS_TRAIT(user, TRAIT_EMPATH)
 	if(user == src)
 		examination += "<span class='notice'>Let's see how my [parse_zone(choice)] is doing.</span>"
 		if(!stat && !silent)
 			visible_message("<span class='notice'>[src] examines [p_their()] [parse_zone(choice)].</span>")
 	else if(user)
-		if(!deep_examination)
-			deep_examination = HAS_TRAIT(user, TRAIT_EMPATH)
 		examination += "<span class='notice'>Let's see how [src]'s [parse_zone(choice)] is doing.</span>"
 		if(!user.stat && !silent)
 			visible_message("<span class='notice'>[user] examines [src]'s [parse_zone(choice)].</span>")
 
 	var/obj/item/bodypart/examined_part = get_bodypart(choice)
 	if(examined_part)
-		examination += examined_part.check_for_injuries(user, advanced)
+		examination += examined_part.check_for_injuries(user, deep_examination, TRUE)
 	else
 		examination += "<span class='info'>☼ [capitalize(parse_zone(choice))]: <span class='deadsay'><B>MISSING</B></span></span>"
 	examination += "ø ------------ ø</span>"
@@ -693,3 +922,21 @@
 
 	for(var/obj/item/I in torn_items)
 		I.take_damage(damage_amount, damage_type, damage_flag, 0)
+
+///Get all the clothing on a specific body part
+/mob/living/carbon/human/proc/clothingonpart(obj/item/bodypart/def_zone)
+	var/list/covering_part = list()
+	var/list/clothing_slots = list(head, wear_mask, wear_wrists, wear_shirt, wear_neck, cloak, wear_armor, wear_pants, backr, backl, gloves, shoes, belt, wear_ring)
+	for(var/bp in clothing_slots)
+		if(!bp)
+			continue
+		if(bp && istype(bp , /obj/item/clothing))
+			var/obj/item/clothing/C = bp
+			if(C.body_parts_covered & def_zone.body_part)
+				covering_part += C
+	return covering_part
+
+/mob/living/carbon/human/getShock(painkiller_included)
+	. = ..()
+	if(dna?.species)
+		return . * dna?.species.pain_mod

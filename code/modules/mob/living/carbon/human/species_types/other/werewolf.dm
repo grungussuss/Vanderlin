@@ -1,38 +1,66 @@
 /mob/living/carbon/human/species/werewolf
 	race = /datum/species/werewolf
 	footstep_type = FOOTSTEP_MOB_HEAVY
-	var/datum/language_holder/stored_language
-	var/list/stored_skills
-	var/list/stored_experience
-	flags_1 = PREVENT_CONTENTS_EXPLOSION_1
 
-/mob/living/carbon/human/species/werewolf/male
-	gender = MALE
+	cmode_music = 'sound/music/cmode/antag/combat_werewolf.ogg'
+	limb_destroyer = TRUE
+	ambushable = FALSE
+	base_intents = list(INTENT_HELP, INTENT_DISARM, INTENT_GRAB)
 
-/mob/living/carbon/human/species/werewolf/female
-	gender = FEMALE
-
-/mob/living/carbon/human/species/werewolf/child
-	age = AGE_CHILD
+/datum/attribute_holder/sheet/job/species/werewolf
+	raw_attribute_list = list(
+		STAT_STRENGTH = 5,
+		STAT_PERCEPTION = 5,
+		STAT_INTELLIGENCE = -3,
+		STAT_CONSTITUTION = 5,
+		STAT_ENDURANCE = 5,
+		STAT_SPEED = 3,
+	)
 
 /datum/species/werewolf
 	name = "werewolf"
 	id = "werewolf"
-	species_traits = list(NO_UNDERWEAR,NOEYESPRITES)
-	inherent_traits = list(TRAIT_NOSTAMINA, TRAIT_RESISTHEAT,TRAIT_RESISTCOLD,TRAIT_RESISTHIGHPRESSURE,TRAIT_RESISTLOWPRESSURE,TRAIT_RADIMMUNE,TRAIT_NODISMEMBER)
+
+	species_traits = list(NO_UNDERWEAR, NOEYESPRITES)
+	inherent_traits = list(
+		TRAIT_NOSTAMINA,
+		TRAIT_RESISTCOLD,
+		TRAIT_RADIMMUNE,
+		TRAIT_NODISMEMBER,
+		TRAIT_STRONGBITE,
+		TRAIT_ZJUMP,
+		TRAIT_NOFALLDAMAGE1,
+		TRAIT_BASHDOORS,
+		TRAIT_STEELHEARTED,
+		TRAIT_BATTLE_READY,
+		TRAIT_ORGAN_EATER,
+		TRAIT_NASTY_EATER,
+		TRAIT_DEADNOSE,
+		TRAIT_CRITICAL_RESISTANCE,
+		TRAIT_IGNORESLOWDOWN,
+		TRAIT_HARDDISMEMBER,
+		TRAIT_UNPARRYING,
+		TRAIT_LONGSTRIDER,
+		TRAIT_BLOODDRINKER,
+	)
+
 	inherent_biotypes = MOB_HUMANOID
-	no_equip = list(SLOT_SHIRT, SLOT_HEAD, SLOT_WEAR_MASK, SLOT_ARMOR, SLOT_GLOVES, SLOT_SHOES, SLOT_PANTS, SLOT_CLOAK, SLOT_BELT, SLOT_BACK_R, SLOT_BACK_L)
-	nojumpsuit = 1
-	sexes = 1
-	offset_features = list(OFFSET_HANDS = list(0,2), OFFSET_HANDS_F = list(0,2))
+
+	no_equip = list(ITEM_SLOT_SHIRT, ITEM_SLOT_HEAD, ITEM_SLOT_MASK, ITEM_SLOT_ARMOR, ITEM_SLOT_GLOVES, ITEM_SLOT_SHOES, ITEM_SLOT_PANTS, ITEM_SLOT_CLOAK, ITEM_SLOT_BELT, ITEM_SLOT_BACK_R, ITEM_SLOT_BACK_L)
+
+	offset_features_m = list(OFFSET_HANDS = list(0,2))
+	offset_features_f = list(OFFSET_HANDS = list(0,2))
+
 	soundpack_m = /datum/voicepack/werewolf
 	soundpack_f = /datum/voicepack/werewolf
-	specstats = list(STATKEY_STR = 5, STATKEY_PER = 5, STATKEY_INT = -3, STATKEY_CON = 5, STATKEY_END = 5, STATKEY_SPD = 3, STATKEY_LCK = 0)
-	specstats_f = list(STATKEY_STR = 5, STATKEY_PER = 5, STATKEY_INT = -3, STATKEY_CON = 5, STATKEY_END = 5, STATKEY_SPD = 3, STATKEY_LCK = 0)
+
+	statsheet_male = /datum/attribute_holder/sheet/job/species/werewolf
+
 	enflamed_icon = "widefire"
 
 	organs = list(
 		ORGAN_SLOT_BRAIN = /obj/item/organ/brain,
+		ORGAN_SLOT_SPLEEN = /obj/item/organ/spleen,
 		ORGAN_SLOT_HEART = /obj/item/organ/heart,
 		ORGAN_SLOT_LUNGS = /obj/item/organ/lungs,
 		ORGAN_SLOT_EYES = /obj/item/organ/eyes/night_vision/werewolf,
@@ -44,16 +72,17 @@
 		ORGAN_SLOT_GUTS = /obj/item/organ/guts,
 	)
 
-	changesource_flags = MIRROR_BADMIN | WABBAJACK | MIRROR_MAGIC | MIRROR_PRIDE | RACE_SWAP | SLIME_EXTRACT
-	bleed_mod = 0.2
+	meat = list(/obj/item/reagent_containers/food/snacks/meat/steak/human = 1, /obj/item/reagent_containers/food/snacks/meat/steak = 3)
+
+	changesource_flags = WABBAJACK
+	bleed_mod = 0.6
 	pain_mod = 0.2
 
 /datum/species/werewolf/send_voice(mob/living/carbon/human/H)
-	playsound(get_turf(H), pick('sound/vo/mobs/wwolf/wolftalk1.ogg','sound/vo/mobs/wwolf/wolftalk2.ogg'), 100, TRUE, -1)
+	playsound(H, pick('sound/vo/mobs/wwolf/wolftalk1.ogg', 'sound/vo/mobs/wwolf/wolftalk2.ogg'), 100, TRUE, -1)
 
 /datum/species/werewolf/regenerate_icons(mob/living/carbon/human/H)
 	H.icon = 'icons/roguetown/mob/monster/werewolf.dmi'
-	H.base_intents = list(INTENT_HELP, INTENT_DISARM, INTENT_GRAB, /datum/intent/simple/wereclaw, /datum/intent/simple/werebite)
 	if(H.gender == MALE)
 		H.icon_state = "wwolf_m"
 	if(H.gender == FEMALE)
@@ -65,7 +94,6 @@
 
 /datum/species/werewolf/on_species_gain(mob/living/carbon/C, datum/species/old_species)
 	. = ..()
-	RegisterSignal(C, COMSIG_MOB_SAY, PROC_REF(handle_speech))
 	C.remove_all_languages()
 	C.grant_language(/datum/language/beast)
 
@@ -104,6 +132,6 @@
 	return "WEREVOLF"
 
 /datum/species/werewolf/check_species_weakness(obj/item, mob/living/attacker, mob/living/parent)
-	if(parent.has_status_effect(/datum/status_effect/debuff/silver_curse))
+	if(parent.has_status_effect(/datum/status_effect/debuff/silver_bane))
 		return 0.75
 	return 0

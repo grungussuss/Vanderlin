@@ -38,8 +38,6 @@ GLOBAL_LIST_INIT(bitflags, list(1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 204
 #define CHECK_RICOCHET_1			(1<<4)
 /// conducts electricity (metal etc.)
 #define CONDUCT_1					(1<<5)
-/// For machines and structures that should not break into parts, eg, holodeck stuff
-#define NODECONSTRUCT_1				(1<<7)
 /// item has priority to check when entering or leaving
 #define ON_BORDER_1					(1<<8)
 /// Prevent clicking things below it on the same turf eg. doors/ fulltile windows
@@ -59,10 +57,9 @@ GLOBAL_LIST_INIT(bitflags, list(1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 204
 #define IS_ONTOP_1 (1<<16)
 /// Are we in the overlay queue
 #define OVERLAY_QUEUED_1 (1<<17)
+/// Do we spin when thrown? (for thrown things)
+#define NO_SPIN_ON_THROW_1 (1<<18)
 
-//turf-only flags
-#define NOJAUNT_1					(1<<0)
-#define UNUSED_RESERVATION_TURF_1	(1<<1)
 /// If a turf can be made dirty at roundstart. This is also used in areas.
 #define CAN_BE_DIRTY_1				(1<<2)
 /// If blood cultists can draw runes or build structures on this turf
@@ -79,21 +76,49 @@ GLOBAL_LIST_INIT(bitflags, list(1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 204
 	the atom/checkpass() proc uses them (tables will call movable atom checkpass(PASSTABLE) for example)
 */
 //flags for pass_flags
-#define PASSTABLE		(1<<0)
-#define PASSGLASS		(1<<1)
-#define PASSGRILLE		(1<<2)
-#define PASSBLOB		(1<<3)
-#define PASSMOB			(1<<4)
-#define PASSCLOSEDTURF	(1<<5)
-#define LETPASSTHROW	(1<<6)
+/// Allows you to pass over tables.
+#define PASSTABLE (1<<0)
+/// Allows you to pass over glass(this generally includes anything see-through that's glass-adjacent, ie. windows, windoors, airlocks with glass, etc.)
+#define PASSGLASS (1<<1)
+/// Allows you to pass over grilles.
+#define PASSGRILLE (1<<2)
+/// Allows you to pass over blob tiles.
+#define PASSBLOB (1<<3)
+/// Allows you to pass over mobs.
+#define PASSMOB (1<<4)
+/// Allows you to pass over closed turfs, ie. walls.
+#define PASSCLOSEDTURF (1<<5)
+/// Let thrown things past us. **ONLY MEANINGFUL ON pass_flags_self!**
+#define LETPASSTHROW (1<<6)
+/// Allows you to pass over structures, ie. racks, tables(if you don't already have PASSTABLE), etc.
+#define PASSSTRUCTURE (1<<7)
+/// Allows you to pass over doors.
+#define PASSDOORS (1<<8)
+/// Allows you to pass over dense items.
+#define PASSITEM (1<<9)
+/// Do not intercept click attempts during Adjacent() checks. See [turf/proc/ClickCross]. **ONLY MEANINGFUL ON pass_flags_self!**
+#define LETPASSCLICKS (1<<10)
+/// Allows you to pass over windows and window-adjacent stuff, like windows and windoors. Does not include doors with glass in them.
+#define PASSWINDOW (1<<11)
+/// Specific catch case for thrown mobs (jumping). Useless unless used with LETPASSTHROW.
+#define NOTLETPASSTHROWNMOB (1<<12)
 
 //Movement Types
-#define GROUND			(1<<0)
-#define FLYING			(1<<1)
-#define VENTCRAWLING	(1<<2)
-#define FLOATING		(1<<3)
-/// When moving, will Bump()/Cross() everything, but won't be stopped.
-#define UNSTOPPABLE		(1<<4)
+/// Regular ground based movment
+#define GROUND (1<<0)
+/// Flying, typically with wings
+#define FLYING (1<<1)
+/// Not used but if we had vents it would use this
+#define VENTCRAWLING (1<<2)
+/// Like flying but for zero G where you lack control
+#define FLOATING (1<<3)
+/// When moving, will Cross()/Uncross() everything, but won't stop or Bump() anything.
+#define PHASING (1<<4)
+/// Like flying but when submerged in water
+#define SWIMMING (1<<5)
+
+#define MOVETYPES_NOT_TOUCHING_GROUND (FLOATING | FLYING)
+#define MOVETYPES_FLOATING_ANIMATION (FLOATING | FLYING | SWIMMING)
 
 //Fire and Acid stuff, for resistance_flags
 #define LAVA_PROOF		(1<<0)
@@ -109,6 +134,10 @@ GLOBAL_LIST_INIT(bitflags, list(1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 204
 #define INDESTRUCTIBLE	(1<<6)
 /// can't be frozen
 #define FREEZE_PROOF	(1<<7)
+/// can't be moved by explosions, this one is excluded from everything proof
+#define EXPLOSION_MOVE_PROOF (1<<8)
+
+#define EVERYTHING_PROOF (LAVA_PROOF | FIRE_PROOF | UNACIDABLE | ACID_PROOF | INDESTRUCTIBLE | FREEZE_PROOF)
 
 //EMP protection
 #define EMP_PROTECT_SELF (1<<0)
@@ -130,9 +159,17 @@ GLOBAL_LIST_INIT(bitflags, list(1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 204
 #define MOBILITY_STORAGE		(1<<5)
 /// can pull things
 #define MOBILITY_PULL			(1<<6)
+/// can rest
+#define MOBILITY_REST (1<<7)
+/// can lie down
+#define MOBILITY_LIEDOWN (1<<8)
 
 #define MOBILITY_FLAGS_DEFAULT (MOBILITY_MOVE | MOBILITY_STAND | MOBILITY_PICKUP | MOBILITY_USE | MOBILITY_UI | MOBILITY_STORAGE | MOBILITY_PULL)
+#define MOBILITY_FLAGS_CARBON_DEFAULT (MOBILITY_MOVE | MOBILITY_STAND | MOBILITY_PICKUP | MOBILITY_USE | MOBILITY_UI | MOBILITY_STORAGE | MOBILITY_PULL | MOBILITY_REST | MOBILITY_LIEDOWN)
 
 //alternate appearance flags
 #define AA_TARGET_SEE_APPEARANCE (1<<0)
 #define AA_MATCH_TARGET_OVERLAYS (1<<1)
+
+/// Checks the visibility between two other objects.
+#define CAN_THEY_SEE(target, source) ((source in viewers(7, target)) || in_range(target, source))

@@ -1,57 +1,64 @@
+#define MAX_ASCENT 4
+/datum/attribute_holder/sheet/job/vampire_lord
+	clamped_adjustment = list(
+		/datum/attribute/skill/combat/unarmed = list(40, 40),
+		/datum/attribute/skill/combat/wrestling = list(50, 50),
+		/datum/attribute/skill/combat/swords = list(40, 40),
+		/datum/attribute/skill/combat/axesmaces = list(40, 40),
+		/datum/attribute/skill/combat/polearms = list(40, 40),
+		/datum/attribute/skill/combat/whipsflails = list(40, 40),
+	)
+	raw_attribute_list = list(
+		/datum/attribute/skill/magic/blood = 10,
+		/datum/attribute/skill/educated/reading = 50,
+		/datum/attribute/skill/misc/climbing = 50,
+	)
+
 /datum/antagonist/vampire/lord
 	name = "Vampire Lord"
 	antag_hud_type = ANTAG_HUD_VAMPIRE
 	antag_hud_name = "vamplord"
-	autojoin_team = TRUE
 	confess_lines = list(
 		"I AM ANCIENT!",
 		"I AM THE LAND!",
 		"FIRSTBORNE CHILD OF KAIN!",
 	)
+	allow_preference_switching = TRUE
+	var/chooses_name = TRUE
+	var/outfit = /datum/outfit/vamplord
+	var/patron = /datum/patron/archdevil/mephistopheles
 
-	var/ascended = FALSE
-	var/obj/effect/proc_holder/spell/targeted/shapeshift/bat/batform //attached to the datum itself to avoid cloning memes, and other duplicates
-	var/obj/effect/proc_holder/spell/targeted/shapeshift/gaseousform/gas
-	var/obj/effect/proc_holder/spell/targeted/mansion_portal/portal
-
-/datum/antagonist/vampire/lord/apply_innate_effects(mob/living/mob_override)
-	. = ..()
-	var/mob/living/M = mob_override || owner.current
-	ADD_TRAIT(M, TRAIT_HEAVYARMOR, "[type]")
-
-/datum/antagonist/vampire/lord/remove_innate_effects(mob/living/mob_override)
-	. = ..()
-	var/mob/living/M = mob_override || owner.current
-	REMOVE_TRAIT(M, TRAIT_HEAVYARMOR, "[type]")
+	var/ascension_level = 0
+	// thralls to set the clan of on creation
+	var/list/starting_thralls = list()
+	antag_flags = NONE
 
 /datum/antagonist/vampire/lord/on_gain()
-	var/mob/living/carbon/vampire = owner.current
+	var/mob/living/carbon/human/vampire = owner?.current
 	remove_job()
-	owner.current?.roll_mob_stats()
-	owner.purge_combat_knowledge()
+	vampire.delete_equipment()
+	vampire.reset_and_reroll_stats()
+	vampire.purge_combat_knowledge()
+	vampire.remove_all_traits()
+	if(!forced)
+		if(clan_selected)
+			vampire.set_clan(default_clan)
+		else
+			show_clan_selection(vampire)
 	. = ..()
-	portal = new()
-	owner.current.AddSpell(portal)
-	addtimer(CALLBACK(owner.current, TYPE_PROC_REF(/mob/living/carbon/human, choose_name_popup), "[name]"), 5 SECONDS)
-	vampire.grant_undead_eyes()
+	for(var/datum/antagonist/vampire/thrall_datum in starting_thralls)
+		var/mob/living/carbon/human/thrall = thrall_datum.owner?.current
+		if(!istype(thrall))
+			continue
+		thrall.set_clan_direct(vampire.clan)
+		var/datum/clan_hierarchy_node/new_clan_position = vampire.clan.create_position("Elder", "Original spawn of the [vampire.clan_position.name].", vampire.clan_position, 1)
+		new_clan_position.assign_member(thrall)
+	starting_thralls = null
+	if(chooses_name)
+		addtimer(CALLBACK(owner.current, TYPE_PROC_REF(/mob/living/carbon/human, choose_name_popup), "[name]"), 5 SECONDS)
 
-/datum/antagonist/vampire/lord/after_gain()
-	owner.current.verbs |= /mob/living/carbon/human/proc/demand_submission
-	owner.current.verbs |= /mob/living/carbon/human/proc/punish_spawn
-
-/datum/antagonist/vampire/lord/on_removal()
-	if(!isnull(batform))
-		owner.current.RemoveSpell(batform)
-		QDEL_NULL(batform)
-
-	if(!isnull(portal))
-		owner.current.RemoveSpell(portal)
-		QDEL_NULL(portal)
-
-	owner.current.verbs -= /mob/living/carbon/human/proc/demand_submission
-	owner.current.verbs -= /mob/living/carbon/human/proc/punish_spawn
-
-	. = ..()
+/datum/antagonist/vampire/lord/proc/ascension_resistance()
+	return ascension_level / MAX_ASCENT
 
 /datum/antagonist/vampire/lord/greet()
 	to_chat(owner.current, span_userdanger("I am ancient. I am the Land. And I am now awoken to trespassers upon my domain."))
@@ -60,74 +67,42 @@
 /datum/antagonist/vampire/lord/equip()
 	. = ..()
 
-	owner.unknow_all_people()
-	for(var/datum/mind/MF in get_minds())
-		owner.become_unknown_to(MF)
-	for(var/datum/mind/MF in get_minds("Vampire Spawn"))
-		owner.i_know_person(MF)
-		owner.person_knows_me(MF)
-	for(var/datum/mind/MF in get_minds("Death Knight"))
-		owner.i_know_person(MF)
-		owner.person_knows_me(MF)
+	owner.forget_and_be_forgotten()
+	for(var/datum/mind/found_mind in get_minds("Vampire Spawn"))
+		owner.share_identities(found_mind)
+	for(var/datum/mind/found_mind in get_minds("Death Knight"))
+		owner.share_identities(found_mind)
 
-
-	var/mob/living/carbon/human/H = owner.current
-	H.equipOutfit(/datum/outfit/job/vamplord)
-	H.set_patron(/datum/patron/godless)
+	var/mob/living/carbon/human/source_mob = owner.current
+	source_mob.equipOutfit(outfit)
+	source_mob.set_patron(patron)
 
 	return TRUE
 
-/datum/antagonist/vampire/lord/on_life(mob/user)
-	if(ascended)
-		return
-	vitae = team.vitae_pool.current
-	. = ..()
-
-/datum/antagonist/vampire/lord/exposed_to_sunlight()
-	var/mob/living/carbon/human/H = owner.current
-	to_chat(H, span_warning("ASTRATA spurns me! I must get out of Her rays!")) // VLord is more punished for daylight excursions.
-	var/turf/N = H.loc
-	if(N.can_see_sky())
-		if(N.get_lumcount() > 0.15)
-			H.fire_act(3)
-			adjust_vitae(-500)
-
-/datum/antagonist/vampire/lord/adjust_vitae(change, tribute)
-	team.vitae_pool.update_pool(change)
-
-/datum/antagonist/vampire/lord/handle_vitae()
-	. = ..()
-	vitae = team.vitae_pool.current
-
 /datum/antagonist/vampire/lord/move_to_spawnpoint()
-	owner.current.forceMove(pick(GLOB.vlord_starts))
+	if(SSmapping.config.map_name != "Voyage")
+		owner.current.forceMove(pick(GLOB.vlord_starts))
 
-/datum/outfit/job/vamplord/pre_equip(mob/living/carbon/human/H)
+/datum/outfit/vamplord/pre_equip(mob/living/carbon/human/H)
 	..()
-	H.adjust_skillrank(/datum/skill/magic/blood, 3, TRUE)
-	H.adjust_skillrank(/datum/skill/combat/wrestling, 5, TRUE)
-	H.adjust_skillrank(/datum/skill/combat/unarmed, 4, TRUE)
-	H.adjust_skillrank(/datum/skill/combat/swords, 4, TRUE)
-	H.adjust_skillrank(/datum/skill/combat/axesmaces, 4, TRUE)
-	H.adjust_skillrank(/datum/skill/combat/polearms, 4, TRUE)
-	H.adjust_skillrank(/datum/skill/combat/whipsflails, 4, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/reading, 5, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/climbing, 5, TRUE)
-	pants = /obj/item/clothing/pants/tights/black
+	H.attributes?.add_sheet(/datum/attribute_holder/sheet/job/vampire_lord)
+	pants = /obj/item/clothing/pants/tights/colored/black
 	shirt = /obj/item/clothing/shirt/vampire
 	belt = /obj/item/storage/belt/leather/plaquegold
 	head  = /obj/item/clothing/head/vampire
 	beltl = /obj/item/key/vampire
+	beltr = /obj/item/storage/belt/pouch/coins/veryrich
 	cloak = /obj/item/clothing/cloak/cape/puritan
-	shoes = /obj/item/clothing/shoes/boots
+	shoes = /obj/item/clothing/shoes/boots/darkboots
 	backl = /obj/item/storage/backpack/satchel/black
-
+	if(!(HAS_TRAIT(H, TRAIT_FOREIGNER)))
+		ADD_TRAIT(H, TRAIT_FOREIGNER, TRAIT_GENERIC)
 /*------VERBS-----*/
 
 // NEW VERBS
 /mob/living/carbon/human/proc/demand_submission()
 	set name = "Demand Submission"
-	set category = "VAMPIRE"
+	set category = "RoleUnique.Vampire"
 	if(SSmapping.retainer.king_submitted)
 		to_chat(src, span_warning("I am already the Master of [SSmapping.config.map_name]."))
 		return
@@ -142,7 +117,7 @@
 		to_chat(src, span_warning("[ruler] is still conscious."))
 		return
 
-	switch(alert(ruler, "Submit and Pledge Allegiance to [name]?", "SUBMISSION", "Yes", "No"))
+	switch(tgui_alert(ruler, "Submit and Pledge Allegiance to [name]?", "SUBMISSION", list("Yes", "No")))
 		if("Yes")
 			SSmapping.retainer.king_submitted = TRUE
 		if("No")
@@ -151,22 +126,23 @@
 
 /mob/living/carbon/human/proc/punish_spawn()
 	set name = "Punish Minion"
-	set category = "VAMPIRE"
+	set category = "RoleUnique.Vampire"
 
 	var/list/possible = list()
-	for(var/datum/mind/V in SSmapping.retainer.vampires)
-		if(V.special_role == "Vampire Spawn")
+	for(var/mob/living/carbon/human/member in clan?.clan_members)
+		if(member.stat != DEAD && member != src)
+			var/datum/mind/V = member.mind
 			possible[V.current.real_name] = V.current
 	for(var/datum/mind/D in SSmapping.retainer.death_knights)
 		possible[D.current.real_name] = D.current
-	var/name_choice = input(src, "Who to punish?", "PUNISHMENT") as null|anything in possible
+	var/name_choice = browser_input_list(src, "Who to punish?", "PUNISHMENT", possible)
 	if(!name_choice)
 		return
 	var/mob/living/carbon/human/choice = possible[name_choice]
 	if(!choice || QDELETED(choice))
 		return
 	var/punishmentlevels = list("Pause", "Pain", "DESTROY")
-	var/punishment = input(src, "Severity?", "PUNISHMENT") as null|anything in punishmentlevels
+	var/punishment = browser_input_list(src, "Select punishment severity.", "PUNISHMENT", punishmentlevels)
 	if(!punishment)
 		return
 	switch(punishment)
@@ -187,7 +163,9 @@
 
 /mob/proc/death_knight_spawn()
 	SEND_SOUND(src, sound('sound/misc/notice (2).ogg'))
-	if(alert(src, "A Vampire Lord is summoning you from the Underworld.", "Be Risen?", "Yes", "No") == "Yes")
+	if(tgui_alert(src, "A Vampire Lord is summoning you from the Underworld.", "Be Risen?", list("Yes", "No")) == "Yes")
 		if(!has_world_trait(/datum/world_trait/death_knight))
 			to_chat(src, span_warning("Another soul was chosen."))
 		returntolobby()
+
+#undef MAX_ASCENT

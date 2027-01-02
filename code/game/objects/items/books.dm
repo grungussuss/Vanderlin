@@ -17,18 +17,21 @@
 	w_class = WEIGHT_CLASS_NORMAL		 //upped to three because books are, y'know, pretty big. (and you could hide them inside eachother recursively forever)
 	attack_verb = list("bashed", "whacked", "educated")
 	resistance_flags = FLAMMABLE
-	drop_sound = 'sound/blank.ogg'
-	pickup_sound =  'sound/blank.ogg'
+	drop_sound = null
+	pickup_sound =  null
 	firefuel = 2 MINUTES
 
 	grid_width = 32
 	grid_height = 64
+	item_weight = 493 GRAMS
 
 	var/random_cover
 	var/category = null
 
-	var/base_icon_state = "basic_book"
+	base_icon_state = "basic_book"
 	var/open = FALSE
+	/// Whether or not this is locked to its state.
+	var/can_open = TRUE
 	var/dat				//Actual page content
 	var/due_date = 0	//Game time in 1/10th seconds
 	var/author			//Who wrote the thing, can be changed by pen or PC. It is not automatically assigned
@@ -42,6 +45,7 @@
 	var/textper = 100
 	var/our_font = "Rosemary Roman"
 	var/override_find_book = FALSE
+	var/special_book = FALSE
 
 /obj/item/book/examine(mob/user)
 	. = ..()
@@ -110,9 +114,9 @@
 		base_icon_state = "book[rand(1,8)]"
 		icon_state = "[base_icon_state]_0"
 
-/obj/item/book/attack_self(mob/user)
+/obj/item/book/attack_self(mob/user, list/modifiers)
 	if(!open)
-		attack_right(user)
+		attack_hand_secondary(user, modifiers)
 		return
 	if(!user.can_read(src))
 		return
@@ -123,11 +127,16 @@
 	read(user)
 	user.update_inv_hands()
 
-/obj/item/book/rmb_self(mob/user)
-	attack_right(user)
-	return
+/obj/item/book/attack_self_secondary(mob/user, list/modifiers)
+	. = ..()
+	if(. == SECONDARY_ATTACK_CANCEL_ATTACK_CHAIN)
+		return
+	attack_hand_secondary(user, modifiers)
+	return SECONDARY_ATTACK_CANCEL_ATTACK_CHAIN
 
 /obj/item/book/proc/read(mob/user)
+	if(special_book)
+		return
 	if(!open)
 		to_chat(user, "<span class='info'>Open me first.</span>")
 		return FALSE
@@ -137,7 +146,7 @@
 	if(!user.hud_used.reads)
 		return
 	if(!user.can_read(src))
-		user.adjust_experience(/datum/skill/misc/reading, 4, FALSE)
+		user.adjust_experience(/datum/attribute/skill/educated/reading, 4, FALSE)
 		return
 	if(in_range(user, src) || isobserver(user))
 		if(!pages.len)
@@ -158,6 +167,7 @@
 		dat += "</body></html>"
 		user << browse(dat, "window=reading;size=1000x700;can_close=1;can_minimize=0;can_maximize=0;can_resize=1;titlebar=0;border=0")
 		onclose(user, "reading", src)
+		SEND_SIGNAL(user, COMSIG_BOOK_READ)
 	else
 		return "<span class='warning'>You're too far away to read it.</span>"
 
@@ -175,8 +185,7 @@
 				user.hud_used.reads.destroy_read()
 			user << browse(null, "window=reading")
 
-	var/literate = usr.is_literate()
-	if(!usr.canUseTopic(src, BE_CLOSE, literate))
+	if(!usr.can_perform_action(src, NEED_LITERACY|FORBID_TELEKINESIS_REACH))
 		return
 
 	if(href_list["read"])
@@ -187,511 +196,31 @@
 			curpage += 2
 		else
 			curpage = 1
-		playsound(loc, 'sound/items/book_page.ogg', 100, TRUE, -1)
+		playsound(src, 'sound/items/book_page.ogg', 100, TRUE, -1)
 		read(usr)
 
-/obj/item/book/attackby(obj/item/I, mob/user, params)
-	return
-
-/obj/item/book/attack_right(mob/user)
+/obj/item/book/attack_hand_secondary(mob/user, list/modifiers)
+	. = ..()
+	if(. == SECONDARY_ATTACK_CANCEL_ATTACK_CHAIN)
+		return
+	if(!can_open)
+		return SECONDARY_ATTACK_CANCEL_ATTACK_CHAIN
 	if(!open)
 		slot_flags &= ~ITEM_SLOT_HIP
 		open = TRUE
-		playsound(loc, 'sound/items/book_open.ogg', 100, FALSE, -1)
+		playsound(src, 'sound/items/book_open.ogg', 100, FALSE, -1)
 	else
 		slot_flags |= ITEM_SLOT_HIP
 		open = FALSE
-		playsound(loc, 'sound/items/book_close.ogg', 100, FALSE, -1)
+		playsound(src, 'sound/items/book_close.ogg', 100, FALSE, -1)
 	curpage = 1
-	update_icon()
+	update_appearance(UPDATE_ICON_STATE)
 	user.update_inv_hands()
+	return SECONDARY_ATTACK_CANCEL_ATTACK_CHAIN
 
-/obj/item/book/update_icon()
+/obj/item/book/update_icon_state()
+	. = ..()
 	icon_state = "[base_icon_state]_[open]"
-
-/obj/item/book/secret/ledger
-	name = "catatoma"
-	icon_state = "ledger_0"
-	base_icon_state = "ledger"
-	title = "Catatoma"
-	dat = "To create a shipping order, use a scroll on me."
-	var/fence = FALSE
-	var/mob/current_reader
-	var/current_category = "All"
-	var/search_query = ""
-	var/list/categories = list("All")
-	var/list/types = list()
-	var/list/cart = list() // Track items in cart
-	// Removed selected_item variable as we're not using it anymore
-
-/obj/item/book/secret/ledger/Initialize()
-	. = ..()
-	// Populate categories and types from SSmerchant.supply_cats and SSmerchant.supply_packs
-	categories += SSmerchant.supply_cats
-	for(var/pack in SSmerchant.supply_packs)
-		var/datum/supply_pack/PA = SSmerchant.supply_packs[pack]
-		if(!PA.contraband) // You can add a var to control whether to show contraband
-			types += PA
-
-/obj/item/book/secret/ledger/attack_self(mob/user)
-	. = ..()
-	current_reader = user
-	current_reader << browse(generate_html(user),"window=ledger;size=800x810")
-
-/obj/item/book/secret/ledger/proc/generate_html(mob/user)
-	if(!length(types))
-		for(var/pack in SSmerchant.supply_packs)
-			var/datum/supply_pack/PA = SSmerchant.supply_packs[pack]
-			if(!PA.contraband) // You can add a var to control whether to show contraband
-				types += PA
-
-	var/client/client = user
-	if(!istype(client))
-		client = user.client
-	SSassets.transport.send_assets(client, list("try4_border.png", "try4.png", "slop_menustyle2.css"))
-	user << browse_rsc('html/book.png')
-
-	var/html = {"
-		<!DOCTYPE html>
-		<html lang="en">
-		<meta charset='UTF-8'>
-		<meta http-equiv='X-UA-Compatible' content='IE=edge,chrome=1'/>
-		<meta http-equiv='Content-Type' content='text/html; charset=UTF-8'/>
-
-		<style>
-			@import url('https://fonts.googleapis.com/css2?family=Charm:wght@700&display=swap');
-			body {
-				font-family: "Charm", cursive;
-				font-size: 1.2em;
-				text-align: center;
-				margin: 20px;
-				color: #3e2723;
-				background-color: rgb(31, 20, 24);
-				background:
-					url('[SSassets.transport.get_asset_url("try4_border.png")]'),
-					url('book.png');
-				background-repeat: no-repeat;
-				background-attachment: fixed;
-				background-size: 100% 100%;
-			}
-			h1 {
-				text-align: center;
-				font-size: 2em;
-				border-bottom: 2px solid #3e2723;
-				padding-bottom: 10px;
-				margin-bottom: 20px;
-			}
-			.book-content {
-				display: flex;
-				height: 85%;
-			}
-			.sidebar {
-				width: 30%;
-				padding: 10px;
-				border-right: 2px solid #3e2723;
-				overflow-y: auto;
-				max-height: 600px;
-			}
-			.main-content {
-				width: 70%;
-				padding: 10px;
-				overflow-y: auto;
-				max-height: 600px;
-				text-align: left;
-			}
-			.categories {
-				margin-bottom: 15px;
-			}
-			.category-btn {
-				margin: 2px;
-				padding: 5px;
-				background-color: #d2b48c;
-				border: 1px solid #3e2723;
-				border-radius: 5px;
-				cursor: pointer;
-				font-family: "Charm", cursive;
-			}
-			.category-btn.active {
-				background-color: #8b4513;
-				color: white;
-			}
-			.search-box {
-				width: 90%;
-				padding: 5px;
-				margin-bottom: 15px;
-				border: 1px solid #3e2723;
-				border-radius: 5px;
-				font-family: "Charm", cursive;
-			}
-			.recipe-list {
-				text-align: left;
-			}
-			.item-link {
-				display: block;
-				padding: 5px;
-				color: #3e2723;
-				text-decoration: none;
-				border-bottom: 1px dotted #d2b48c;
-			}
-			.item-link:hover {
-				background-color: rgba(210, 180, 140, 0.3);
-			}
-			.add-to-cart-btn {
-				float: right;
-				padding: 2px 5px;
-				background-color: #8b4513;
-				color: white;
-				border: 1px solid #3e2723;
-				border-radius: 3px;
-				cursor: pointer;
-				font-size: 0.8em;
-				margin-left: 5px;
-			}
-			.item-content {
-				padding: 10px;
-			}
-			.back-btn {
-				margin-top: 10px;
-				padding: 5px 10px;
-				background-color: #d2b48c;
-				border: 1px solid #3e2723;
-				border-radius: 5px;
-				cursor: pointer;
-				font-family: "Charm", cursive;
-			}
-			.icon {
-				width: 96px;
-				height: 96px;
-				vertical-align: middle;
-				margin-right: 10px;
-			}
-			.result-icon {
-				text-align: center;
-				margin: 15px 0;
-			}
-			.order-button {
-				display: inline-block;
-				margin: 10px 0;
-				padding: 8px 15px;
-				background-color: #8b4513;
-				color: white;
-				border: 1px solid #3e2723;
-				border-radius: 5px;
-				cursor: pointer;
-				font-family: "Charm", cursive;
-				text-decoration: none;
-			}
-			.quantity-input {
-				width: 60px;
-				padding: 5px;
-				text-align: center;
-				font-family: "Charm", cursive;
-			}
-			.no-matches {
-				font-style: italic;
-				color: #8b4513;
-				padding: 10px;
-				text-align: center;
-				display: none;
-			}
-			.cart-content {
-				margin-top: 20px;
-				border-top: 2px solid #3e2723;
-				padding-top: 15px;
-			}
-			.cart-item {
-				justify-content: space-between;
-				padding: 5px 0;
-				border-bottom: 1px dotted #d2b48c;
-			}
-			.remove-item {
-				color: #8b4513;
-				cursor: pointer;
-				font-weight: bold;
-			}
-			.checkout-button {
-				display: block;
-				width: 80%;
-				margin: 20px auto;
-				padding: 10px;
-				background-color: #8b4513;
-				color: white;
-				border: 1px solid #3e2723;
-				border-radius: 5px;
-				cursor: pointer;
-				font-family: "Charm", cursive;
-				text-decoration: none;
-				font-size: 1.2em;
-			}
-			table {
-				margin: 10px auto;
-				border-collapse: collapse;
-				width: 100%;
-			}
-			table, th, td {
-				border: 1px solid #3e2723;
-			}
-			th, td {
-				padding: 8px;
-				text-align: left;
-			}
-			th {
-				background-color: rgba(210, 180, 140, 0.3);
-			}
-			.hidden {
-				display: none;
-			}
-			.item-details {
-				margin: 15px 0;
-				padding: 15px;
-				border: 1px solid #3e2723;
-				border-radius: 5px;
-				background-color: rgba(210, 180, 140, 0.1);
-			}
-			.item-description {
-				margin: 15px 0;
-				font-style: italic;
-			}
-			.add-to-cart {
-				display: flex;
-				align-items: center;
-				justify-content: center;
-				margin: 15px 0;
-			}
-			.add-btn {
-				padding: 8px 15px;
-				background-color: #8b4513;
-				color: white;
-				border: 1px solid #3e2723;
-				border-radius: 5px;
-				cursor: pointer;
-				font-family: "Charm", cursive;
-				margin-left: 10px;
-			}
-			.order-section {
-				width: 100%;
-			}
-			.cart-table {
-				width: 100%;
-			}
-			.cart-actions {
-				display: flex;
-				justify-content: space-between;
-				align-items: center;
-			}
-			.cart-quantity {
-				width: 60px;
-				padding: 5px;
-				text-align: center;
-			}
-		</style>
-
-		<body>
-			<h1>Catacoma</h1>
-
-			<div class="book-content">
-				<div class="sidebar">
-					<!-- Search box -->
-					<input type="text" class="search-box" id="searchInput"
-						placeholder="Search items..." value="[search_query]">
-
-					<!-- Categories -->
-					<div class="categories">
-	"}
-
-	for(var/category in categories)
-		var/active_class = category == current_category ? "active" : ""
-		html += "<button class='category-btn [active_class]' onclick=\"location.href='byond://?src=\ref[src];action=set_category&category=[url_encode(category)]'\">[category]</button>"
-
-	html += {"
-					</div>
-
-					<!-- Item List -->
-					<div class="recipe-list" id="itemList">
-	"}
-
-	for(var/datum/supply_pack/pack in types)
-		var/should_show = TRUE
-		if(pack.contraband && !fence)
-			should_show = FALSE
-		if(current_category != "All")
-			if(pack.group != current_category)
-				should_show = FALSE
-
-		var/display_style = should_show ? "" : "display: none;"
-
-		html += "<a class='item-link [display_style]' href='byond://?src=\ref[src];action=add_to_cart&item=\ref[pack]&quantity=1' style='[display_style]'>[pack.name] ([pack.cost] mammons)</a>"
-
-	html += {"
-						<div id="noMatchesMsg" class="no-matches">No matching items found.</div>
-					</div>
-				</div>
-
-				<div class="main-content" id="mainContent">
-					<div class='item-content'>
-						<div class="order-section">
-	"}
-
-	// Display cart items
-	if(length(cart) > 0)
-		html += "<table class='cart-table'><tr><th>Item</th><th>Quantity</th><th>Cost</th><th>Actions</th></tr>"
-		var/total_cost = 0
-
-		for(var/datum/supply_pack/pack in cart)
-			var/item_quantity = cart[pack]
-			var/item_cost = pack.cost * item_quantity
-			total_cost += item_cost
-
-			html += "<tr class='cart-item'>"
-			html += "<td>[pack.name]</td>"
-			html += "<td>"
-			html += "<form class='cart-actions' action='byond://?src=\ref[src];action=update_cart&item=\ref[pack]' method='get'>"
-			html += "<input type='hidden' name='src' value='\ref[src]'>"
-			html += "<input type='hidden' name='action' value='update_cart'>"
-			html += "<input type='hidden' name='item' value='\ref[pack]'>"
-			html += "<input type='number' name='quantity' value='[item_quantity]' min='1' max='100' class='cart-quantity'>"
-			html += "<input type='submit' value='Update' class='add-btn' style='padding: 3px 8px; font-size: 0.8em;'>"
-			html += "</form>"
-			html += "</td>"
-			html += "<td>[item_cost] mammons</td>"
-			html += "<td><span class='remove-item' onclick=\"location.href='byond://?src=\ref[src];action=remove_from_cart&item=\ref[pack]'\">✖</span></td>"
-			html += "</tr>"
-
-		html += "<tr><td colspan='2'><strong>Total:</strong></td><td colspan='2'><strong>[total_cost] mammons</strong></td></tr>"
-		html += "</table>"
-		html += "<button class='checkout-button' onclick=\"location.href='byond://?src=\ref[src];action=checkout'\">Create Order Scroll</button>"
-
-	else
-		html += "<p>Your cart is empty. Click the 'Add' button next to items to add them to your order.</p>"
-
-	html += {"
-							</div>
-						</div>
-					</div>
-				</div>
-			</div>
-
-			<script>
-				// Live search functionality with debouncing
-				let searchTimeout;
-				document.getElementById('searchInput').addEventListener('keyup', function(e) {
-					clearTimeout(searchTimeout);
-
-					// Debounce the search to improve performance
-					searchTimeout = setTimeout(function() {
-						const query = document.getElementById('searchInput').value.toLowerCase();
-						filterItems(query);
-					}, 300);
-				});
-
-				function filterItems(query) {
-					const itemLinks = document.querySelectorAll('.item-link');
-					const currentCategory = "[current_category]";
-					let anyVisible = false;
-
-					itemLinks.forEach(function(link) {
-						const itemName = link.textContent.toLowerCase();
-
-						// Check if it matches the search query
-						const matchesQuery = query === '' || itemName.includes(query);
-
-						// If we have both a query and active category, respect both filters
-						if (matchesQuery) {
-							link.style.display = 'block';
-							anyVisible = true;
-						} else {
-							link.style.display = 'none';
-						}
-					});
-
-					// Show a message if no items match
-					const noMatchesMsg = document.getElementById('noMatchesMsg');
-					noMatchesMsg.style.display = anyVisible ? 'none' : 'block';
-
-					// Remember the query
-					window.location.replace(`byond://?src=\\ref[src];action=remember_query&query=${encodeURIComponent(query)}`);
-				}
-
-				// Initialize search based on any current query
-				if ("[search_query]" !== "") {
-					filterItems("[search_query]".toLowerCase());
-				}
-			</script>
-		</body>
-		</html>
-	"}
-
-	return html
-
-/obj/item/book/secret/ledger/Topic(href, href_list)
-	..()
-
-	if(!current_reader)
-		return
-
-	if(!istype(current_reader) || current_reader.stat || !in_range(src, current_reader))
-		return
-
-	if(href_list["action"])
-		switch(href_list["action"])
-			if("set_category")
-				current_category = url_decode(href_list["category"])
-				search_query = "" // Reset search when changing category
-
-			if("remember_query")
-				search_query = url_decode(href_list["query"])
-
-			if("add_to_cart")
-				var/datum/supply_pack/item = locate(href_list["item"])
-				var/quantity = text2num(href_list["quantity"])
-
-				if(item && quantity > 0)
-					if(cart[item])
-						cart[item] += quantity
-					else
-						cart[item] = quantity
-
-			if("update_cart")
-				var/datum/supply_pack/item = locate(href_list["item"])
-				var/quantity = text2num(href_list["quantity"])
-
-				if(item && quantity > 0)
-					cart[item] = quantity
-				else if(quantity <= 0)
-					cart.Remove(item)
-
-			if("remove_from_cart")
-				var/datum/supply_pack/item = locate(href_list["item"])
-				if(item && cart[item])
-					cart.Remove(item)
-
-			if("checkout")
-				create_order_scroll()
-				return
-
-	current_reader << browse(generate_html(current_reader), "window=ledger;size=900x810")
-
-/obj/item/book/secret/ledger/proc/create_order_scroll()
-	if(!current_reader || !length(cart))
-		return
-
-	var/obj/item/paper/scroll/cargo/C = new(current_reader.loc)
-
-	for(var/datum/supply_pack/pack in cart)
-		C.orders[pack] += cart[pack]
-
-	C.rebuild_info()
-
-	// Clear cart after creating order
-	cart.Cut()
-	current_reader.put_in_hands(C)
-	to_chat(current_reader, "<span class='notice'>Your order has been written on a scroll.</span>")
-	current_reader << browse(generate_html(current_reader), "window=ledger;size=800x810")
-
-/obj/item/book/secret/ledger/fence
-	name = "Smuggler's Manifest"
-	title = " Smuggler's Manifest"
-	fence = TRUE
 
 /obj/item/book/bibble
 	name = "The Book"
@@ -703,39 +232,104 @@
 	force_wielded = 4
 	throwforce = 1
 	possible_item_intents = list(/datum/intent/use, /datum/intent/mace/strike/wood)
+	var/verses_file = "strings/bibble.txt"
+	var/can_select_verse_ranges = TRUE
+	var/current_verse_range = "Random Verse"
+	var/list/verse_ranges = list(           // Patron divied up by line in txt file
+		"Seperation" = list(1, 4),
+		"Heavens" = list(5, 9),
+		"Astrata" = list(10, 12),
+		"Dendor" = list(13, 15),
+		"Necra" = list(16, 19),
+		"Noc" = list(20, 22),
+		"Malum" = list(23, 26),
+		"Ravox" = list(27, 29),
+		"Eora" = list(30, 32),
+		"Xylix" = list(33, 36),
+		"Pestra" = list(37, 39),
+		"Abyssor" = list(40, 42),
+		"Random Verse" = null
+		)
+
+/obj/item/book/bibble/examine(mob/user)
+	. = ..()
+
+	if(current_verse_range == "Random Verse")
+		. += span_notice("I'm ready to read a random verse.")
+	else
+		. += span_notice("I'm ready to read a verse from the [current_verse_range] section.")
+
+/obj/item/book/bibble/get_mechanics_examine(mob/user)
+	. = ..()
+	if(!can_select_verse_ranges)
+		return
+	. += span_notice("Alt click this book to select which section to read verses from.")
 
 /obj/item/book/bibble/read(mob/user)
 	if(!open)
-		to_chat(user, "<span class='info'>Open me first.</span>")
+		to_chat(user, span_info("Open me first."))
 		return FALSE
 	if(!user.client || !user.hud_used)
 		return
 	if(!user.hud_used.reads)
 		return
 	if(!user.can_read(src))
-		user.adjust_experience(/datum/skill/misc/reading, 4, FALSE)
+		user.adjust_experience(/datum/attribute/skill/educated/reading, 4, FALSE)
 		return
 	if(in_range(user, src) || isobserver(user))
 		user.changeNext_move(CLICK_CD_MELEE)
-		var/m
-		var/list/verses = world.file2list("strings/bibble.txt")
-		m = pick(verses)
-		if(m)
-			user.say(m)
 
-/obj/item/book/bibble/attack(mob/living/M, mob/user)
-	if(is_priest_job(user.mind?.assigned_role))
-		if(!user.can_read(src))
-			return
-		M.apply_status_effect(/datum/status_effect/buff/blessed)
-		user.visible_message("<span class='notice'>[user] blesses [M].</span>")
-		playsound(user, 'sound/magic/bless.ogg', 100, FALSE)
+	var/list/verses = file2list(verses_file)
+
+	if(!verses || !verses.len)
 		return
+
+	var/selected_verse
+	var/list/range = verse_ranges[current_verse_range]
+
+	if(!range)
+		selected_verse = pick(verses)
+	else
+		var/start = range[1]
+		var/end = min(range[2], verses.len)
+
+		if(start <= verses.len)
+			selected_verse = pick(verses.Copy(start, end + 1))
+
+	if(selected_verse)
+		user.say(selected_verse)
+
+/obj/item/book/bibble/AltClick(mob/user, list/modifiers)
+	if(!can_select_verse_ranges)
+		return ..()
+
+	var/choice = tgui_input_list(user, "Choose a section:", title, verse_ranges)
+	if(!choice)
+		return
+
+	current_verse_range = choice
+
+	to_chat(user, span_notice("You will read a section from [choice]."))
+
+/obj/item/book/bibble/interact_with_atom(atom/interacting_with, mob/living/user, list/modifiers)
+	if(!isliving(interacting_with) || !is_priest_job(user.mind?.assigned_role))
+		return NONE
+
+	if(!user.can_read(src))
+		return ITEM_INTERACT_BLOCKING
+
+	var/mob/living/M = interacting_with
+
+	M.apply_status_effect(/datum/status_effect/buff/blessed)
+	user.visible_message(span_notice("[user] blesses [M]."), span_notice("I bless [M]."))
+	playsound(user, 'sound/magic/bless.ogg', 100, FALSE)
+
+	return ITEM_INTERACT_SUCCESS
 
 /datum/status_effect/buff/blessed
 	id = "blessed"
 	alert_type = /atom/movable/screen/alert/status_effect/buff/blessed
-	effectedstats = list(STATKEY_LCK = 1)
+	effectedstats = list(STAT_FORTUNE = 1)
 	duration = 20 MINUTES
 
 /atom/movable/screen/alert/status_effect/buff/blessed
@@ -747,13 +341,13 @@
 	. = ..()
 	if(iscarbon(owner))
 		var/mob/living/carbon/C = owner
-		C.add_stress(/datum/stressevent/blessed)
+		C.add_stress(/datum/stress_event/blessed)
 
 /datum/status_effect/buff/blessed/on_remove()
 	. = ..()
 	if(iscarbon(owner))
 		var/mob/living/carbon/C = owner
-		C.remove_stress(/datum/stressevent/blessed)
+		C.remove_stress(/datum/stress_event/blessed)
 
 /obj/item/book/law
 	name = "Tome of Justice"
@@ -761,6 +355,14 @@
 	icon_state ="lawtome_0"
 	base_icon_state = "lawtome"
 	bookfile = "law.json"
+
+/obj/item/book/law/small
+	name = "Pocket Tome of Justice"
+	desc = "A copy of the Tome of Justice with smaller print for easier carrying."
+	icon_state ="lawtomesmall_0"
+	base_icon_state = "lawtomesmall"
+	grid_height = 32
+	item_weight = 200 GRAMS
 
 /obj/item/book/knowledge1
 	name = "Book of Knowledge"
@@ -778,7 +380,7 @@
 	base_icon_state = "pellbookmimic"
 	bookfile = "xylix.json"
 
-/obj/item/book/xylix/attack_self(mob/user)
+/obj/item/book/xylix/attack_self(mob/user, list/modifiers)
 	user.update_inv_hands()
 	to_chat(user, "<span class='notice'>You feel laughter echo in your head.</span>")
 
@@ -922,9 +524,9 @@
 
 /obj/item/book/playerbook/proc/get_player_input(mob/living/in_round_player_mob, text)
 	player_book_author_ckey = in_round_player_mob.ckey
-	player_book_title = dd_limittext(capitalize(sanitize_hear_message(input(in_round_player_mob, "What title do you want to give the book? (max 42 characters)", "Title", "Unknown"))), MAX_NAME_LEN)
-	player_book_author = "[dd_limittext(sanitize_hear_message(input(in_round_player_mob, "Do you want to preface your author name with an author title? (max 42 characters)", "Author Title", "")), MAX_NAME_LEN)] [in_round_player_mob.real_name]"
-	player_book_icon = book_icons[input(in_round_player_mob, "Choose a book style", "Book Style") as anything in book_icons]
+	player_book_title = dd_limittext(capitalize(html_encode(input(in_round_player_mob, "What title do you want to give the book? (max 42 characters)", "Title", "Unknown"))), MAX_NAME_LEN)
+	player_book_author = "[dd_limittext(html_encode(input(in_round_player_mob, "Do you want to preface your author name with an author title? (max 42 characters)", "Author Title", "")), MAX_NAME_LEN)] [in_round_player_mob.real_name]"
+	player_book_icon = book_icons[html_encode(input(in_round_player_mob, "Choose a book style", "Book Style")) in book_icons]
 	player_book_text = text
 	message_admins("[player_book_author_ckey]([in_round_player_mob.real_name]) has generated the player book: [player_book_title]")
 	update_book_data()
@@ -1000,28 +602,31 @@
 /// Called when our pages have been updated.
 /obj/item/manuscript/proc/update_pages()
 	number_of_pages = length(pages)
-	//name = "[number_of_pages] page manuscript"
 	desc = "A [number_of_pages]-page written piece, with aspirations of becoming a book."
-	update_icon()
+	update_appearance(UPDATE_ICON_STATE)
 
 	compiled_pages = null
 	for(var/obj/item/paper/page as anything in pages)
 		compiled_pages += "<p>[page.info]</p>\n"
 
-/obj/item/manuscript/attackby(obj/item/I, mob/living/user)
+/obj/item/manuscript/item_interaction(mob/living/user, obj/item/tool, list/modifiers)
+	if(user.cmode)
+		return NONE
+
 	// why is a book crafting kit using the craft system, but crafting a book isn't?
 	// Well, *for some reason*, the crafting system is made in such a way
 	// as to make reworking it to allow you to put reqs vars in the crafted item near *impossible.*
-	if(istype(I, /obj/item/book_crafting_kit))
-		var/obj/item/book/playerbook/PB = new /obj/item/book/playerbook(get_turf(I.loc), TRUE, user, compiled_pages)
-		qdel(I)
+	if(istype(tool, /obj/item/book_crafting_kit))
+		var/obj/item/book/playerbook/PB = new /obj/item/book/playerbook(get_turf(tool), TRUE, user, compiled_pages)
+		qdel(tool)
 		if(user.Adjacent(PB))
 			PB.add_fingerprint(user)
 			user.put_in_hands(PB)
-		return qdel(src)
+		qdel(src)
+		return ITEM_INTERACT_SUCCESS
 
-	if((I.type == /obj/item/paper) || (I.type == /obj/item/paper/scroll))
-		var/obj/item/paper/inserted_paper = I
+	if((tool.type == /obj/item/paper) || (tool.type == /obj/item/paper/scroll))
+		var/obj/item/paper/inserted_paper = tool
 		if(length(pages) == 8)
 			to_chat(user, span_warning("I can not find a place to put [inserted_paper] into [src]..."))
 			return
@@ -1031,8 +636,45 @@
 		to_chat(user, span_notice("I put [inserted_paper] into [src]."))
 		update_pages()
 		updateUsrDialog()
+		return ITEM_INTERACT_SUCCESS
 
-	return ..()
+/obj/item/manuscript/item_interaction_secondary(mob/living/user, obj/item/tool, list/modifiers)
+	if(user.cmode)
+		return NONE
+
+	if(!istype(tool, /obj/item/natural/feather))
+		return NONE
+
+	if(written)
+		to_chat(user, "<span class='notice'>The manuscript has already been authored and titled.</span>")
+		return ITEM_INTERACT_BLOCKING
+
+	// Prompt user to populate manuscript fields
+
+	var/newtitle = SANITIZE_HEAR_MESSAGE(tgui_input_text(user, "Enter the title of the manuscript:", max_length = MAX_CHARTER_LEN))
+	var/newauthor = SANITIZE_HEAR_MESSAGE(tgui_input_text(user, "Enter the author's name:", max_length = MAX_CHARTER_LEN))
+	var/newcategory = tgui_input_list(user, "Select the category of the manuscript", "Book Category", list("Apocrypha & Grimoires", "Myths & Tales", "Legends & Accounts", "Thesis", "Eoratica"))
+	var/selection = tgui_input_list(user, "Choose a book style", "Book Style", book_icons)
+	if(!selection)
+		return
+	var/newicon = book_icons[selection]
+
+	if(newtitle && newauthor && newcategory)
+		name = newtitle
+		author = newauthor
+		category = newcategory
+		ckey = user.ckey
+		select_icon = newicon
+		icon_state = "paperwrite"
+		to_chat(user, "<span class='notice'>You have successfully authored and titled the manuscript.</span>")
+		var/complete = tgui_alert(user, "Is the manuscript finished?", "WORDS OF NOC", DEFAULT_INPUT_CHOICES)
+		SEND_SIGNAL(user, COMSIG_BOOK_WRITTEN)
+		if(complete == CHOICE_YES && compiled_pages)
+			written = TRUE
+	else
+		to_chat(user, "<span class='notice'>You must fill out all fields to complete the manuscript.</span>")
+
+	return ITEM_INTERACT_SUCCESS
 
 /obj/item/manuscript/examine(mob/user)
 	. = ..()
@@ -1051,14 +693,13 @@
 				user.hud_used.reads.destroy_read()
 			user << browse(null, "window=reading")
 
-	var/literate = usr.is_literate()
-	if(!usr.canUseTopic(src, BE_CLOSE, literate))
+	if(!usr.can_perform_action(src, NEED_LITERACY|FORBID_TELEKINESIS_REACH))
 		return
 
 	if(href_list["read"])
 		read(usr)
 
-/obj/item/manuscript/attack_self(mob/user)
+/obj/item/manuscript/attack_self(mob/user, list/modifiers)
 	read(user)
 
 /obj/item/manuscript/proc/read(mob/user)
@@ -1068,8 +709,8 @@
 	if(!user.hud_used.reads)
 		return
 	if(!user.can_read(src))
-		to_chat(span_warning("I study [src], but this verba still eludes me..."))
-		user.adjust_experience(/datum/skill/misc/reading, 4, FALSE) //?
+		to_chat(user, span_warning("I study [src], but this verba still eludes me..."))
+		user.adjust_experience(/datum/attribute/skill/educated/reading, 4, FALSE) //?
 		return
 	if(!in_range(user, src) && !isobserver(user))
 		to_chat(user, span_warning("I am too far away to read [src]."))
@@ -1091,40 +732,11 @@
 		</body>
 	</html>
 	"}
+	dat += "<a href='byond://?src=[REF(src)];close=1' style='position:absolute;right:50px'>Close</a>"
 	user << browse(dat, "window=reading;size=1000x700;can_close=1;can_minimize=0;can_maximize=0;can_resize=0;")
 	onclose(user, "reading", src)
 
-
-/obj/item/manuscript/attack_right(mob/user)
-	. = ..()
-	var/obj/item/P = user.get_active_held_item()
-	if(istype(P, /obj/item/natural/feather))
-		// Prompt user to populate manuscript fields
-		var/newtitle = dd_limittext(sanitize_hear_message(input(user, "Enter the title of the manuscript:") as text|null), MAX_CHARTER_LEN)
-		var/newauthor = dd_limittext(sanitize_hear_message(input(user, "Enter the author's name:") as text|null), MAX_CHARTER_LEN)
-		var/newcategory = input(user, "Select the category of the manuscript:") in list("Apocrypha & Grimoires", "Myths & Tales", "Legends & Accounts", "Thesis", "Eoratica")
-		var/newicon = book_icons[input(user, "Choose a book style", "Book Style") as anything in book_icons]
-
-		if (newtitle && newauthor && newcategory)
-			name = newtitle
-			author = newauthor
-			category = newcategory
-			ckey = user.ckey
-			select_icon = newicon
-			icon_state = "paperwrite"
-			to_chat(user, "<span class='notice'>You have successfully authored and titled the manuscript.</span>")
-			var/complete = input(user, "Is the manuscript finished?") in list("Yes", "No")
-			if(complete == "Yes" && compiled_pages)
-				written = TRUE
-		else
-			to_chat(user, "<span class='notice'>You must fill out all fields to complete the manuscript.</span>")
-		return
-	else if(istype(P, /obj/item/natural/feather) && written)
-		to_chat(user, "<span class='notice'>The manuscript has already been authored and titled.</span>")
-		return
-	return ..()
-
-/obj/item/manuscript/update_icon()
+/obj/item/manuscript/update_icon_state()
 	. = ..()
 	switch(length(pages))
 		if(2)
@@ -1139,7 +751,7 @@
 			dir = SOUTHEAST
 		if(7)
 			dir = SOUTHWEST
-		else //8
+		else
 			dir = NORTHWEST
 
 /obj/item/manuscript/fire_act(added, maxstacks)
@@ -1190,7 +802,7 @@
 ____________End of Example*/
 
 /obj/item/book/magicaltheory
-	name = "Arcane Foundations - A historie of Magicks"
+	name = "Arcyne Foundations - A historie of the Arcyne"
 	desc = "Written by the rector of the Valerian College of Magick"
 	icon_state ="knowledge_0"
 	base_icon_state = "knowledge"
@@ -1248,70 +860,55 @@ ____________End of Example*/
 	base_icon_state = "book8"
 	bookfile = "Neu_cooking.json"
 
-/obj/item/book/psybibble
-	name = "The Book"
-	icon_state = "psybibble_0"
-	base_icon_state = "psybibble"
-	title = "bible"
+/obj/item/book/bibble/psy
+	name = "The PSY Book"
+	icon_state = "psyble_0"
+	base_icon_state = "psyble"
+	title = "psydon bible"
 	dat = "gott.json"
-	force = 2
-	force_wielded = 4
-	throwforce = 1
-	possible_item_intents = list(/datum/intent/use, /datum/intent/mace/strike/wood)
+	verses_file = "strings/psybibble.txt"
+	can_select_verse_ranges = FALSE
 
-/obj/item/book/psybibble/read(mob/user)
-	if(!open)
-		to_chat(user, "<span class='info'>Open me first.</span>")
-		return FALSE
-	if(!user.client || !user.hud_used)
-		return
-	if(!user.hud_used.reads)
-		return
+/obj/item/book/bibble/psy/interact_with_atom(atom/interacting_with, mob/living/user, list/modifiers)
+	if(!isliving(interacting_with) || !istype(user.patron, /datum/patron/psydon))
+		return NONE
+
 	if(!user.can_read(src))
-		user.adjust_experience(/datum/skill/misc/reading, 4, FALSE)
-		return
-	if(in_range(user, src) || isobserver(user))
-		user.changeNext_move(CLICK_CD_MELEE)
-		var/m
-		var/list/verses = world.file2list("strings/psybibble.txt")
-		m = pick(verses)
-		if(m)
-			user.say(m)
+		return ITEM_INTERACT_BLOCKING
 
-/obj/item/book/psybibble/attack(mob/living/M, mob/user)
-	if(is_priest_job(user.mind.assigned_role))
-		if(!user.can_read(src))
-			return
-		M.apply_status_effect(/datum/status_effect/buff/blessed)
-		user.visible_message("<span class='notice'>[user] blesses [M].</span>")
-		playsound(user, 'sound/magic/bless.ogg', 100, FALSE)
-		return
+	var/mob/living/M = interacting_with
+
+	M.apply_status_effect(/datum/status_effect/buff/blessed)
+	user.visible_message(span_notice("[user] blesses [M]."), span_notice("I bless [M]."))
+	playsound(user, 'sound/magic/bless.ogg', 100, FALSE)
+
+	return ITEM_INTERACT_SUCCESS
 
 /datum/status_effect/buff/blessed
 	id = "blessed"
 	alert_type = /atom/movable/screen/alert/status_effect/buff/blessed
-	effectedstats = list(STATKEY_LCK = 1)
+	effectedstats = list(STAT_FORTUNE = 1)
 	duration = 20 MINUTES
 
 /atom/movable/screen/alert/status_effect/buff/blessed
 	name = "Blessed"
-	desc = "Astrata's light flows through me."
+	desc = "Divine power flows through me."
 	icon_state = "buff"
 
 /datum/status_effect/buff/blessed/on_apply()
 	. = ..()
 	if(iscarbon(owner))
 		var/mob/living/carbon/C = owner
-		C.add_stress(/datum/stressevent/blessed)
+		C.add_stress(/datum/stress_event/blessed)
 
 /datum/status_effect/buff/blessed/on_remove()
 	. = ..()
 	if(iscarbon(owner))
 		var/mob/living/carbon/C = owner
-		C.remove_stress(/datum/stressevent/blessed)
+		C.remove_stress(/datum/stress_event/blessed)
 
 /obj/item/book/rogue/howtogaffer
 	name = "Dont be a gaff, the guild masters manual"
-	desc = "the author page has rotted off with time"
+	desc = "The author page has rotted off with time."
 	bookfile = "Gaff.json"
 	random_cover = TRUE

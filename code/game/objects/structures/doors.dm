@@ -8,15 +8,21 @@
 	opacity = TRUE
 	layer = OPEN_DOOR_LAYER
 	resistance_flags = FLAMMABLE
+	pass_flags_self = PASSDOORS|PASSSTRUCTURE
 	max_integrity = 1000
 	integrity_failure = 0.5
-	armor = list("blunt" = 10, "slash" = 10, "stab" = 10,  "piercing" = 0, "fire" = 0, "acid" = 0)
+	armor_type = /datum/armor/door
 	damage_deflection = 10
 	CanAtmosPass = ATMOS_PASS_DENSITY
 	break_sound = 'sound/combat/hits/onwood/destroywalldoor.ogg'
-	attacked_sound = list('sound/combat/hits/onwood/woodimpact (1).ogg', 'sound/combat/hits/onwood/woodimpact (2).ogg')
+	attacked_sound = /datum/sound_effect/woodimpact
 	lock = /datum/lock/key
 	can_add_lock = TRUE
+	clawable = FALSE
+
+	var/omni_bolt = FALSE
+
+	var/smashable = TRUE
 
 	/// Can people riding go through without falling off their mount
 	var/ridethrough = FALSE
@@ -43,33 +49,48 @@
 	/// Are ghosts prevented from passing through
 	var/ghostproof = FALSE
 
-	var/repairable = TRUE
-	var/repair_state = 0
-	var/obj/item/repair_cost_first = /obj/item/grown/log/tree/small
-	var/obj/item/repair_cost_second = /obj/item/grown/log/tree/small
-	var/repair_skill = /datum/skill/craft/carpentry
+	// See repairable component in repairable.dm for what these variables do
+	var/list/repair_thresholds = list(/obj/item/grown/log/tree/small = 1)
+	var/obj/item/broken_repair = /obj/item/grown/log/tree/small
+	var/repair_skill = /datum/attribute/skill/craft/carpentry
 	metalizer_result = /obj/structure/door/iron
 	/// Handle bolting on right click
 	var/has_bolt = FALSE
 	/// Handle viewport toggle on right click
 	var/has_viewport = FALSE
 
+/obj/structure/door/bolt
+	icon_state = MAP_SWITCH("woodhandle", "woodhandledir")
+	has_bolt = TRUE
+	lock = /datum/lock
+
 /obj/structure/door/Initialize()
 	. = ..()
 	if(has_bolt && has_viewport)
-		warning("[src] at [AREACOORD(src)] has both a deadbolt and a viewport, these will conflict as they both use attack_right.")
+		warning("[src] at [AREACOORD(src)] has both a deadbolt and a viewport, these will conflict as they both use attack_hand_secondary.")
 	if(has_bolt && lock?.uses_key)
 		warning("[src] at [AREACOORD(src)] has both a deadbolt and a keylock, while this will work it may produce unintended behaviour.")
-	if(isopenturf(loc))
-		RegisterSignal(loc, COMSIG_ATOM_ATTACK_HAND, PROC_REF(redirect_attack)) // redirect the attack to the door
 	set_init_layer()
+
+	var/static/list/loc_connections = list(
+		COMSIG_ATOM_MAGICALLY_UNLOCKED = PROC_REF(on_magic_unlock),
+	)
+	AddElement(/datum/element/connect_loc, loc_connections)
+
+	if(repair_thresholds || broken_repair)
+		AddComponent(/datum/component/repairable, repair_thresholds, broken_repair, 'sound/misc/wood_saw.ogg', repair_skill)
+
+	// Click on the floor to close doors
+	AddComponent(/datum/component/redirect_attack_hand_from_turf)
 
 /obj/structure/door/Destroy()
 	. = ..()
-	UnregisterSignal(loc, COMSIG_ATOM_ATTACK_HAND, PROC_REF(redirect_attack))
 
-/obj/structure/door/proc/redirect_attack(turf/source, mob/user)
-	attack_hand(user)
+/obj/structure/door/get_explosion_resistance()
+	if(!door_opened)
+		return max_integrity
+	else
+		return 0
 
 /obj/structure/door/proc/set_init_layer()
 	if(density)
@@ -77,7 +98,8 @@
 	else
 		layer = initial(layer)
 
-/obj/structure/door/update_icon()
+/obj/structure/door/update_icon_state()
+	. = ..()
 	if(obj_broken)
 		icon_state = "[initial(icon_state)]br"
 		return
@@ -88,49 +110,40 @@
 	if(has_viewport)
 		. += span_info("It has a built-in viewport.")
 	if(has_bolt)
-		. += span_info("It's lock is a deadbolt.")
+		. += span_info("Its lock is a deadbolt.")
 	if(lock?.uses_key)
 		. += span_info("There is a keyhole below the handle.")
-	if(!repairable)
-		return
-	if(!repair_cost_first || !repair_cost_second)
-		return
-	if(obj_integrity < max_integrity)
-		if(repair_state == 0)
-			. += span_notice("A [repair_cost_first.name] can be used to repair it.")
-		if(obj_broken || repair_state == 1)
-			. += span_notice("An additional [repair_cost_second.name] is needed to finish repairs.")
 
 /obj/structure/door/onkick(mob/user)
 	if(obj_broken || switching_states)
 		return
 	if(door_opened)
-		playsound(get_turf(src), pick(attacked_sound), 100)
+		playsound(src, attacked_sound, 100)
 		user.visible_message(span_warning("[user] kicks [src] shut!"), \
 			span_notice("I kick [src] shut!"))
 		force_closed()
 		return
 	if(!locked())
-		playsound(get_turf(src), pick(attacked_sound), 100)
+		playsound(src, attacked_sound, 100)
 		user.visible_message(span_warning("[user] kicks [src] open!"), \
 			span_notice("I kick [src] open!"))
-		force_open()
+		force_open(user)
 		return
 	if(isliving(user))
 		var/mob/living/L = user
-		if(L.STASTR < initial(kickthresh))
-			playsound(get_turf(src), pick(attacked_sound), 100)
+		if(GET_MOB_ATTRIBUTE_VALUE(L, STAT_STRENGTH) < initial(kickthresh))
+			playsound(src, attacked_sound, 100)
 			user.visible_message(span_warning("[user] kicks [src]! It's not effective."), \
 			span_notice("I kick [src]! It's not effective."))
 			return
-		if((prob(L.STASTR * 0.5) || kickthresh-- == 0))
-			playsound(get_turf(src), pick(attacked_sound), 100)
+		if((prob(GET_MOB_ATTRIBUTE_VALUE(L, STAT_STRENGTH) * 0.5) || kickthresh-- == 0))
+			playsound(src, attacked_sound, 100)
 			user.visible_message(span_warning("[user] kicks open [src]!"), \
 				span_notice("I kick open [src]!"))
 			unlock()
-			force_open()
+			force_open(user)
 			return
-		playsound(get_turf(src), pick(attacked_sound), 100)
+		playsound(src, attacked_sound, 100)
 		user.visible_message(span_warning("[user] kicks [src]!"), \
 			span_notice("I kick [src]!"))
 
@@ -141,70 +154,85 @@
 	. = ..()
 	if(.)
 		return
+
 	if(obj_broken || switching_states)
 		return
+
 	if(!locked())
 		return TryToSwitchState(user)
+
 	if(user.used_intent.type == /datum/intent/unarmed/claw)
 		user.changeNext_move(CLICK_CD_MELEE)
 		to_chat(user, span_warning("I claw at [src]"))
 		take_damage(40, BRUTE, BCLASS_CUT, TRUE)
 		return
-	if(isliving(user))
+
+	if(isliving(user) && world.time > last_bump + 1 SECONDS)
+		last_bump = world.time
 		var/mob/living/L = user
 		if(L.m_intent == MOVE_INTENT_SNEAK)
 			to_chat(user, span_warning("This door is locked."))
 			return
-	if(can_knock)
-		if(user.a_intent?.name == "punch")
-			playsound(src, 'sound/foley/doors/knocking.ogg', 100)
-			user.visible_message(span_warning("[user] knocks on [src]."), \
-				span_notice("I knock on [src]."))
-			return
-		rattle()
-		user.visible_message(span_warning("[user] tries the handle, but the door does not move."), \
-			span_notice("I try the handle, but the door does not move."))
+		if(can_knock)
+			if(user.a_intent?.name == "punch")
+				playsound(src, 'sound/foley/doors/knocking.ogg', 100)
+				user.visible_message(span_warning("[user] knocks on [src]."), \
+					span_notice("I knock on [src]."))
+				return
+			rattle()
+			user.visible_message(span_warning("[user] tries the handle, but the door does not move."), \
+				span_notice("I try the handle, but the door does not move."))
 
-/obj/structure/door/pre_lock_interact(mob/user)
+/obj/structure/door/pre_lock_interact(mob/living/user)
 	if(switching_states)
 		return FALSE
 	if(door_opened)
-		to_chat(user, span_notice("I cannot lock \the [src] while it is open."))
 		return FALSE
 	return ..()
 
-/obj/structure/door/attackby(obj/item/I, mob/user)
-	if(switching_states)
-		return
-	if(repairable && (user.get_skill_level(repair_skill) > 0) && ((istype(I, repair_cost_first)) || (istype(I, repair_cost_second)))) // At least 1 skill level needed
-		repairdoor(I, user)
-		return
-	return ..()
+/// We failed to lock / unlock (signal handled it) so we try to close
+/obj/structure/door/item_interaction(mob/living/user, obj/item/tool, list/modifiers)
+	if(user.cmode)
+		return NONE
 
-/obj/structure/door/attack_right(mob/user)
 	if(switching_states)
+		return NONE
+
+	if(!door_opened || obj_broken)
+		return NONE
+
+	attack_hand(user)
+
+	return ITEM_INTERACT_SUCCESS
+
+/obj/structure/door/attack_hand_secondary(mob/user, list/modifiers)
+	. = ..()
+	if(. == SECONDARY_ATTACK_CANCEL_ATTACK_CHAIN)
 		return
+
+	if(user.cmode)
+		return SECONDARY_ATTACK_CALL_NORMAL
+
 	user.changeNext_move(CLICK_CD_FAST)
-	if(!user.get_active_held_item())
-		if(has_bolt)
-			if(obj_broken)
-				to_chat(user, span_warning("The bolt has nothing to latch to!"))
-				return
-			if(get_dir(src, user) == dir)
-				lock?.toggle(user)
-				return
-			to_chat(user, span_notice("I can't reach the bolt from this side."))
-			return
-		if(has_viewport)
-			if(obj_broken)
-				to_chat(user, span_warning("The viewport is broken!"))
-				return
-			if(get_dir(src, user) == dir)
-				viewport_toggle(user)
-				return
-			to_chat(user, span_notice("The viewport does not open from this side."))
-			return
-	return ..()
+	if(has_bolt)
+		if(obj_broken)
+			to_chat(user, span_warning("The bolt has nothing to latch to!"))
+			return SECONDARY_ATTACK_CANCEL_ATTACK_CHAIN
+		if((get_dir(src, user) == dir) || omni_bolt)
+			lock?.toggle(user)
+			return SECONDARY_ATTACK_CANCEL_ATTACK_CHAIN
+		to_chat(user, span_notice("I can't reach the bolt from this side."))
+		return SECONDARY_ATTACK_CANCEL_ATTACK_CHAIN
+
+	if(has_viewport)
+		if(obj_broken)
+			to_chat(user, span_warning("The viewport is broken!"))
+			return SECONDARY_ATTACK_CANCEL_ATTACK_CHAIN
+		if(get_dir(src, user) == dir)
+			viewport_toggle(user)
+			return SECONDARY_ATTACK_CANCEL_ATTACK_CHAIN
+		to_chat(user, span_notice("The viewport does not open from this side."))
+		return SECONDARY_ATTACK_CANCEL_ATTACK_CHAIN
 
 /obj/structure/door/attack_ghost(mob/dead/observer/user)	// lets ghosts click on windows to transport across
 	if(!ghostproof)
@@ -216,7 +244,7 @@
 	. = ..()
 	if(obj_broken || switching_states)
 		return
-	if(world.time < last_bump + 20)
+	if(world.time < last_bump + 1 SECONDS)
 		return
 	last_bump = world.time
 	if(ismob(AM))
@@ -226,8 +254,8 @@
 				user.visible_message(span_warning("[user] bashes into [src]!"))
 				take_damage(200, BRUTE, BCLASS_BLUNT, TRUE)
 			else
-				playsound(src, 'sound/combat/hits/onwood/woodimpact (1).ogg', 100)
-				force_open()
+				playsound(src, /datum/sound_effect/woodimpact, 100)
+				force_open(AM)
 				user.visible_message(span_warning("[user] smashes through [src]!"))
 			return
 		if(HAS_TRAIT(user, TRAIT_ROTMAN))
@@ -235,8 +263,8 @@
 				user.visible_message(span_warning("The deadite bashes into [src]!"))
 				take_damage(50, BRUTE, BCLASS_BLUNT, TRUE)
 			else
-				playsound(src, 'sound/combat/hits/onwood/woodimpact (1).ogg', 90)
-				force_open()
+				playsound(src, /datum/sound_effect/woodimpact, 90)
+				force_open(AM)
 				user.visible_message(span_warning("The deadite smashes through [src]!"))
 			return
 		if(locked())
@@ -251,32 +279,34 @@
 				else
 					addtimer(CALLBACK(src, PROC_REF(Close), FALSE), delay)
 
-/obj/structure/door/CanAStarPass(ID, to_dir, datum/caller)
+/obj/structure/door/CanAStarPass(ID, to_dir, datum/requester)
 	. = ..()
 	if(.) // we can already go through it
 		return TRUE
 	if(!anchored)
 		return FALSE
-	if(HAS_TRAIT(caller, TRAIT_BASHDOORS))
+	if(HAS_TRAIT(requester, TRAIT_BASHDOORS))
 		return TRUE // bash into it!
 	// it's openable
-	return ishuman(caller) && !locked()
+	return ishuman(requester) && !locked()
 
-/obj/structure/door/CanPass(atom/movable/mover, turf/target)
-	if(istype(mover, /mob/camera))
-		return TRUE
+/obj/structure/door/CanAllowThrough(atom/movable/mover, turf/target)
+	. = ..()
 	if(istype(mover, /obj/effect/beam))
 		return !opacity
-	return !density
 
 /obj/structure/door/setAnchored(anchorvalue) //called in default_unfasten_wrench() chain
 	. = ..()
 	set_opacity(anchored ? !door_opened : FALSE)
 
-/obj/structure/door/obj_break(damage_flag, silent)
+/obj/structure/door/atom_break(damage_flag, silent)
 	. = ..()
 	unlock()
 	force_open()
+
+/obj/structure/door/atom_fix()
+	. = ..()
+	force_closed()
 
 /obj/structure/door/OnCrafted(dirin, user)
 	. = ..()
@@ -304,26 +334,26 @@
 	if(!M.client)
 		return FALSE
 	if(!iscarbon(M))
-		SwitchState()
+		SwitchState(user = user)
 		return FALSE
 	var/mob/living/carbon/C = M
 	if(!C.handcuffed)
 		if(C.m_intent == MOVE_INTENT_SNEAK)
-			SwitchState(TRUE)
+			SwitchState(TRUE, user)
 		else
-			SwitchState()
+			SwitchState(user = user)
 		return TRUE
 
-/obj/structure/door/proc/SwitchState(silent = FALSE)
+/obj/structure/door/proc/SwitchState(silent = FALSE, mob/user)
 	if(door_opened)
 		Close(silent)
 		return
-	Open(silent)
+	Open(silent, user)
 
-/obj/structure/door/proc/Open(silent = FALSE)
+/obj/structure/door/proc/Open(silent = FALSE, mob/user)
 	switching_states = TRUE
 	if(!silent)
-		playsound(get_turf(src), open_sound, 90)
+		playsound(src, open_sound, 90)
 	if(!windowed)
 		set_opacity(FALSE)
 	flick("[initial(icon_state)]opening",src)
@@ -331,24 +361,25 @@
 	density = FALSE
 	door_opened = TRUE
 	layer = OPEN_DOOR_LAYER
-	update_icon()
+	update_appearance(UPDATE_ICON_STATE)
 	switching_states = FALSE
 
 	if(close_delay > 0)
 		addtimer(CALLBACK(src, PROC_REF(Close), silent), close_delay)
+	air_update_turf(TRUE)
+	SEND_SIGNAL(src, COMSIG_DOOR_OPENED, user)
 
-/obj/structure/door/proc/force_open()
+/obj/structure/door/proc/force_open(mob/user)
 	switching_states = TRUE
 	if(!windowed)
 		set_opacity(FALSE)
 	density = FALSE
 	door_opened = TRUE
 	layer = OPEN_DOOR_LAYER
-	update_icon()
+	update_appearance(UPDATE_ICON_STATE)
 	switching_states = FALSE
-
-	if(close_delay > 0)
-		addtimer(CALLBACK(src, PROC_REF(Close)), close_delay)
+	air_update_turf(TRUE)
+	SEND_SIGNAL(src, COMSIG_DOOR_OPENED, user)
 
 /obj/structure/door/proc/Close(silent = FALSE)
 	if(switching_states || !door_opened)
@@ -357,7 +388,7 @@
 		return
 	switching_states = TRUE
 	if(!silent)
-		playsound(get_turf(src), close_sound, 90)
+		playsound(src, close_sound, 90)
 	if(!windowed)
 		set_opacity(TRUE)
 	flick("[initial(icon_state)]closing", src)
@@ -365,8 +396,9 @@
 	density = TRUE
 	door_opened = FALSE
 	layer = CLOSED_DOOR_LAYER
-	update_icon()
+	update_appearance(UPDATE_ICON_STATE)
 	switching_states = FALSE
+	air_update_turf(TRUE)
 
 /obj/structure/door/proc/force_closed()
 	switching_states = TRUE
@@ -375,8 +407,9 @@
 	density = TRUE
 	door_opened = FALSE
 	layer = CLOSED_DOOR_LAYER
-	update_icon()
+	update_appearance(UPDATE_ICON_STATE)
 	switching_states = FALSE
+	air_update_turf(TRUE)
 
 /obj/structure/door/proc/viewport_toggle(mob/user)
 	if(switching_states || door_opened)
@@ -392,54 +425,37 @@
 	set_opacity(TRUE)
 	playsound(src, 'sound/foley/doors/windowup.ogg', 100)
 
-/obj/structure/door/proc/repairdoor(obj/item/I, mob/user)
-	if(!obj_broken)
-		if(obj_integrity < max_integrity)
-			user.visible_message(span_notice("[user] starts repairing [src]."), span_notice("I start repairing [src]."))
-			playsound(user, 'sound/misc/wood_saw.ogg', 100, TRUE)
-			if(do_after(user, (30 SECONDS / user.get_skill_level(repair_skill)), src))
-				qdel(I)
-				playsound(user, 'sound/misc/wood_saw.ogg', 100, TRUE)
-				obj_integrity = clamp(obj_integrity + max_integrity * integrity_failure, 0, max_integrity)
-				user.visible_message(span_notice("[user] finishes repairing [src]."), span_notice("I finished repairing [src]."))
-			return
-	switch(repair_state)
-		if(0)
-			if(!istype(I, repair_cost_first))
-				return
-			user.visible_message(span_notice("[user] starts repairing [src]."), span_notice("I start repairing [src]."))
-			playsound(user, 'sound/misc/wood_saw.ogg', 100, TRUE)
-			if(!do_after(user, (30 SECONDS / user.get_skill_level(repair_skill)), src)) // 1 skill = 30 secs, 2 skill = 15 secs etc.
-				return
-			repair_state = 1
-			qdel(I)
-			playsound(user, 'sound/misc/wood_saw.ogg', 100, TRUE)
-		if(1)
-			if(!istype(I, repair_cost_second))
-				return
-			user.visible_message(span_notice("[user] starts repairing [src]."), span_notice("I start repairing [src]."))
-			playsound(user, 'sound/misc/wood_saw.ogg', 100, TRUE)
-			if(!do_after(user, (30 SECONDS / user.get_skill_level(repair_skill)), src)) // 1 skill = 30 secs, 2 skill = 15 secs etc.
-				return
-			qdel(I)
-			playsound(user, 'sound/misc/wood_saw.ogg', 100, TRUE)
-			force_closed()
-			obj_broken = FALSE
-			obj_integrity = max_integrity
-			repair_state = 0
-			user.visible_message(span_notice("[user] finishes repairing [src]."), span_notice("I finished repairing [src]."))
-
 /obj/structure/door/green
 	icon_state = "wcg"
+
+/obj/structure/door/green/bolt
+	icon_state = MAP_SWITCH("wcg", "wcgdir")
+	has_bolt = TRUE
+	lock = /datum/lock
 
 /obj/structure/door/red
 	icon_state = "wcr"
 
+/obj/structure/door/red/bolt
+	icon_state = MAP_SWITCH("wcr", "wcrdir")
+	has_bolt = TRUE
+	lock = /datum/lock
+
 /obj/structure/door/violet
 	icon_state = "wcv"
 
+/obj/structure/door/violet/bolt
+	icon_state = MAP_SWITCH("wcv", "wcvdir")
+	has_bolt = TRUE
+	lock = /datum/lock
+
 /obj/structure/door/fancy
 	icon_state = "fancy_wood"
+
+/obj/structure/door/fancy/bolt
+	icon_state = MAP_SWITCH("fancy_wood", "fancy_wooddir")
+	has_bolt = TRUE
+	lock = /datum/lock
 
 /obj/structure/door/window
 	icon_state = "woodwindow"
@@ -453,8 +469,8 @@
 	lock_sound = 'sound/foley/lockmetal.ogg'
 	unlock_sound = 'sound/foley/lockmetal.ogg'
 	rattle_sound = 'sound/foley/lockrattlemetal.ogg'
-	attacked_sound = list("sound/combat/hits/onmetal/metalimpact (1).ogg", "sound/combat/hits/onmetal/metalimpact (2).ogg")
-	repair_cost_second = /obj/item/ingot/iron
+	attacked_sound = /datum/sound_effect/metalimpact
+	broken_repair = /obj/item/ingot/iron
 	metalizer_result = null
 
 /obj/structure/door/swing
@@ -492,11 +508,12 @@
 	dir = NORTH
 	lock = /datum/lock/locked
 	animate_time = 2.1 SECONDS
+	omni_bolt = TRUE
 
 /obj/structure/door/iron
 	name = "iron door"
 	icon_state = "donjon"
-	armor = list("blunt" = 15, "slash" = 30, "stab" = 30,  "piercing" = 0, "fire" = 50, "acid" = 50)
+	armor_type = /datum/armor/door/heavy
 	max_integrity = 2000
 	damage_deflection = 15
 	resistance_flags = FIRE_PROOF
@@ -506,10 +523,10 @@
 	lock_sound = 'sound/foley/lockmetal.ogg'
 	unlock_sound = 'sound/foley/lockmetal.ogg'
 	rattle_sound = 'sound/foley/lockrattlemetal.ogg'
-	attacked_sound = list("sound/combat/hits/onmetal/metalimpact (1).ogg", "sound/combat/hits/onmetal/metalimpact (2).ogg")
-	repair_cost_first = /obj/item/ingot/iron
-	repair_cost_second = /obj/item/ingot/iron
-	repair_skill = /datum/skill/craft/blacksmithing
+	attacked_sound = /datum/sound_effect/metalimpact
+	repair_thresholds = list(/obj/item/ingot/iron = 1)
+	broken_repair = /obj/item/ingot/iron
+	repair_skill = /datum/attribute/skill/craft/blacksmithing
 	metalizer_result = null
 
 /obj/structure/door/iron/bars
@@ -520,6 +537,9 @@
 	opacity = FALSE
 	ridethrough = TRUE
 	animate_time = 0.6 SECONDS
+	lock_sound = 'sound/foley/lock.ogg'
+	unlock_sound = 'sound/foley/unlock.ogg'
+	pass_flags_self = PASSGRILLE|LETPASSTHROW|PASSSTRUCTURE|NOTLETPASSTHROWNMOB
 
 /obj/structure/door/iron/bars/cell
 	name = "cell door"
@@ -528,11 +548,43 @@
 /obj/structure/door/stone
 	name = "stone door"
 	icon_state = "stone"
-	armor = list("blunt" = 15, "slash" = 30, "stab" = 30,  "piercing" = 0, "fire" = 50, "acid" = 50)
+	armor_type = /datum/armor/door/heavy
 	open_sound = 'sound/foley/doors/stoneopen.ogg'
 	close_sound = 'sound/foley/doors/stoneclose.ogg'
-	repair_cost_first = /obj/item/natural/stone
-	repair_cost_second = /obj/item/natural/stone
-	repair_skill = /datum/skill/craft/masonry
+	repair_thresholds = list(/obj/item/natural/stone = 1)
+	broken_repair = /obj/item/natural/stone
+	repair_skill = /datum/attribute/skill/craft/masonry
 	smeltresult = null
 	metalizer_result = null
+
+/// Signal proc for [COMSIG_ATOM_MAGICALLY_UNLOCKED]. Open up when someone casts knock.
+/obj/structure/door/proc/on_magic_unlock(datum/source, datum/action/cooldown/spell/aoe/knock, mob/living/caster)
+	SIGNAL_HANDLER
+
+	INVOKE_ASYNC(src, PROC_REF(unlock))
+	INVOKE_ASYNC(src, PROC_REF(force_open))
+
+/obj/structure/door/abyss
+	name = "abyssal door"
+	icon_state = "abyssdoor"
+	icon = 'icons/delver/abyss_objects.dmi'
+	armor_type = /datum/armor/door/heavy
+	open_sound = 'sound/foley/doors/stoneopen.ogg'
+	close_sound = 'sound/foley/doors/stoneclose.ogg'
+	repair_thresholds = list(/obj/item/natural/stone = 1)
+	broken_repair = /obj/item/natural/stone
+	repair_skill = /datum/attribute/skill/craft/masonry
+	smeltresult = null
+	metalizer_result = null
+
+/obj/structure/door/driftwood
+	name = "driftwood door"
+	icon_state = "driftwood_door"
+	icon = 'icons/delver/abyss_objects.dmi'
+	windowed = TRUE
+	opacity = FALSE
+	lock = null
+	metalizer_result = /obj/structure/door/iron/bars
+	bump_closed = TRUE
+	close_delay =  1 SECONDS
+	animate_time = 0.4 SECONDS

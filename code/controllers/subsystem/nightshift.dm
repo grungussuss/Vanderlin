@@ -8,10 +8,10 @@ SUBSYSTEM_DEF(nightshift)
 	var/current_tod = null
 
 	var/nightshift_active = FALSE
-	var/nightshift_start_time = 576000	//4pm	//702000=7:30 PM, station time
-	var/nightshift_dawn_start = 288000		//198000=    530am
-	var/nightshift_day_start = 360000		//270000=    730am
-	var/nightshift_dusk_start = 504000		//630000=    530pm
+	var/nightshift_dawn_start = 	6 HOURS
+	var/nightshift_day_start = 		8 HOURS
+	var/nightshift_dusk_start = 	16 HOURS
+	var/nightshift_start_time = 	18 HOURS
 
 	/* Default STONEKEEP config.
 	var/nightshift_start_time = 756000	//9:00 PM - 2100 hrs
@@ -47,6 +47,7 @@ SUBSYSTEM_DEF(nightshift)
 		SSParticleWeather.selected_forecast.set_ambient_temperature(curtod)
 		current_tod = GLOB.tod
 		update_nightshift()
+		SStreasury.check_time_of_day(curtod)
 
 /datum/controller/subsystem/nightshift/proc/update_nightshift()
 	set waitfor = FALSE
@@ -63,23 +64,19 @@ SUBSYSTEM_DEF(nightshift)
 
 /mob/living/carbon/human/update_tod(todd)
 	if(client)
-		var/area/areal = get_area(src)
-		if(!cmode)
-			SSdroning.play_area_sound(areal, src.client)
-		SSdroning.play_loop(areal, src.client)
-	if(todd == "dawn")
+		refresh_looping_ambience()
+	if(todd == DAWN)
 		if(HAS_TRAIT(src, TRAIT_VAMP_DREAMS))
 			apply_status_effect(/datum/status_effect/debuff/vamp_dreams)
 		if(HAS_TRAIT(src, TRAIT_NIGHT_OWL))
-			add_stress(/datum/stressevent/night_owl_dawn)
+			add_stress(/datum/stress_event/night_owl_dawn)
 
-
-	if(todd == "night")
+	if(todd == NIGHT)
 		if(HAS_TRAIT(src, TRAIT_NIGHT_OWL))
-			add_stress(/datum/stressevent/night_owl_night)
+			add_stress(/datum/stress_event/night_owl_night)
 		if(HAS_TRAIT(src, TRAIT_NOSTAMINA))
 			return ..()
-		if(HAS_TRAIT(src, TRAIT_NOSLEEP))
+		if(HAS_TRAIT(src, TRAIT_SLEEPIMMUNE))
 			return ..()
 		if(tiredness >= 100)
 			apply_status_effect(/datum/status_effect/debuff/sleepytime)

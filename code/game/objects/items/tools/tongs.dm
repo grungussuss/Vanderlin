@@ -1,95 +1,150 @@
 /obj/item/weapon/tongs
-	force = 5
-	possible_item_intents = list(/datum/intent/mace/strike)
 	name = "tongs"
 	desc = ""
-	icon_state = "tongs"
 	icon = 'icons/roguetown/weapons/tools.dmi'
+	icon_state = "tongs"
+	force = DAMAGE_CLUB / 3
+	possible_item_intents = list(MACE_STRIKE)
 	sharpness = IS_BLUNT
-	//dropshrink = 0.8
 	wlength = 10
 	slot_flags = ITEM_SLOT_HIP
 	associated_skill = null
-	var/obj/item/held_item = null
-	var/hott = 0
 	smeltresult = /obj/item/ingot/iron
 	grid_width = 32
 	grid_height = 96
+	item_weight = 143 GRAMS
+	max_integrity = INTEGRITY_STATIC_200
+	var/obj/item/held_item = null
+
+/obj/item/weapon/tongs/Initialize(mapload)
+	. = ..()
+	item_flags |= SURGICAL_TOOL // we lost a real one tbh
 
 /obj/item/weapon/tongs/examine(mob/user)
 	. = ..()
-	if(hott)
-		. += "<span class='warning'>The tip is hot to the touch.</span>"
+	if(held_item)
+		. += span_info("[src] is holding \a [held_item.name].")
+		if(HAS_TRAIT(held_item, TRAIT_NEEDS_QUENCH))
+			. += span_warning("The tip is hot to the touch.")
+
+/obj/item/weapon/tongs/Destroy()
+	place_item_to_atom(drop_location())
+	. = ..()
 
 /obj/item/weapon/tongs/get_temperature()
-	if(hott)
+	if(held_item && HAS_TRAIT(held_item, TRAIT_NEEDS_QUENCH))
 		return 150+T0C
 	return ..()
 
 /obj/item/weapon/tongs/fire_act(added, maxstacks)
 	. = ..()
-	hott = world.time
-	update_icon()
-	addtimer(CALLBACK(src, PROC_REF(make_unhot), world.time), 10 SECONDS)
+	heat_held_item(source = "fire_act", duration = 10 SECONDS)
 
-/obj/item/weapon/tongs/update_icon()
+/obj/item/weapon/tongs/update_icon_state()
 	. = ..()
 	if(!held_item)
-		icon_state = "tongs"
+		icon_state = initial(icon_state)
 	else
-		if(hott)
-			icon_state = "tongsi1"
-		else
-			icon_state = "tongsi0"
+		var/hot_status = HAS_TRAIT(held_item, TRAIT_NEEDS_QUENCH)
+		icon_state = "[initial(icon_state)]i[hot_status ? "1" : "0"]"
 
-/obj/item/weapon/tongs/proc/proxy_heat(incoming, max_heat)
+/**
+ * Attempts to heat up the held item. Returns TRUE if successful, FALSE otherwise
+ *
+ * Arguments:
+ * source - the source that TRAIT_NEEDS_QUENCH is applied from
+ * duration - the time that TRAIT_NEEDS_QUENCH is applied for
+ * incoming - Value of added temperature. Currently only used for crucibles.
+ * max_heat - Value of the maximum that can be heated up to. Currently only used for crucibles.
+ */
+/obj/item/weapon/tongs/proc/heat_held_item(source, duration, incoming, max_heat)
+	if(!held_item)
+		return FALSE
+
+	update_appearance(UPDATE_ICON_STATE)
+
 	if(istype(held_item, /obj/item/storage/crucible))
 		var/obj/item/storage/crucible/crucible = held_item
 		crucible.crucible_temperature = min(crucible.crucible_temperature + incoming, max_heat)
+		return TRUE
 
-/obj/item/weapon/tongs/proc/make_unhot(input)
-	if(hott == input)
-		hott = 0
-	update_icon()
+	if(duration)
+		held_item.add_quench_requirement(source, duration)
+		return TRUE
 
-///Places the ingot on the atom, this can be either a turf or a table
+	return FALSE
+
+/obj/item/weapon/tongs/proc/set_held_item(obj/item/new_held_item)
+	if(!QDELETED(held_item))
+		UnregisterSignal(held_item, list(\
+			SIGNAL_ADDTRAIT(TRAIT_NEEDS_QUENCH), SIGNAL_REMOVETRAIT(TRAIT_NEEDS_QUENCH), \
+			COMSIG_QDELETING, COMSIG_MOVABLE_MOVED))
+	held_item = new_held_item
+	if(held_item)
+		held_item.forceMove(src)
+		RegisterSignals(held_item, list(SIGNAL_ADDTRAIT(TRAIT_NEEDS_QUENCH), SIGNAL_REMOVETRAIT(TRAIT_NEEDS_QUENCH)), PROC_REF(update_icon_state_upon_signal))
+		RegisterSignals(held_item, list(COMSIG_QDELETING, COMSIG_MOVABLE_MOVED), PROC_REF(unset_item_on_signal))
+	update_appearance(UPDATE_ICON_STATE)
+
+/obj/item/weapon/tongs/proc/unset_item_on_signal(datum/source)
+	SIGNAL_HANDLER
+	set_held_item(null)
+
+/obj/item/weapon/tongs/proc/update_icon_state_upon_signal(datum/source, trait)
+	SIGNAL_HANDLER
+	update_appearance(UPDATE_ICON_STATE)
+
+/// Places the ingot on the atom, this can be either a turf or a table
 /obj/item/weapon/tongs/proc/place_item_to_atom(atom/A, mob/user)
-	if(held_item?.tong_interaction(A, user))
-		return
-	if(held_item && (isturf(A) || istype(A, /obj/structure/table)))
-		held_item.forceMove(get_turf(A))
-		held_item = null
-		hott = 0
-		update_icon()
-	else if(held_item)
-		to_chat(user, "<span class='warning'>Cannot place [held_item] here!</span>")
+	if(!held_item)
+		return FALSE
 
-/obj/item/weapon/tongs/attack_self(mob/user)
+	if(!isturf(A) && !istype(A, /obj/structure/table))
+		to_chat(user, "<span class='warning'>Cannot place [held_item] here!</span>")
+		return FALSE
+
+	held_item.forceMove(get_turf(A))
+	held_item.remove_quench()
+	held_item = null
+
+	update_appearance(UPDATE_ICON_STATE)
+
+	return TRUE
+
+/obj/item/weapon/tongs/attack_self(mob/user, list/modifiers)
+	. = ..()
 	place_item_to_atom(get_turf(user), user)
+
+/obj/item/weapon/tongs/equipped(mob/user, slot, initial)
+	. = ..()
+	place_item_to_atom(get_turf(src), user)
 
 /obj/item/weapon/tongs/dropped(mob/user)
 	. = ..()
 	place_item_to_atom(get_turf(src), user)
 
-/obj/item/weapon/tongs/pre_attack_right(atom/A, mob/living/user, params)
-	. = ..()
-	place_item_to_atom(get_turf(A), user)
+/obj/item/weapon/tongs/interact_with_atom(atom/interacting_with, mob/living/user, list/modifiers)
+	if(!isitem(interacting_with) || !isturf(interacting_with.loc))
+		return NONE
 
-/obj/item/weapon/tongs/pre_attack(obj/item/A, mob/living/user, params)
-	if(held_item?.tong_interaction(A, user))
-		return
+	if(held_item)
+		return NONE
 
-	if(!istype(A))
-		return ..()
+	var/obj/item/item = interacting_with
+	if(istype(item, /obj/item/storage/crucible) \
+		|| HAS_TRAIT(item, TRAIT_NEEDS_QUENCH) \
+		|| item.melting_material || item.anvilrepair || item.smeltresult \
+	)
+		user.visible_message(span_info("[user] picks up [item] with [src]."))
+		set_held_item(item)
+		return ITEM_INTERACT_SUCCESS
 
-	if(A.tool_flags & TOOL_USAGE_TONGS)
-		if(!held_item)
-			user.visible_message("<span class='info'>[user] picks up [A] with [src].</span>")
-			held_item = A
-			A.forceMove(src)
-			update_icon()
-			return
-	return ..()
+/obj/item/weapon/tongs/interact_with_atom_secondary(atom/interacting_with, mob/living/user, list/modifiers)
+	if(!held_item)
+		return NONE
+
+	if(place_item_to_atom(interacting_with))
+		return ITEM_INTERACT_SUCCESS
 
 /obj/item/weapon/tongs/getonmobprop(tag)
 	. = ..()
@@ -106,17 +161,4 @@
 	force = 3
 	smeltresult = null
 	anvilrepair = null
-	max_integrity = 20
-
-/obj/item/weapon/tongs/stone/update_icon()
-	. = ..()
-	if(!held_item)
-		icon_state = "stonetongs"
-	else
-		if(hott)
-			icon_state = "stonetongsi1"
-		else
-			icon_state = "stonetongsi0"
-
-/atom/proc/tong_interaction(atom/target, mob/user)
-	return FALSE
+	max_integrity = INTEGRITY_STATIC_200 * INTEGRITY_MOD_IMPROV

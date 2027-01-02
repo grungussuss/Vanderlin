@@ -4,6 +4,9 @@ SUBSYSTEM_DEF(ParticleWeather)
 	flags = SS_BACKGROUND
 	wait = 10
 	runlevels = RUNLEVEL_GAME
+
+	theatrical_msg = "Pouring a bucket..."
+
 	var/list/elligble_weather = list()
 	var/datum/particle_weather/runningWeather
 	var/datum/weather_effect/weather_special_effect
@@ -42,28 +45,20 @@ SUBSYSTEM_DEF(ParticleWeather)
 
 //This has been mangled - currently only supports 1 weather effect serverwide so I can finish this
 /datum/controller/subsystem/ParticleWeather/Initialize(start_timeofday)
-	for(var/V in subtypesof(/datum/particle_weather))
-		var/datum/particle_weather/W = V
-		var/probability = initial(W.probability)
-		var/target_trait = initial(W.target_trait)
-
-		// any weather with a probability set may occur at random
-		if (probability && (target_trait in GLOB.vanderlin_weather)) //TODO VANDERLIN: Map trait this.
-			LAZYINITLIST(elligble_weather)
-			elligble_weather[W] = probability
-
+	// TODO config this
 	switch(SSmapping.config.map_name)
 		if("Rosewood")
 			selected_forecast = new /datum/forecast/rosewood()
 		else
 			selected_forecast = new /datum/forecast/vanderlin()
+
 	selected_forecast.set_ambient_temperature(SSnightshift.current_tod ? SSnightshift.current_tod : settod())
 	return ..()
 
 /datum/controller/subsystem/ParticleWeather/proc/run_weather(datum/particle_weather/weather_datum_type, force = 0)
 	if(runningWeather)
 		if(force)
-			runningWeather.end()
+			end_current_weather()
 		else
 			return
 	if (istext(weather_datum_type))
@@ -81,8 +76,13 @@ SUBSYSTEM_DEF(ParticleWeather)
 		runningWeather.start()
 	else
 		var/randTime = rand(0, 6000) + initial(runningWeather.weather_duration_upper)
-		addtimer(CALLBACK(runningWeather, /datum/particle_weather/proc/start), randTime, TIMER_UNIQUE|TIMER_STOPPABLE) //Around 0-10 minutes between weathers
+		addtimer(CALLBACK(runningWeather, TYPE_PROC_REF(/datum/particle_weather, start)), randTime, TIMER_UNIQUE|TIMER_STOPPABLE) //Around 0-10 minutes between weathers
 
+/datum/controller/subsystem/ParticleWeather/proc/end_current_weather()
+	runningWeather?.end()
+
+/datum/controller/subsystem/ParticleWeather/proc/get_current_weather()
+	return runningWeather || "none"
 
 /datum/controller/subsystem/ParticleWeather/proc/make_eligible(possible_weather)
 	elligble_weather = possible_weather
@@ -115,7 +115,7 @@ SUBSYSTEM_DEF(ParticleWeather)
 		act_on.weather = FALSE
 	weatherEffect.particles = null
 	QDEL_NULL(runningWeather)
-	QDEL_NULL(particleEffect)
+	particleEffect = null
 	QDEL_NULL(weather_special_effect)
 
 /datum/controller/subsystem/ParticleWeather/proc/check_forecast(time_of_day)

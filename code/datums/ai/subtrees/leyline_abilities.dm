@@ -29,7 +29,7 @@
 		for(var/mob/living/L in view(3, lycan))
 			if(L == lycan)
 				continue
-			if("leyline" in L.faction)
+			if(L.has_faction(FACTION_LEYLINE))
 				continue
 			nearby_enemies++
 
@@ -83,7 +83,7 @@
 		finish_action(controller, FALSE)
 		return
 
-	lycan.Beam(target, "lightning", 'icons/effects/beam.dmi', 3 SECONDS)
+	lycan.Beam(target, "lightning7", 'icons/effects/beam.dmi', 3 SECONDS)
 
 	playsound(lycan, 'sound/magic/lightning.ogg', 75, TRUE)
 
@@ -137,13 +137,17 @@
 	new /obj/effect/temp_visual/gravpush(get_turf(lycan))
 
 	for(var/mob/living/L in view(3, lycan))
-		if((L == lycan) || ("leyline" in L.faction))
+		if((L == lycan) || L.has_faction(FACTION_LEYLINE))
 			continue
 
 		var/dist = get_dist(lycan, L)
 		var/damage = 60 * (1 - (dist/6)) // Damage falls off with distance
 
 		L.apply_damage(damage, BURN)
+
+		// Del on death
+		if(QDELETED(L))
+			continue
 
 		var/knockback_distance = max(1, 4 - dist)
 

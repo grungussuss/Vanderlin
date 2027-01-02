@@ -6,10 +6,11 @@
 	key_third_person = "cries"
 	message = "cries."
 	emote_type = EMOTE_AUDIBLE
+	stat_allowed = SOFT_CRIT
 
 /mob/living/carbon/human/verb/emote_cry()
 	set name = "Cry"
-	set category = "Noises"
+	set category = "Emotes.Noises"
 
 	emote("cry", intentional = TRUE)
 
@@ -17,8 +18,13 @@
 	. = ..()
 	if(. && iscarbon(user))
 		var/mob/living/carbon/C = user
-		if(C.silent || !C.can_speak())
+		if(!C.can_speak())
 			message = "makes a noise. Tears stream down their face."
+
+/datum/emote/living/carbon/human/cry/run_emote(mob/user, params, type_override, intentional, targeted)
+	. = ..()
+	if(user.mind)
+		record_featured_stat(FEATURED_STATS_CRYBABIES, user)
 
 /datum/emote/living/carbon/human/eyebrow
 	key = "eyebrow"
@@ -27,7 +33,7 @@
 
 /mob/living/carbon/human/verb/emote_eyebrow()
 	set name = "Raise Eyebrow"
-	set category = "Emotes"
+	set category = "Emotes.Actions"
 
 	emote("eyebrow", intentional = TRUE)
 
@@ -39,7 +45,7 @@
 
 /mob/living/carbon/human/verb/emote_psst()
 	set name = "Psst"
-	set category = "Noises"
+	set category = "Emotes.Noises"
 
 	emote("psst", intentional = TRUE)
 
@@ -52,7 +58,7 @@
 
 /mob/living/carbon/human/verb/emote_grumble()
 	set name = "Grumble"
-	set category = "Noises"
+	set category = "Emotes.Noises"
 
 	emote("grumble", intentional = TRUE)
 
@@ -69,6 +75,12 @@
 	key_third_person = "mumbles"
 	message = "mumbles."
 	emote_type = EMOTE_AUDIBLE
+
+/mob/living/carbon/human/verb/emote_mumble()
+	set name = "Mumble"
+	set category = "Emotes.Noises"
+
+	emote("mumble", intentional = TRUE)
 
 /datum/emote/living/carbon/human/pale
 	key = "pale"
@@ -97,10 +109,8 @@
 	key_third_person = "wags"
 	message = "wags their tail."
 
-/datum/emote/living/carbon/human/wag/run_emote(mob/user, params, type_override, intentional)
+/datum/emote/living/carbon/human/wag/run_emote(mob/user, params, type_override, intentional, targeted)
 	. = ..()
-	if(!.)
-		return
 	var/mob/living/carbon/human/H = user
 	if(!istype(H) || !H.dna || !H.dna.species || !H.dna.species.can_wag_tail(H))
 		return
@@ -122,5 +132,42 @@
 		return
 	if(H.dna.species.is_wagging_tail())
 		. = null
+
+/datum/emote/living/carbon/human/rakshari
+
+/datum/emote/living/carbon/human/rakshari/can_run_emote(mob/user, status_check, intentional)
+	. = ..()
+	if(!.)
+		return FALSE
+
+	if(israkshari(user) || ishollowkin(user))
+		return TRUE
+
+/datum/emote/living/carbon/human/rakshari/meow
+	key = "meow"
+	key_third_person = "meows"
+	message = "meows!"
+	message_muffled = "meows silently."
+	emote_type = EMOTE_VISIBLE | EMOTE_AUDIBLE
+	vary = TRUE
+	sound = /datum/sound_effect/assoc/cat_meow
+
+/datum/emote/living/carbon/human/rakshari/purr
+	key = "purr"
+	key_third_person = "purrs"
+	vary = TRUE
+	sound = /datum/sound_effect/cat_purr
+	message = "purrs."
+	emote_type = EMOTE_AUDIBLE
+
+/mob/living/carbon/human/species/rakshari/verb/emote_purr()
+	set name = "purr"
+	set category = "Emotes.Noises"
+	emote("purr", intentional = TRUE)
+
+/mob/living/carbon/human/species/rakshari/verb/emote_meow()
+	set name = "meow"
+	set category = "Emotes.Noises"
+	emote("meow", intentional = TRUE)
 
 //Ayy lmao

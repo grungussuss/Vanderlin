@@ -1,7 +1,7 @@
 
 /mob/living/simple_animal/hostile/retaliate/infernal/imp
-	icon = 'icons/mob/summonable/32x32.dmi'
 	name = "infernal imp"
+	icon = 'icons/mob/summonable/32x32.dmi'
 	icon_state = "imp"
 	icon_living = "imp"
 	icon_dead = "vvd"
@@ -9,12 +9,11 @@
 	emote_hear = null
 	emote_see = null
 	speak_chance = 1
-	turns_per_move = 3
 	see_in_dark = 6
 	move_to_delay = 3
 	base_intents = list(/datum/intent/unarmed/claw)
 	butcher_results = list()
-	faction = list("infernal")
+	faction = list(FACTION_INFERNAL)
 	mob_biotypes = MOB_ORGANIC|MOB_BEAST
 	health = 70
 	maxHealth = 70
@@ -39,16 +38,15 @@
 	defdrain = 10
 	del_on_deaggro = 44 SECONDS
 	retreat_health = 0.3
-	food = 0
-	attack_sound = list('sound/combat/hits/bladed/smallslash (1).ogg')
+
+	attack_sound = /datum/sound_effect/smallslash
 	attack_verb_continuous = "claws"
 	attack_verb_simple = "claw"
 	dodgetime = 30
-	aggressive = 1
 
 	ai_controller = /datum/ai_controller/imp
 
-
+	del_on_death = TRUE
 
 /obj/projectile/magic/firebolt
 	name = "ball of fire"
@@ -58,34 +56,17 @@
 	nodamage = FALSE
 	armor_penetration = 0
 	flag = "magic"
-	hitsound = 'sound/blank.ogg'
-
-/obj/projectile/magic/firebolt/on_hit(target)
-	if(ismob(target))
-		var/mob/M = target
-		if(M.anti_magic_check())
-			M.visible_message(span_warning("[src] vanishes on contact with [target]!"))
-			qdel(src)
-			return BULLET_ACT_BLOCK
-	. = ..()
+	hitsound = null
 
 /mob/living/simple_animal/hostile/retaliate/infernal/imp/Initialize()
 	. = ..()
 	AddComponent(/datum/component/ai_aggro_system)
 
 /mob/living/simple_animal/hostile/retaliate/infernal/imp/death(gibbed)
-	..()
 	var/turf/deathspot = get_turf(src)
-	new /obj/item/natural/infernalash(deathspot)
-	new /obj/item/natural/infernalash(deathspot)
-	new /obj/item/natural/infernalash(deathspot)
-	new /obj/item/natural/infernalash(deathspot)
-	new /obj/item/natural/infernalash(deathspot)
-	new /obj/item/natural/infernalash(deathspot)
-	update_icon()
-	sleep(1)
-	qdel(src)
-
+	for(var/i in 1 to 6)
+		new /obj/item/natural/infernalash(deathspot)
+	return ..()
 
 /mob/living/simple_animal/hostile/retaliate/infernal/imp/taunted(mob/user)
 	emote("aggro")

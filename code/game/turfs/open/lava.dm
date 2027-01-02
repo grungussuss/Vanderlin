@@ -2,7 +2,7 @@
 
 /turf/open/lava
 	name = "lava"
-	icon = 'icons/turf/floors.dmi'
+	icon = 'icons/turf/natural/liquids.dmi'
 	icon_state = "lava"
 	gender = PLURAL //"That's some lava."
 	baseturfs = /turf/open/lava //lava all the way down
@@ -11,7 +11,7 @@
 	light_outer_range =  4
 	light_power = 0.75
 	light_color = LIGHT_COLOR_LAVA
-	bullet_bounce_sound = 'sound/blank.ogg'
+	bullet_bounce_sound = null
 
 	footstep = FOOTSTEP_LAVA
 	barefootstep = FOOTSTEP_LAVA
@@ -60,18 +60,18 @@
 /turf/open/lava/MakeDry(wet_setting = TURF_WET_WATER)
 	return
 
-/turf/open/lava/Entered(atom/movable/AM)
-	if(burn_stuff(AM))
-		START_PROCESSING(SSobj, src)
-		if(ishuman(AM))
-			playsound(src, 'sound/misc/lava_death.ogg', 100, FALSE)
-//			addomen("lava")
-
-/turf/open/lava/Exited(atom/movable/Obj, atom/newloc)
+/turf/open/lava/Entered(atom/movable/arrived, atom/old_loc, list/atom/old_locs)
 	. = ..()
-	if(isliving(Obj))
-		var/mob/living/L = Obj
-		if(!islava(newloc) && !L.on_fire)
+	if(burn_stuff(arrived))
+		START_PROCESSING(SSobj, src)
+		if(ishuman(arrived))
+			playsound(src, 'sound/misc/lava_death.ogg', 100, FALSE)
+
+/turf/open/lava/Exited(atom/movable/gone, direction)
+	. = ..()
+	if(isliving(gone) && !islava(gone.loc))
+		var/mob/living/L = gone
+		if(!L.on_fire)
 			L.update_fire()
 
 /turf/open/lava/hitby(atom/movable/AM, skipcatch, hitpush, blocked, datum/thrownthing/throwingdatum, damage_type = "blunt")
@@ -79,8 +79,8 @@
 		START_PROCESSING(SSobj, src)
 		playsound(src, 'sound/misc/lava_death.ogg', 100, FALSE)
 
-/turf/open/lava/process(wait)
-	if(!burn_stuff(null, wait/20))
+/turf/open/lava/process()
+	if(!burn_stuff(null))
 		STOP_PROCESSING(SSobj, src)
 
 /turf/open/lava/get_smooth_underlay_icon(mutable_appearance/underlay_appearance, turf/asking_turf, adjacency_dir)
@@ -104,11 +104,11 @@
 /// Burns the target and makes the turf process (depending on the return value of do_burn()).
 #define LAVA_BE_BURNING 2
 
-/turf/open/lava/can_traverse_safely(atom/movable/traveler)
+/turf/open/lava/can_cross_safely(atom/movable/traveler)
 	return ..() && !can_burn_stuff(traveler) // can traverse safely if you won't burn in it
 
 ///Proc that sets on fire something or everything on the turf that's not immune to lava. Returns TRUE to make the turf start processing.
-/turf/open/lava/proc/burn_stuff(atom/movable/to_burn, seconds_per_tick = 1)
+/turf/open/lava/proc/burn_stuff(atom/movable/to_burn)
 	if(is_safe())
 		return FALSE
 
@@ -120,7 +120,7 @@
 			if(LAVA_BE_IGNORING)
 				continue
 			if(LAVA_BE_BURNING)
-				if(!do_burn(burn_target, seconds_per_tick))
+				if(!do_burn(burn_target))
 					continue
 		. = TRUE
 
@@ -159,8 +159,8 @@
 
 	if(iscarbon(burn_living))
 		var/mob/living/carbon/burn_carbon = burn_living
-		var/obj/item/clothing/burn_suit = burn_carbon.get_item_by_slot(SLOT_ARMOR)
-		var/obj/item/clothing/burn_helmet = burn_carbon.get_item_by_slot(SLOT_HEAD)
+		var/obj/item/clothing/burn_suit = burn_carbon.get_item_by_slot(ITEM_SLOT_ARMOR)
+		var/obj/item/clothing/burn_helmet = burn_carbon.get_item_by_slot(ITEM_SLOT_HEAD)
 		if(burn_suit?.clothing_flags & LAVAPROTECT && burn_helmet?.clothing_flags & LAVAPROTECT)
 			return LAVA_BE_PROCESSING
 
@@ -170,7 +170,7 @@
 #undef LAVA_BE_PROCESSING
 #undef LAVA_BE_BURNING
 
-/turf/open/lava/proc/do_burn(atom/movable/burn_target, seconds_per_tick = 1)
+/turf/open/lava/proc/do_burn(atom/movable/burn_target)
 	if(QDELETED(burn_target))
 		return FALSE
 
@@ -182,9 +182,9 @@
 			burn_obj.resistance_flags |= FLAMMABLE //Even fireproof things burn up in lava
 		if(burn_obj.resistance_flags & FIRE_PROOF)
 			burn_obj.resistance_flags &= ~FIRE_PROOF
-		if(burn_obj.armor?.getRating("fire") > 50) //obj with 100% fire armor still get slowly burned away.
-			burn_obj.armor.setRating(fire = 50)
-		burn_obj.fire_act(temperature_damage, 1000 * seconds_per_tick)
+		if(burn_obj.get_armor().get_rating(FIRE) > 50) //obj with 100% fire armor still get slowly burned away.
+			burn_obj.set_armor_rating(FIRE, 50)
+		burn_obj.fire_act(temperature_damage, 1000)
 		if(QDELETED(burn_obj))
 			return FALSE
 		burn_obj.take_damage(burn_obj.max_integrity * 0.1, BURN, "fire", 0) // fire_act damage is clamped
@@ -196,9 +196,9 @@
 
 	if(isliving(burn_target))
 		var/mob/living/burn_living = burn_target
-		burn_living.adjust_fire_stacks(lava_firestacks * seconds_per_tick)
+		burn_living.adjust_fire_stacks(lava_firestacks)
 		burn_living.IgniteMob()
-		burn_living.adjustFireLoss(lava_damage * seconds_per_tick)
+		burn_living.adjustFireLoss(lava_damage, intense = TRUE)
 		if(burn_living.health <= 0)
 			burn_living.dust(drop_items = TRUE)
 		return TRUE
@@ -214,7 +214,7 @@
 	immunity_resistance_flags = ACID_PROOF
 	immunity_trait = TRAIT_ACID_IMMUNE
 
-/turf/open/lava/acid/do_burn(atom/movable/burn_target, seconds_per_tick = 1)
+/turf/open/lava/acid/do_burn(atom/movable/burn_target)
 	if(QDELETED(burn_target))
 		return FALSE
 

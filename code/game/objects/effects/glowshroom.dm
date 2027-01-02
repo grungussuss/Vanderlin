@@ -4,7 +4,7 @@
 	name = "kneestingers"
 	desc = "They're said to glow with Dendor's wrath."
 	anchored = TRUE
-	opacity = 0
+	opacity = FALSE
 	density = FALSE
 	icon = 'icons/roguetown/misc/foliage.dmi'
 	icon_state = "glowshroom1" //replaced in New
@@ -16,11 +16,11 @@
 /obj/structure/kneestingers/Initialize()
 	. = ..()
 	var/turf/turf = get_turf(src)
-	turf.path_weight += 50
+	turf.adjust_nav_weight(50)
 
 /obj/structure/kneestingers/Destroy()
 	var/turf/turf = get_turf(src)
-	turf.path_weight -= 50
+	turf.adjust_nav_weight(-50)
 	. = ..()
 
 /obj/structure/kneestingers/fire_act(added, maxstacks)
@@ -34,40 +34,39 @@
 		var/mob/living/L = AM
 		if(L.z == z)
 			if(!HAS_TRAIT(L, TRAIT_KNEESTINGER_IMMUNITY))
-				if(L.electrocute_act(30, src))
+				take_damage(15, BRUTE)
+				if(L.electrocute_act(20, src))
 					L.emote("painscream")
 					L.update_sneak_invis(TRUE)
-					L.consider_ambush()
+					L.consider_ambush(always = TRUE)
 					if(L.throwing)
 						L.throwing.finalize(FALSE)
 	. = ..()
 
-/obj/structure/kneestingers/attackby(obj/item/W, mob/user, params)
+/obj/structure/kneestingers/attackby(obj/item/W, mob/user, list/modifiers)
 	if(isliving(user) && W && user.z == z)
 		if(W.flags_1 & CONDUCT_1)
 			var/mob/living/L = user
-			if(L.electrocute_act(30, src)) // The kneestingers will let you pass if you worship dendor, but they won't take your stupid ass hitting them.
+			if(L.electrocute_act(20, src)) // The kneestingers will let you pass if you worship dendor, but they won't take your stupid ass hitting them.
 				L.emote("painscream")
-				L.consider_ambush()
+				L.consider_ambush(always = TRUE)
 				if(L.throwing)
 					L.throwing.finalize(FALSE)
 				return FALSE
-	..()
+	return ..()
 
-/obj/structure/kneestingers/New(loc, obj/item/neuFarm/seed/newseed, mutate_stats)
-	..()
+/obj/structure/kneestingers/Initialize(mapload, obj/item/neuFarm/seed/newseed, mutate_stats)
+	. = ..()
+
 	set_light(1.5, 1.5, 1.5, l_color ="#d4fcac")
+
 	if(icon_state == "glowshroom1" )
 		icon_state = "glowshroom[rand(1,3)]"
-		pixel_x = rand(-4, 4)
-		pixel_y = rand(0,5)
+		pixel_x = base_pixel_x + rand(-4, 4)
+		pixel_y = base_pixel_y + rand(0,5)
 	else
-		pixel_x = rand(-2, 2)
-		pixel_y = rand(0,2)
-
-/obj/structure/kneestingers/play_attack_sound(damage_amount, damage_type = BRUTE, damage_flag = 0)
-	if(damage_type == BURN && damage_amount)
-		playsound(src.loc, 'sound/blank.ogg', 100, TRUE)
+		pixel_x = base_pixel_x + rand(-2, 2)
+		pixel_y = base_pixel_y + rand(0,2)
 
 /obj/structure/kneestingers/temperature_expose(exposed_temperature, exposed_volume)
 	if(exposed_temperature > 300)
@@ -88,7 +87,7 @@
 	icon_state = "glowshroom_A[rand(1,3)]"
 
 /obj/structure/kneestingers/decaying/proc/stingers_decay()
-	playsound(src,"plantcross", 100, FALSE)
+	playsound(src, /datum/sound_effect/plantcross, 100, FALSE)
 	icon_state = "[icon_state]_dying"
 	sleep(5)
 	qdel(src)

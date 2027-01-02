@@ -1,3 +1,5 @@
+#define LOCKER_FULL -1
+
 /obj/structure/closet
 	name = "closet"
 	desc = ""
@@ -7,10 +9,12 @@
 	drag_slowdown = 1.5		// Same as a prone mob
 	max_integrity = 200
 	integrity_failure = 0.25
-	armor = list("blunt" = 20, "slash" = 20, "stab" = 20,  "piercing" = 10, "fire" = 70, "acid" = 60)
+	armor_type = /datum/armor/closet
 
 	var/icon_door = null
 	var/icon_door_override = FALSE //override to have open overlay use icon different to its base's
+	/// true whenever someone with the strong pull component is dragging this, preventing opening
+	var/strong_grab = FALSE
 	var/secure = FALSE //secure locker or not, also used if overriding a non-secure locker with a secure door overlay to add fancy lights
 	var/opened = FALSE
 	var/welded = FALSE
@@ -20,7 +24,6 @@
 	var/message_cooldown
 	var/can_weld_shut = TRUE
 	var/horizontal = FALSE
-	var/allow_objects = FALSE
 	var/allow_dense = FALSE
 	var/dense_when_open = FALSE //if it's dense when open or not
 	var/max_mob_size = MOB_SIZE_HUMAN //Biggest mob_size accepted by the container
@@ -32,9 +35,7 @@
 	var/close_sound_volume = 100
 	var/material_drop
 	var/material_drop_amount = 2
-	var/delivery_icon = "deliverycloset" //which icon to use when packagewrapped. null to be unwrappable.
 	var/anchorable = TRUE
-	var/icon_welded = "welded"
 	throw_speed = 1
 	throw_range = 1
 	anchored = FALSE
@@ -42,57 +43,72 @@
 	can_add_lock = TRUE
 	lock = /datum/lock/key
 
-/obj/structure/closet/pre_sell()
-	open()
-	..()
+	var/alternative_icon_handling = FALSE
+	var/list/spawn_contents
+
+/obj/structure/closet/crate/Initialize()
+	. = ..()
+	if(!base_icon_state)
+		base_icon_state = initial(icon_state)
+	update_appearance(UPDATE_ICON_STATE)
+
+/*
+/obj/structure/closet/get_save_vars()
+	. = ..()
+	spawn_contents = list()
+	for(var/obj/item/item in contents)
+		LAZYADD(spawn_contents, item.type)
+	. += NAMEOF(src, spawn_contents)
+*/
 
 /obj/structure/closet/Initialize(mapload)
+	if(length(spawn_contents))
+		for(var/atom/movable/spawning_atom as anything in spawn_contents)
+			new spawning_atom(get_turf(src))
 	if(mapload && !opened)		// if closed, any item at the crate's loc is put in the contents
-		addtimer(CALLBACK(src, PROC_REF(take_contents)), 0)
+		addtimer(CALLBACK(src, PROC_REF(take_contents), TRUE), 0)
 	. = ..()
-	update_icon()
-	PopulateContents()
-
-//USE THIS TO FILL IT, NOT INITIALIZE OR NEW
-/obj/structure/closet/proc/PopulateContents()
-	return
+	update_appearance(UPDATE_ICON_STATE)
+	populate_contents()
+	var/static/list/loc_connections = list(
+		COMSIG_ATOM_MAGICALLY_UNLOCKED = PROC_REF(on_magic_unlock),
+	)
+	AddElement(/datum/element/connect_loc, loc_connections)
 
 /obj/structure/closet/Destroy()
 	dump_contents()
 	return ..()
 
-/obj/structure/closet/update_icon()
-	cut_overlays()
-	if(!opened)
-		layer = OBJ_LAYER
-		if(icon_door)
-			add_overlay("[icon_door]_door")
-		else
-			add_overlay("[icon_state]_door")
-		if(welded)
-			add_overlay(icon_welded)
-		if(secure && !broken)
-			if(locked())
-				add_overlay("locked")
-			else
-				add_overlay("unlocked")
+//USE THIS TO FILL IT, NOT INITIALIZE OR NEW
+/obj/structure/closet/proc/populate_contents()
+	return
 
-	else
-		layer = BELOW_OBJ_LAYER
-		if(icon_door_override)
-			add_overlay("[icon_door]_open")
-		else
-			add_overlay("[icon_state]_open")
+// TODO: REIMPLEMENT TG CLOSET AND CRATE OVERLAYS
+/obj/structure/closet/update_icon_state()
+	. = ..()
+	if(!alternative_icon_handling)
+		icon_state = "[base_icon_state][opened ? "open" : ""]"
 
-/obj/structure/closet/CanPass(atom/movable/mover, turf/target)
+/obj/structure/closet/pre_sell()
+	open()
+	..()
+
+/obj/structure/closet/CanAllowThrough(atom/movable/mover, turf/target)
+	. = ..()
 	if(wall_mounted)
 		return TRUE
-	return !density
 
-/obj/structure/closet/proc/can_open(mob/living/user)
+/obj/structure/closet/proc/can_open(mob/living/user, force = FALSE)
+	if(force)
+		return TRUE
 	if(welded || locked())
 		if(user)
-			to_chat(user, "<span class='warning'>Locked.</span>" )
+			to_chat(user, span_warning("Locked."))
+		return FALSE
+	//MONKESTATION EDIT START - Allow a strong grabber to open their own pulled closet
+	if(strong_grab && pulledby != user)
+		if(user)
+			to_chat(user, span_danger("[pulledby] has an incredibly strong grip on [src], preventing it from opening."))
 		return FALSE
 	return TRUE
 
@@ -108,10 +124,14 @@
 	if(throwing)
 		throwing.finalize(FALSE)
 
-/obj/structure/closet/proc/take_contents()
-	var/atom/L = drop_location()
-	for(var/atom/movable/AM in L)
-		if(AM != src && insert(AM) == -1) // limit reached
+/obj/structure/closet/proc/take_contents(mapload = FALSE)
+	var/atom/location = drop_location()
+	if(!location)
+		return
+	for(var/atom/movable/AM in location)
+		if(AM != src && insert(AM, mapload) == LOCKER_FULL) // limit reached
+			//if(mapload) // Yea, it's a mapping issue. Blame mappers.
+			//	log_mapping("Closet storage capacity of [type] exceeded on mapload at [AREACOORD(src)]") // sorry cheffie but this wasn't even running as a mapload in the first place
 			break
 
 /obj/structure/closet/proc/open(mob/living/user)
@@ -120,29 +140,31 @@
 	if(user)
 		if(!can_open(user))
 			return
-	playsound(loc, open_sound, open_sound_volume, FALSE, -3)
+	playsound(src, open_sound, open_sound_volume, FALSE, -3)
 	opened = TRUE
 	if(!dense_when_open)
 		density = FALSE
 	dump_contents()
-	update_icon()
+	update_appearance(UPDATE_ICON_STATE)
 	return 1
 
-/obj/structure/closet/proc/insert(atom/movable/AM)
-	if(contents.len >= storage_capacity)
-		return -1
-	if(insertion_allowed(AM))
-		AM.forceMove(src)
-		return TRUE
-	else
+/obj/structure/closet/proc/insert(atom/movable/inserted, mapload = FALSE)
+	if(length(contents) >= storage_capacity)
+		if(!mapload)
+			return LOCKER_FULL
+		//For maploading, we only return LOCKER_FULL if the movable was otherwise insertable. This way we can avoid logging false flags.
+		return insertion_allowed(inserted) ? LOCKER_FULL : FALSE
+	if(!insertion_allowed(inserted))
 		return FALSE
+	inserted.forceMove(src)
+	return TRUE
 
 /obj/structure/closet/proc/insertion_allowed(atom/movable/AM)
 	if(ismob(AM))
-		if(!isliving(AM)) //let's not put ghosts or camera mobs inside closets...
+		if(!isliving(AM)) //let's not put ghosts or eye mobs inside closets...
 			return FALSE
 		var/mob/living/L = AM
-		if(L.anchored || (L.buckled && L.buckled != src) || L.incorporeal_move || L.has_buckled_mobs())
+		if(L.anchored || L.buckled || L.incorporeal_move || L.has_buckled_mobs())
 			return FALSE
 		if(L.mob_size > MOB_SIZE_TINY) // Tiny mobs are treated as items.
 			if(horizontal && L.density)
@@ -151,20 +173,18 @@
 				return FALSE
 			var/mobs_stored = 0
 			for(var/mob/living/M in contents)
-				if(++mobs_stored >= mob_storage_capacity)
-					return FALSE
-			for(var/obj/structure/closet/crate/C in contents)
-				if(C != src)
+				mobs_stored++
+				if(mobs_stored >= mob_storage_capacity)
 					return FALSE
 		L.stop_pulling()
 
+	else if(istype(AM, /obj/structure/closet))
+		return FALSE
 	else if(isobj(AM))
 		if((!allow_dense && AM.density) || AM.anchored || AM.has_buckled_mobs())
 			return FALSE
 		else if(isitem(AM) && !HAS_TRAIT(AM, TRAIT_NODROP))
 			return TRUE
-		else if(!allow_objects)
-			return FALSE
 	else
 		return FALSE
 
@@ -177,10 +197,10 @@
 		if(!can_close(user))
 			return FALSE
 	take_contents()
-	playsound(loc, close_sound, close_sound_volume, FALSE, -3)
+	playsound(src, close_sound, close_sound_volume, FALSE, -3)
 	opened = FALSE
-	density = TRUE
-	update_icon()
+	density = initial(density)
+	update_appearance(UPDATE_ICON_STATE)
 	return TRUE
 
 /obj/structure/closet/proc/toggle(mob/living/user)
@@ -189,28 +209,33 @@
 	else
 		return open(user)
 
-/obj/structure/closet/deconstruct(disassembled = TRUE)
-	if(ispath(material_drop) && material_drop_amount && !(flags_1 & NODECONSTRUCT_1))
+/obj/structure/closet/atom_deconstruct(disassembled)
+	if(ispath(material_drop) && material_drop_amount)
 		new material_drop(loc, material_drop_amount)
-	qdel(src)
 
-/obj/structure/closet/obj_break(damage_flag, silent)
-	if(!broken && !(flags_1 & NODECONSTRUCT_1))
+/obj/structure/closet/atom_break(damage_flag)
+	. = ..()
+	if(!obj_broken)
 		bust_open()
-	..()
 
-/obj/structure/closet/attackby(obj/item/I, mob/user, params)
+/obj/structure/closet/item_interaction(mob/living/user, obj/item/tool, list/modifiers)
 	if(user in src)
-		return TRUE
-	if(tool_interact(I, user))
-		return TRUE
-	return ..()
+		return ITEM_INTERACT_BLOCKING
+
+	if(user.cmode)
+		return NONE
+
+	if(tool_interact(tool, user))
+		return ITEM_INTERACT_SUCCESS
 
 /obj/structure/closet/proc/tool_interact(obj/item/I, mob/user)//returns TRUE if attackBy call shouldnt be continued (because tool was used/closet was of wrong type), FALSE if otherwise
 	. = FALSE
 	if(opened)
 		if(user.transferItemToLoc(I, drop_location())) // so we put in unlit welder too
 			return TRUE
+
+/obj/structure/closet/pre_lock_interact(mob/living/user)
+	return ..() && !opened
 
 /obj/structure/closet/MouseDrop_T(atom/movable/O, mob/living/user)
 	if(!istype(O) || O.anchored || istype(O, /atom/movable/screen))
@@ -261,8 +286,6 @@
 	. = ..()
 	if(.)
 		return
-	if(user.body_position == LYING_DOWN && get_dist(src, user) > 0)
-		return
 	user.changeNext_move(CLICK_CD_MELEE)
 	toggle(user)
 
@@ -274,7 +297,7 @@
 	set hidden = 1
 	set name = "Toggle Open"
 
-	if(!usr.canUseTopic(src, BE_CLOSE) || !isturf(loc))
+	if(!usr.can_perform_action(src, FORBID_TELEKINESIS_REACH) || !isturf(loc))
 		return
 
 	if(iscarbon(usr))
@@ -285,9 +308,9 @@
 // Objects that try to exit a locker by stepping were doing so successfully,
 // and due to an oversight in turf/Enter() were going through walls.  That
 // should be independently resolved, but this is also an interesting twist.
-/obj/structure/closet/Exit(atom/movable/AM)
+/obj/structure/closet/Exit(atom/movable/leaving, direction)
 	open()
-	if(AM.loc == src)
+	if(leaving.loc == src)
 		return 0
 	return 1
 
@@ -312,7 +335,7 @@
 /obj/structure/closet/proc/bust_open()
 	welded = FALSE //applies to all lockers
 	unlock()
-	broken = TRUE //applies to secure lockers only
+	obj_broken = TRUE //applies to secure lockers only
 	open()
 
 /obj/structure/closet/get_remote_view_fullscreens(mob/user)
@@ -326,3 +349,12 @@
 
 /obj/structure/closet/AllowDrop()
 	return TRUE
+
+/// Signal proc for [COMSIG_ATOM_MAGICALLY_UNLOCKED]. Unlock and open up when we get knock casted.
+/obj/structure/closet/proc/on_magic_unlock(datum/source, datum/action/cooldown/spell/knock, mob/living/caster)
+	SIGNAL_HANDLER
+
+	INVOKE_ASYNC(src, PROC_REF(unlock))
+	INVOKE_ASYNC(src, PROC_REF(open))
+
+#undef LOCKER_FULL

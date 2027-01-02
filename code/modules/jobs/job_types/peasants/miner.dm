@@ -1,58 +1,85 @@
+/datum/attribute_holder/sheet/job/miner
+	attribute_variance = list(
+		/datum/attribute/skill/labor/mining = list(0, 20)
+	)
+	raw_attribute_list = list(
+		STAT_STRENGTH = 1,
+		STAT_INTELLIGENCE = -2,
+		STAT_ENDURANCE = 2,
+		STAT_CONSTITUTION = 1,
+		STAT_FORTUNE = 1,
+		/datum/attribute/skill/combat/axesmaces = 20,
+		/datum/attribute/skill/labor/mining = 40,
+		/datum/attribute/skill/combat/wrestling = 10,
+		/datum/attribute/skill/combat/unarmed = 20,
+		/datum/attribute/skill/craft/crafting = 20,
+		/datum/attribute/skill/misc/swimming = 10,
+		/datum/attribute/skill/misc/climbing = 20,
+		/datum/attribute/skill/misc/medicine = 10,
+		/datum/attribute/skill/misc/athletics = 30,
+		/datum/attribute/skill/craft/traps = 10,
+		/datum/attribute/skill/craft/engineering = 20,
+		/datum/attribute/skill/craft/blacksmithing = 10,
+		/datum/attribute/skill/craft/smelting = 20,
+		/datum/attribute/skill/educated/reading = 10
+	)
+
 /datum/job/miner
-	title = "Miner"
+	title = JOB_MINER
 	tutorial = "The depths of the hills, the ends of the lands - deeper and deeper below, you seek salt, ores, rocks - \
 	the heat and encroaching darkness shepherds you, giving forth your living... Soon enough, the earth will swallow you whole."
-	flag = MINER
 	department_flag = PEASANTS
 	display_order = JDO_MINER
 	job_flags = (JOB_ANNOUNCE_ARRIVAL | JOB_SHOW_IN_CREDITS | JOB_EQUIP_RANK | JOB_NEW_PLAYER_JOINABLE)
-	faction = FACTION_STATION
+	factions = list(FACTION_TOWN)
 	total_positions = 12
 	spawn_positions = 12
-	bypass_lastclass = TRUE
 
-	allowed_sexes = list(MALE, FEMALE)
 	allowed_races = RACES_PLAYER_ALL
 
-	outfit = /datum/outfit/job/miner
+	outfit = /datum/outfit/miner
+	give_bank_account = 6
+	knows_the_town = TRUE
+	known_by_the_town = TRUE
 	cmode_music = 'sound/music/cmode/towner/CombatTowner2.ogg'
+	can_be_apprentice = TRUE
 
-/datum/outfit/job/miner
 	job_bitflag = BITFLAG_CONSTRUCTOR
 
-/datum/outfit/job/miner/pre_equip(mob/living/carbon/human/H)
-	..()
-	head = /obj/item/clothing/head/armingcap
+	attribute_sheet = /datum/attribute_holder/sheet/job/miner
+	traits = list(
+		TRAIT_AMAZING_BACK
+	)
+
+/datum/outfit/miner
+	name = JOB_MINER
+	head = /obj/item/clothing/head/helmet/leather/minershelm
 	pants = /obj/item/clothing/pants/trou
 	armor = /obj/item/clothing/armor/gambeson/light/striped
-	shirt = /obj/item/clothing/shirt/undershirt/random
+	shirt = /obj/item/clothing/shirt/undershirt/colored/random
 	shoes = /obj/item/clothing/shoes/boots/leather
 	belt = /obj/item/storage/belt/leather
-	neck = /obj/item/storage/belt/pouch/coins/poor
+	neck = /obj/item/clothing/neck/coif/cloth/colored/peasantbrown
+	wrists = /obj/item/storage/keyring/artificer
 	beltl = /obj/item/weapon/pick
+	beltr = /obj/item/storage/hip/orebag
 	backr = /obj/item/weapon/shovel
 	backl = /obj/item/storage/backpack/backpack
-	backpack_contents = list(/obj/item/flint = 1, /obj/item/weapon/knife/villager = 1, /obj/item/storage/keyring/artificer = 1)
-	H.adjust_skillrank(/datum/skill/combat/axesmaces, 2, TRUE)
-	H.adjust_skillrank(/datum/skill/labor/mining, 4, TRUE)
-	H.adjust_skillrank(/datum/skill/combat/wrestling, 2, TRUE)
-	H.adjust_skillrank(/datum/skill/combat/unarmed, 2, TRUE)
-	H.adjust_skillrank(/datum/skill/craft/crafting, 2, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/swimming, 1, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/climbing, 2, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/medicine, 1, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/athletics, 3, TRUE)
-	H.adjust_skillrank(/datum/skill/craft/traps, 1, TRUE)
-	H.adjust_skillrank(/datum/skill/craft/engineering, 2, TRUE)
-	H.adjust_skillrank(/datum/skill/craft/smelting, 4, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/reading, 1, TRUE)
-	H.change_stat(STATKEY_STR, 1)
-	H.change_stat(STATKEY_INT, -2)
-	H.change_stat(STATKEY_END, 1)
-	H.change_stat(STATKEY_CON, 1)
+	backpack_contents = list(
+		/obj/item/flint = 1,
+		/obj/item/weapon/knife/villager = 1,
+		/obj/item/storage/belt/pouch/coins/poor = 1
+	)
 
-	if(H.dna.species.id == "dwarf")
-		head = /obj/item/clothing/head/helmet/leather/minershelm
-		H.cmode_music = 'sound/music/cmode/combat_dwarf.ogg'
-	else
-		beltr = /obj/item/flashlight/flare/torch/lantern
+/datum/outfit/miner/map_override(mob/living/carbon/human/H)
+	if(SSmapping.config.map_name != "Voyage")
+		return
+	shirt = /obj/item/clothing/shirt/undershirt/sailor
+	pants = /obj/item/clothing/pants/tights/sailor
+	shoes = /obj/item/clothing/shoes/boots/darkboots
+
+/datum/outfit/miner/pre_equip(mob/living/carbon/human/equipped_human, visuals_only)
+	. = ..()
+	if (equipped_human.dna.species.id == SPEC_ID_DWARF)
+		equipped_human.cmode_music = 'sound/music/cmode/combat_dwarf.ogg'
+

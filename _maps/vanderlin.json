@@ -6,16 +6,37 @@
 	"monarch_title": "King",
 	"monarch_title_f": "Queen",
 	"traits": [
-		{"Up": true, "Turf Weather Effects": true, "Cellar": true},
-		{"Up": true, "Down": true, "Turf Weather Effects": true, "Leylines": true},
-		{"Up": true, "Down": true, "Turf Weather Effects": true, "Leylines": true},
-		{"Up": true, "Down": true, "Turf Weather Effects": true},
-		{"Down": true, "Turf Weather Effects": true}
+		{
+			"Up": true,
+			"Turf Weather Effects": true,
+			"Cellar": true
+		},
+		{
+			"Up": true,
+			"Down": true,
+			"Turf Weather Effects": true,
+			"Leylines": true
+		},
+		{
+			"Up": true,
+			"Down": true,
+			"Turf Weather Effects": true,
+			"Leylines": true
+		},
+		{
+			"Up": true,
+			"Down": true,
+			"Turf Weather Effects": true
+		},
+		{
+			"Down": true,
+			"Turf Weather Effects": true
+		}
 	],
 	"other_z": [
-		"_maps/map_files/vanderlin/vanderlin_forest.json",
-		"_maps/map_files/vanderlin/vanderlin_mountain.json",
-		"_maps/map_files/vanderlin/vanderlin_bog.json"
+		"map_files/vanderlin/vanderlin_forest",
+		"map_files/vanderlin/vanderlin_mountain",
+		"map_files/vanderlin/vanderlin_bog"
 	],
 	"minetype": null,
 	"space_empty_levels": 0,

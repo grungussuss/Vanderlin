@@ -29,6 +29,8 @@
 /datum/ai_behavior/minotaur_melee_attack/perform(delta_time, datum/ai_controller/controller, target_key, targetting_datum_key, hiding_location_key)
 	. = ..()
 	var/mob/living/simple_animal/hostile/retaliate/minotaur/boss = controller.pawn
+	if(!boss || boss.stat != CONSCIOUS)
+		return
 	if(!istype(boss))
 		finish_action(controller, FALSE)
 		return
@@ -81,8 +83,8 @@
 	if(current_phase >= 3 && prob(20))
 		// Phase 3 chance for a cleave attack hitting adjacent targets
 		for(var/mob/living/L in range(1, boss))
-			if(L != boss && L != target && !L.faction_check_mob(boss))
-				L.adjustBruteLoss(boss.melee_damage_lower / 2)
+			if(L != boss && L != target && !L.faction_check_atom(boss))
+				L.adjustBruteLoss(boss.melee_damage_lower / 2, damage_type = BCLASS_BLUNT)
 				to_chat(L, "<span class='danger'>[boss] cleaves you with its attack!</span>")
 				new /obj/effect/temp_visual/minotaur_impact(get_turf(L))
 

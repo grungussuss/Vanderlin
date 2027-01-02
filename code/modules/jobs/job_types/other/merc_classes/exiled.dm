@@ -1,58 +1,77 @@
-/datum/advclass/mercenary/exiled
-	name = "Exiled Warrior"
-	tutorial = "A barbarian - you're a brute, and you're a long way from home. You took more of a liking to the blade than your elders wanted - in truth, they did not have to even deliberate to banish you. You will drown in ale, and your enemies in blood."
-	allowed_sexes = list(MALE, FEMALE)
-	allowed_races = list(
-		"Half-Orc"
+/datum/attribute_holder/sheet/job/exiled
+	raw_attribute_list = list(
+		STAT_STRENGTH = 1,
+		STAT_ENDURANCE = 2,
+		STAT_CONSTITUTION = 2,
+		STAT_SPEED = -1,
+		STAT_INTELLIGENCE = 3,
+		/datum/attribute/skill/misc/swimming = 30,
+		/datum/attribute/skill/misc/climbing = 30,
+		/datum/attribute/skill/misc/sneaking = 40,
+		/datum/attribute/skill/combat/wrestling = 20,
+		/datum/attribute/skill/misc/athletics = 30,
+		/datum/attribute/skill/combat/unarmed = 30,
+		/datum/attribute/skill/craft/crafting = 10,
+		/datum/attribute/skill/craft/tanning = 10,
+		/datum/attribute/skill/combat/axesmaces = 20,
+		/datum/attribute/skill/craft/cooking = 10,
+		/datum/attribute/skill/educated/reading = 10,
+		/datum/attribute/skill/misc/sewing = 20,
+		/datum/attribute/skill/misc/medicine = 20,
+		/datum/attribute/skill/craft/traps = 30
 	)
-	outfit = /datum/outfit/job/mercenary/exiled
-	category_tags = list(CTAG_MERCENARY)
-	maximum_possible_slots = 5
 
+/datum/job/advclass/mercenary/exiled
+	title = "Exiled Warrior"
+	tutorial = "A barbarian - you're a brute, and you're a long way from home. You took more of a liking to the blade than your elders wanted - in truth, they did not have to even deliberate to banish you. You will drown in ale, and your enemies in blood."
+	allowed_races = list(SPEC_ID_HALF_ORC, SPEC_ID_DWARF_ORC)
+	outfit = /datum/outfit/mercenary/exiled
+	category_tags = list(CTAG_MERCENARY)
+	total_positions = 5
 	cmode_music = 'sound/music/cmode/adventurer/CombatOutlander2.ogg'
 
-/datum/outfit/job/mercenary/exiled/pre_equip(mob/living/carbon/human/H)
-	..()
-	if(H.mind)
-		H.adjust_skillrank(/datum/skill/misc/swimming, 3, TRUE)
-		H.adjust_skillrank(/datum/skill/misc/climbing, 3, TRUE)
-		H.adjust_skillrank(/datum/skill/misc/sneaking, 3, TRUE)
-		H.adjust_skillrank(/datum/skill/combat/wrestling, 3, TRUE)
-		H.adjust_skillrank(/datum/skill/misc/athletics, 4, TRUE)	// Minimal armor, expected to have big sword.
-		H.adjust_skillrank(/datum/skill/combat/unarmed, 3, TRUE)
-		H.adjust_skillrank(/datum/skill/craft/crafting, 1, TRUE)
-		H.adjust_skillrank(/datum/skill/craft/tanning, 1, TRUE)
-		H.adjust_skillrank(/datum/skill/combat/swords, 3, TRUE)
-		H.adjust_skillrank(/datum/skill/combat/axesmaces, 2, TRUE) // Cut those trees #Morbiussweep
-		H.adjust_skillrank(/datum/skill/craft/cooking, 1, TRUE)
-		H.adjust_skillrank(/datum/skill/misc/reading, 1, TRUE)
-		H.adjust_skillrank(/datum/skill/misc/sewing, 2, TRUE)
-		H.adjust_skillrank(/datum/skill/misc/medicine, 2, TRUE)
-		H.adjust_skillrank(/datum/skill/craft/traps, 3, TRUE) // Valor pleases you, Crom.
+	attribute_sheet = /datum/attribute_holder/sheet/job/exiled
 
-	beltr = /obj/item/weapon/sword/arming
+	traits = list(
+		TRAIT_STEELHEARTED,
+		TRAIT_DEADNOSE,
+		TRAIT_CRITICAL_RESISTANCE,
+		TRAIT_NOPAINSTUN,
+		TRAIT_DUALWIELDER
+	)
+
+	voicepack_m = /datum/voicepack/male/warrior
+
+/datum/job/advclass/mercenary/exiled/after_spawn(mob/living/carbon/human/spawned, client/player_client)
+	. = ..()
+
+	if(spawned.gender == MALE && spawned.dna?.species)
+		spawned.dna.species.soundpack_m = new /datum/voicepack/male/warrior()
+
+/datum/job/advclass/mercenary/exiled/on_roundstart(mob/living/carbon/human/spawned, client/player_client)
+	. = ..()
+
+	var/static/list/selectable = list( \
+		"Sword & Cudgel" = list(/obj/item/weapon/sword/arming, /obj/item/weapon/mace/cudgel), \
+		"Dual Axes" = list(/obj/item/weapon/axe/iron, /obj/item/weapon/axe/iron), \
+	)
+	var/choice = spawned.select_equippable(player_client, selectable, message = "CHOOSE YOUR WEAPONS", title = "SPILL SOME BLOOD!")
+	switch(choice)
+		if("Sword & Cudgel")
+			spawned.clamped_adjust_skill_level(/datum/attribute/skill/combat/swords, 40, 40)
+		if("Dual Axes")
+			spawned.clamped_adjust_skill_level(/datum/attribute/skill/combat/axesmaces, 20, 40)
+
+/datum/outfit/mercenary/exiled
+	name = "Exiled Warrior (Mercenary)"
 	neck = /obj/item/clothing/neck/coif
-	pants = /obj/item/clothing/pants/loincloth
+	pants = /obj/item/clothing/pants/trou/leather/advanced
 	gloves = /obj/item/clothing/gloves/leather
 	belt = /obj/item/storage/belt/leather/mercenary
-	beltl = /obj/item/weapon/axe/iron
 	head = /obj/item/clothing/head/helmet/leather
-	armor = /obj/item/clothing/armor/leather/hide
-	shirt = /obj/item/clothing/armor/gambeson
+	armor = /obj/item/clothing/armor/regenerating/skin/easttats/tribal
 	shoes = /obj/item/clothing/shoes/boots/leather
 	wrists = /obj/item/clothing/wrists/bracers/leather
-	cloak = /obj/item/clothing/cloak/raincloak/furcloak/brown
+	cloak = /obj/item/clothing/cloak/raincloak/furcloak/colored/brown
 	backl = /obj/item/storage/backpack/satchel
-	backpack_contents = list(/obj/item/storage/belt/pouch/coins/poor)
-
-	H.change_stat(STATKEY_STR, 1)
-	H.change_stat(STATKEY_END, 2)
-	H.change_stat(STATKEY_CON, 2)
-	H.change_stat(STATKEY_SPD, -1) // fat fuck
-	H.change_stat(STATKEY_INT, 3) // Conan! What is best in life?
-	ADD_TRAIT(H, TRAIT_STEELHEARTED, TRAIT_GENERIC)
-	ADD_TRAIT(H, TRAIT_NOSTINK, TRAIT_GENERIC)
-	ADD_TRAIT(H, TRAIT_CRITICAL_RESISTANCE, TRAIT_GENERIC)
-	ADD_TRAIT(H, TRAIT_NOPAINSTUN, TRAIT_GENERIC)
-	if(H.dna?.species)
-		H.dna.species.soundpack_m = new /datum/voicepack/male/warrior()
+	backpack_contents = list(/obj/item/storage/belt/pouch/coins/poor = 1)

@@ -6,16 +6,37 @@
 	"monarch_title": "Emperor,",
 	"monarch_title_f": "Empress",
 	"traits": [
-		{"Up": true, "Turf Weather Effects": true, "Cellar": true},
-		{"Up": true, "Down": true, "Turf Weather Effects": true, "Leylines": true},
-		{"Up": true, "Down": true, "Turf Weather Effects": true, "Leylines": true},
-		{"Up": true, "Down": true, "Turf Weather Effects": true},
-		{"Down": true, "Turf Weather Effects": true}
+		{
+			"Up": true,
+			"Turf Weather Effects": true,
+			"Cellar": true
+		},
+		{
+			"Up": true,
+			"Down": true,
+			"Turf Weather Effects": true,
+			"Leylines": true
+		},
+		{
+			"Up": true,
+			"Down": true,
+			"Turf Weather Effects": true,
+			"Leylines": true
+		},
+		{
+			"Up": true,
+			"Down": true,
+			"Turf Weather Effects": true
+		},
+		{
+			"Down": true,
+			"Turf Weather Effects": true
+		}
 	],
 	"other_z": [
-		"_maps/map_files/rosewood/rosewood_forest.json",
-		"_maps/map_files/rosewood/rosewood_mountain.json",
-		"_maps/map_files/rosewood/rosewood_marsh.json"
+		"map_files/rosewood/rosewood_forest",
+		"map_files/rosewood/rosewood_mountain",
+		"map_files/rosewood/rosewood_marsh"
 	],
 	"minetype": null,
 	"space_empty_levels": 0,

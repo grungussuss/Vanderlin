@@ -1,22 +1,22 @@
-#define VAMPCOST_ONE 10000
-#define VAMPCOST_TWO 12000
-#define VAMPCOST_THREE 15000
-#define VAMPCOST_FOUR 20000
+#define VAMPCOST_ONE 3000
+#define VAMPCOST_TWO VAMPCOST_ONE * 1.5
+#define VAMPCOST_THREE VAMPCOST_TWO * 1.5
+#define VAMPCOST_FOUR VAMPCOST_THREE * 1.5
 
 /obj/structure/vampire/bloodpool
 	name = "Crimson Crucible"
 	icon_state = "vat"
 	var/maximum = 8000
 	var/current = 8000
-	var/list/useoptions = list("Grow Power", "Shape Amulet", "Shape Armor")
-	var/list/levelup_thresholds = list(
-		VAMPCOST_ONE,
-		VAMPCOST_TWO,
-		VAMPCOST_THREE,
-		VAMPCOST_FOUR,
-	)
+	var/datum/clan/owner_clan
 
-	var/datum/team/vampires/owner_team
+	var/list/active_projects = list()
+	var/list/available_project_types = list(
+		/datum/vampire_project/power_growth,
+		/datum/vampire_project/amulet_crafting,
+		/datum/vampire_project/maille_crafting,
+		/datum/vampire_project/armor_crafting
+	)
 
 /obj/structure/vampire/bloodpool/Initialize()
 	. = ..()
@@ -26,73 +26,153 @@
 	. = ..()
 	to_chat(user, span_boldnotice("Blood level: [current]"))
 
+	// Show active projects
+	if(active_projects.len)
+		to_chat(user, span_notice("Active Projects:"))
+		for(var/project_key in active_projects)
+			var/datum/vampire_project/project = active_projects[project_key]
+			var/progress_percent = round((project.paid_amount / project.total_cost) * 100, 1)
+			to_chat(user, span_notice("- [project.display_name]: [project.paid_amount]/[project.total_cost] ([progress_percent]%)"))
+
 /obj/structure/vampire/bloodpool/attack_hand(mob/living/user)
 	var/datum/antagonist/vampire/lord/lord = user.mind.has_antag_datum(/datum/antagonist/vampire/lord)
-	if(!lord)
+	if(!(user.clan_position?.can_assign_positions))
 		return
-	switch(browser_input_list(user, "What to do?", "VANDERLIN", useoptions))
-		if("Grow Power")
-			var/datum/team/vampires/vamp_team = lord.team
-			if(lord.ascended)
-				to_chat(user, span_warning("I have already reached my pinnacle."))
-				return
 
-			var/next_level = levelup_thresholds[vamp_team.power_level + 1]
 
-			if(browser_alert(user, "Increase vampire level?<BR>Cost:[next_level]", "ASCENSION", DEFAULT_INPUT_CHOICES) == CHOICE_YES)
-				if(!check_withdraw(-next_level))
-					to_chat(user, span_warning("I do not have enough vitae."))
-					return
+	var/list/available_options_lord = list()
+	var/list/available_options_contributor = list()
 
-				if(!do_after(user, 10 SECONDS))
-					to_chat(user, span_warning("My growth has been interrupted."))
-					return
+	// Add available project types that aren't already active
+	for(var/project_type in available_project_types)
+		var/datum/vampire_project/temp_project = new project_type()
+		if(temp_project.can_start(user, src) && !(project_type in active_projects))
+			available_options_lord[temp_project.display_name] = project_type
+		qdel(temp_project)
 
-				if(!check_withdraw(-next_level))
-					to_chat(user, span_warning("I do not have enough vitae."))
-					return
+	// Add option to contribute to existing projects
+	if(active_projects.len)
+		available_options_lord["Contribute to Project"] = "contribute"
+		available_options_contributor["Contribute to Project"] = "contribute"
+	// Add option to view/cancel projects
+	if(active_projects.len)
+		available_options_lord["Manage Projects"] = "manage"
 
-				lord.adjust_vitae(-next_level)
-				to_chat(user, span_greentext("My power grows."))
-				vamp_team.grow_in_power()
-				user.playsound_local(get_turf(src), 'sound/misc/batsound.ogg', 100, FALSE, pressure_affected = FALSE)
+	var/choice = browser_input_list(user, "What to do?", "VANDERLIN", available_options_lord)
+	if(!choice)
+		return
 
-		if("Shape Amulet")
-			if(browser_alert(user, "Craft a new amulet?<BR>Cost:500", "WORLD ANCHOR", DEFAULT_INPUT_CHOICES) == CHOICE_YES)
-				if(!check_withdraw(-500))
-					to_chat(user, span_warning("I do not have enough vitae."))
-					return
-				if(do_after(user, 10 SECONDS, src))
-					lord.adjust_vitae(-500)
-					var/naming = input(user, "Select a name for the amulet.", "VANDERLIN") as text|null
-					var/obj/item/clothing/neck/portalamulet/P = new(src.loc)
-					if(naming)
-						P.name = naming
-					user.playsound_local(get_turf(src), 'sound/misc/vcraft.ogg', 100, FALSE, pressure_affected = FALSE)
+	var/action_lord = available_options_lord[choice]
+	var/action_contributor = available_options_contributor[choice]
 
-		if("Shape Armor")
-			if(browser_alert(user, "Craft a new set of armor?<BR>Cost:5000", "WICKED PLATE", DEFAULT_INPUT_CHOICES) == CHOICE_YES)
-				if(!check_withdraw(-5000))
-					to_chat(user, span_warning("I do not have enough vitae."))
-					return
-				if(do_after(user, 10 SECONDS, src))
-					lord.adjust_vitae(-5000)
-					new /obj/item/clothing/pants/platelegs/vampire (src.loc)
-					new /obj/item/clothing/gloves/chain/vampire (src.loc)
-					new /obj/item/clothing/armor/chainmail/hauberk/vampire (src.loc)
-					new /obj/item/clothing/armor/cuirass/vampire (src.loc)
-					new /obj/item/clothing/shoes/boots/armor/vampire (src.loc)
-					new /obj/item/clothing/head/helmet/heavy/savoyard (src.loc)
-					user.playsound_local(get_turf(src), 'sound/misc/vcraft.ogg', 100, FALSE, pressure_affected = FALSE)
+	if(lord)
+		switch(action_lord)
+			if("contribute")
+				handle_project_contribution(user)
+			if("manage")
+				handle_project_management(user)
+			else
+				// It's a project type
+				start_new_project(action_lord, user)
+	else
+		switch(action_contributor)
+			if("contribute")
+				handle_project_contribution(user)
+
+/obj/structure/vampire/bloodpool/proc/start_new_project(project_type, mob/living/user)
+	var/datum/vampire_project/project = new project_type()
+
+	if(!project.can_start(user, src))
+		to_chat(user, span_warning(project.start_failure_message))
+		qdel(project)
+		return
+
+	if(!project.confirm_start(user))
+		qdel(project)
+		return
+
+	project.bloodpool = src
+	project.initiator = WEAKREF(user)
+	project.on_start(user)
+
+	active_projects[project_type] = project
+
+	to_chat(user, span_greentext("Started project: [project.display_name]. Begin contributing vitae to progress."))
+
+/obj/structure/vampire/bloodpool/proc/handle_project_contribution(mob/living/user)
+	if(!active_projects.len)
+		to_chat(user, span_warning("No active projects to contribute to."))
+		return
+
+	var/list/project_choices = list()
+	for(var/project_type in active_projects)
+		var/datum/vampire_project/project = active_projects[project_type]
+		var/remaining = project.total_cost - project.paid_amount
+		project_choices["[project.display_name] (Remaining: [remaining])"] = project_type
+
+	var/choice = browser_input_list(user, "Select project to contribute to:", "CONTRIBUTION", project_choices)
+	if(!choice)
+		return
+
+	var/project_type = project_choices[choice]
+	var/datum/vampire_project/project = active_projects[project_type]
+
+	project.handle_contribution(user)
+
+/obj/structure/vampire/bloodpool/proc/handle_project_management(mob/living/user)
+	if(!active_projects.len)
+		to_chat(user, span_warning("No active projects to manage."))
+		return
+
+	var/list/project_options = list()
+	for(var/project_type in active_projects)
+		var/datum/vampire_project/project = active_projects[project_type]
+		var/progress_percent = round((project.paid_amount / project.total_cost) * 100, 1)
+		project_options["[project.display_name] ([progress_percent]%)"] = project_type
+
+	var/choice = browser_input_list(user, "Select project to manage:", "PROJECT MANAGEMENT", project_options)
+	if(!choice)
+		return
+
+	var/project_type = project_options[choice]
+	var/datum/vampire_project/project = active_projects[project_type]
+
+	var/action = browser_input_list(user, "What would you like to do?", "MANAGEMENT", list("View Details", "Cancel Project"))
+
+	switch(action)
+		if("View Details")
+			project.show_details(user)
+		if("Cancel Project")
+			if(tgui_alert(user, "Cancel [project.display_name]?<BR>All invested vitae will be refunded.", "CANCELLATION", list("Yes", "No")) == "Yes")
+				cancel_project(project_type)
+
+/obj/structure/vampire/bloodpool/proc/complete_project(project_type)
+	var/datum/vampire_project/project = active_projects[project_type]
+
+	// Notify all contributors
+	for(var/mob/living/contributor in project.contributors)
+		to_chat(contributor, span_boldannounce("[project.display_name] has been completed!"))
+		contributor.playsound_local(get_turf(src), project.completion_sound, 100, FALSE, pressure_affected = FALSE)
+
+	// Execute project completion
+	project.on_complete(src)
+
+	active_projects.Remove(project_type)
+	qdel(project)
+
+/obj/structure/vampire/bloodpool/proc/cancel_project(project_type)
+	var/datum/vampire_project/project = active_projects[project_type]
+
+	project.on_cancel()
+
+	active_projects.Remove(project_type)
+	qdel(project)
 
 /obj/structure/vampire/bloodpool/proc/update_pool(change)
 	if(!change)
 		return
-
-	maximum = 8000
-	if(owner_team)
-		maximum += 4000 * length(owner_team.thralls)
-
+	if(owner_clan)
+		owner_clan.adjust_bloodpool_size(change)
 	current = clamp(current + change, 0, maximum)
 
 /obj/structure/vampire/bloodpool/proc/check_withdraw(change)
@@ -100,3 +180,234 @@
 		if(abs(change) > current)
 			return FALSE
 		return TRUE
+
+/datum/vampire_project
+	var/display_name = "Unknown Project"
+	var/description = "A mysterious undertaking."
+	var/total_cost = 1000
+	var/paid_amount = 0
+	var/list/contributors = list()
+	var/obj/structure/vampire/bloodpool/bloodpool
+	//body of the person who started it
+	var/datum/weakref/initiator
+	var/start_failure_message = "This project cannot be started."
+	var/completion_sound = 'sound/misc/batsound.ogg'
+
+/datum/vampire_project/proc/can_start(mob/living/user, obj/structure/vampire/bloodpool/pool)
+	return TRUE
+
+/datum/vampire_project/proc/confirm_start(mob/living/user)
+	return tgui_alert(user, "Begin [display_name]?\n[description]\nTotal Cost: [total_cost]\nYou can contribute vitae over time.", "PROJECT START", list("Yes", "No")) == "Yes"
+
+/datum/vampire_project/proc/on_start(mob/living/user)
+	return
+
+/datum/vampire_project/proc/handle_contribution(mob/living/user)
+	var/datum/antagonist/vampire/lord/lord = user.mind?.has_antag_datum(/datum/antagonist/vampire/lord)
+	var/max_contribution = min(user.bloodpool, total_cost - paid_amount)
+	if(!lord)
+		if(display_name != "Wicked Plate" || display_name != "World Anchor")
+			max_contribution = min(user.bloodpool, (total_cost - paid_amount) - 100)
+
+	var/contribution = input(user, "How much vitae to contribute? (Max: [max_contribution])", "CONTRIBUTION") as num|null
+
+	if(!contribution || contribution <= 0)
+		return
+
+	contribution = clamp(contribution, 1, max_contribution)
+
+	if(user.bloodpool < contribution)
+		to_chat(user, span_warning("I do not have enough vitae."))
+		return
+
+	user.adjust_bloodpool(-contribution)
+	paid_amount += contribution
+
+	if(!(user in contributors))
+		contributors += user
+
+	to_chat(user, span_greentext("Contributed [contribution] vitae to [display_name]. ([paid_amount]/[total_cost])"))
+	make_tracker_effects(user.loc, bloodpool, 1, "soul", 3, /obj/effect/tracker/drain, 1)
+
+	if(paid_amount >= total_cost)
+		bloodpool.complete_project(type)
+
+/datum/vampire_project/proc/show_details(mob/living/user)
+	to_chat(user, span_notice("Project: [display_name]"))
+	to_chat(user, span_notice("Description: [description]"))
+	to_chat(user, span_notice("Progress: [paid_amount]/[total_cost]"))
+	to_chat(user, span_notice("Contributors: [english_list(contributors)]"))
+
+/datum/vampire_project/proc/on_complete()
+	return
+
+/datum/vampire_project/proc/on_cancel()
+	// Refund vitae to contributors proportionally
+	var/total_refund = paid_amount
+	for(var/mob/living/contributor in contributors)
+		// For simplicity, equal refund to all contributors
+		// You could track individual contributions if needed
+		var/refund_amount = total_refund / contributors.len
+		contributor.adjust_bloodpool(refund_amount)
+		to_chat(contributor, span_notice("Received [refund_amount] vitae refund from cancelled project: [display_name]"))
+
+// Specific project types
+/datum/vampire_project/power_growth
+	display_name = "Rite of Stirring"
+	description = "The ancient blood stirs once more. Forgotten whispers echo through the marrow of the land."
+	total_cost = VAMPCOST_ONE
+	completion_sound = 'sound/misc/batsound.ogg'
+	var/ascension_requirement = 0
+	var/next_phase = /datum/vampire_project/power_growth/second
+
+/datum/vampire_project/power_growth/can_start(mob/living/user, obj/structure/vampire/bloodpool/pool)
+	var/datum/antagonist/vampire/lord/lord = user.mind?.has_antag_datum(/datum/antagonist/vampire/lord)
+	return lord && lord.ascension_level == ascension_requirement
+
+/datum/vampire_project/power_growth/on_complete()
+	// Find nearby vampire lords who can level up
+	var/mob/living/target = initiator.resolve()
+	var/datum/antagonist/vampire/lord/lord = target?.mind?.has_antag_datum(/datum/antagonist/vampire/lord)
+	if(!lord || lord.ascension_level != ascension_requirement)
+		return
+	to_chat(target, span_greentext("My power grows through collective sacrifice."))
+	var/mob/living/carbon/human/lord_body = target
+	lord_body.set_stat_modifier("[type]", list(
+		STAT_CONSTITUTION = 2,
+		STAT_ENDURANCE = 2,
+		STAT_FORTUNE = 2,
+		STAT_INTELLIGENCE = 2,
+		STAT_PERCEPTION = 2,
+		STAT_SPEED = 2,
+		STAT_STRENGTH = 2,
+	))
+	lord.ascension_level++
+	lord_body.maxbloodpool += 1000
+	bloodpool.available_project_types -= type
+	if(next_phase)
+		bloodpool.available_project_types += next_phase
+
+/datum/vampire_project/power_growth/second
+	display_name = "Rite of Reclamation"
+	description = "Strength long sealed returns. The soil, the stone, and the shadows bend again to their rightful master."
+	total_cost = VAMPCOST_TWO
+	ascension_requirement = 1
+	next_phase = /datum/vampire_project/power_growth/third
+
+/datum/vampire_project/power_growth/third
+	display_name = "Rite of Dominion"
+	description = "The veil of time shreds. The Elder's will pours forth, binding trespassers within the grasp of the Land."
+	total_cost = VAMPCOST_THREE
+	ascension_requirement = 2
+	next_phase = /datum/vampire_project/power_growth/fourth
+
+/datum/vampire_project/power_growth/fourth
+	display_name = "Rite of Sovereignty"
+	description = "The Lord is whole. Ancient power saturates every stone and vein, for the Land and its master are one."
+	total_cost = VAMPCOST_FOUR
+	ascension_requirement = 3
+	next_phase = null
+
+/datum/vampire_project/power_growth/fourth/on_complete()
+	var/mob/living/target = initiator.resolve()
+	var/datum/antagonist/vampire/lord/lord = target?.mind?.has_antag_datum(/datum/antagonist/vampire/lord)
+	if(!lord || lord.ascension_level != ascension_requirement)
+		return
+	to_chat(target, span_danger("I AM ANCIENT, I AM THE LAND. EVEN THE SUN BOWS TO ME."))
+	SSmapping.retainer.vlord_ascended = TRUE
+	var/list/all_subordinates = target.clan_position.get_all_subordinates()
+	for(var/datum/clan_hierarchy_node/node as anything in all_subordinates)
+		var/mob/living/carbon/human/subordinate_body = node.assigned_member
+		if(!subordinate_body)
+			continue
+		subordinate_body.maxbloodpool += 1000
+		subordinate_body.set_stat_modifier("[type]", list(
+			STAT_CONSTITUTION = 2,
+			STAT_ENDURANCE = 2,
+			STAT_FORTUNE = 2,
+			STAT_INTELLIGENCE = 2,
+			STAT_PERCEPTION = 2,
+			STAT_SPEED = 2,
+			STAT_STRENGTH = 2,
+		))
+	..()
+
+/datum/vampire_project/amulet_crafting
+	display_name = "World Anchor"
+	description = "Forge a mystical amulet to bind souls across realms."
+	total_cost = 500
+	completion_sound = 'sound/misc/vcraft.ogg'
+	var/amulet_name
+
+/datum/vampire_project/amulet_crafting/confirm_start(mob/living/user)
+	if(..())
+		amulet_name = browser_input_text(user, "Select a name for the amulet", max_length = MAX_NAME_LEN)
+		return TRUE
+	return FALSE
+
+/datum/vampire_project/amulet_crafting/on_complete(atom/movable/creation_point)
+	var/obj/item/clothing/neck/portalamulet/P = new(bloodpool.loc)
+	if(amulet_name)
+		P.name = amulet_name
+	creation_point.visible_message(span_notice("An amulet materializes from the crimson crucible."))
+
+/datum/vampire_project/maille_crafting
+	display_name = "Ancient Maille"
+	description = "Craft a complete set of vampiric maille from crystallized blood."
+	total_cost = VAMPCOST_ONE * 0.75
+	completion_sound = 'sound/misc/vcraft.ogg'
+
+/datum/vampire_project/maille_crafting/on_complete(atom/movable/creation_point)
+	var/turf/T = get_turf(bloodpool)
+	new /obj/item/clothing/head/helmet/ancient(T)
+	new /obj/item/clothing/neck/chaincoif/ancient(T)
+	new /obj/item/clothing/armor/cuirass/ancient(T)
+	new /obj/item/clothing/armor/chainmail/hauberk/ancient(T)
+	new /obj/item/clothing/gloves/chain/ancient(T)
+	new /obj/item/clothing/pants/chainlegs/kilt/ancient(T)
+	new /obj/item/clothing/shoes/boots/armor/ancient(T)
+	creation_point.visible_message(span_notice("A complete set of armor materializes from the crimson crucible."))
+
+/datum/vampire_project/armor_crafting
+	display_name = "Ancient Plate"
+	description = "Craft a complete set of vampiric armor from crystallized blood."
+	total_cost = VAMPCOST_ONE
+	completion_sound = 'sound/misc/vcraft.ogg'
+
+/datum/vampire_project/armor_crafting/on_complete(atom/movable/creation_point)
+	var/turf/T = get_turf(bloodpool)
+	new /obj/item/clothing/head/helmet/heavy/ancient(T)
+	new /obj/item/clothing/face/facemask/steel/ancient(T)
+	new /obj/item/clothing/neck/gorget/ancient(T)
+	new /obj/item/clothing/armor/plate/ancient(T)
+	new /obj/item/clothing/armor/chainmail/ancient(T)
+	new /obj/item/clothing/wrists/bracers/ancient(T)
+	new /obj/item/clothing/gloves/plate/ancient(T)
+	new /obj/item/clothing/pants/platelegs/ancient(T)
+	new /obj/item/clothing/shoes/boots/armor/ancient(T)
+	creation_point.visible_message(span_notice("A complete set of armor materializes from the crimson crucible."))
+
+/datum/vampire_project/ceremonial_crafting
+	display_name = "Ancient Ceremonial Plate"
+	description = "Craft a complete set of ceremonial vampiric armor from crystallized blood."
+	total_cost = VAMPCOST_TWO
+	completion_sound = 'sound/misc/vcraft.ogg'
+
+/datum/vampire_project/armor_crafting/on_complete(atom/movable/creation_point)
+	var/turf/T = get_turf(bloodpool)
+	new /obj/item/clothing/head/helmet/ancient/vampire(T)
+	new /obj/item/clothing/face/facemask/steel/ancient(T)
+	new /obj/item/clothing/neck/gorget/ancient/vampire(T)
+	new /obj/item/clothing/armor/plate/ancient/vampire(T)
+	new /obj/item/clothing/armor/chainmail/hauberk/ancient/vampire(T)
+	new /obj/item/clothing/wrists/bracers/ancient/vampire(T)
+	new /obj/item/clothing/gloves/plate/ancient/vampire(T)
+	new /obj/item/clothing/pants/platelegs/ancient/vampire(T)
+	new /obj/item/clothing/shoes/boots/armor/ancient/vampire(T)
+	creation_point.visible_message(span_notice("A complete set of armor materializes from the crimson crucible."))
+
+
+#undef VAMPCOST_ONE
+#undef VAMPCOST_TWO
+#undef VAMPCOST_THREE
+#undef VAMPCOST_FOUR

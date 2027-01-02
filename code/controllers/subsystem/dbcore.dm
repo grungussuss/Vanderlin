@@ -30,8 +30,7 @@ SUBSYSTEM_DEF(dbcore)
 	return ..()
 
 /datum/controller/subsystem/dbcore/fire()
-	for(var/I in active_queries)
-		var/datum/DBQuery/Q = I
+	for(var/datum/DBQuery/Q as anything in active_queries)
 		if(world.time - Q.last_activity_time > (5 MINUTES))
 			message_admins("Found undeleted query, please check the server logs and notify coders.")
 			log_sql("Undeleted query: \"[Q.sql]\" LA: [Q.last_activity] LAT: [Q.last_activity_time]")
@@ -172,7 +171,9 @@ SUBSYSTEM_DEF(dbcore)
 	else
 		log_sql("Database is not enabled in configuration.")
 
-/datum/controller/subsystem/dbcore/proc/SetRoundID()
+/datum/controller/subsystem/dbcore/proc/InitializeRound()
+	CheckSchemaVersion()
+
 	if(!Connect())
 		return
 	var/datum/DBQuery/query_round_initialize = SSdbcore.NewQuery(
@@ -238,6 +239,10 @@ SUBSYSTEM_DEF(dbcore)
 	last_error = error
 
 /datum/controller/subsystem/dbcore/proc/NewQuery(sql_query, arguments, db)
+	if(IsAdminAdvancedProcCall())
+		log_admin_private("ERROR: Advanced admin proc call led to sql query: [sql_query]. Query has been blocked")
+		message_admins("ERROR: Advanced admin proc call led to sql query. Query has been blocked")
+		return FALSE
 	if(!db)
 		return new /datum/DBQuery(connection, sql_query, arguments)
 	else
@@ -452,7 +457,7 @@ Delayed insert mode was removed in mysql 7 and only works with MyISAM type table
 			return FALSE
 
 /datum/DBQuery/proc/slow_query_check()
-	message_admins("HEY! A database query timed out. Did the server just hang? <a href='?_src_=holder;[HrefToken()];slowquery=yes'>\[YES\]</a>|<a href='?_src_=holder;[HrefToken()];slowquery=no'>\[NO\]</a>")
+	message_admins("HEY! A database query timed out. Did the server just hang? <a href='byond://?_src_=holder;[HrefToken()];slowquery=yes'>\[YES\]</a>|<a href='byond://?_src_=holder;[HrefToken()];slowquery=no'>\[NO\]</a>")
 
 /datum/DBQuery/proc/NextRow(async = TRUE)
 	Activity("NextRow")

@@ -35,11 +35,12 @@
 	var/firelevel = 1 //RTD new firehotspot mechanics
 
 /obj/effect/hotspot/extinguish()
+	. = ..()
 	if(isturf(loc))
 		new /obj/effect/temp_visual/small_smoke(src.loc)
 	qdel(src)
 
-/obj/effect/hotspot/Initialize(mapload, starting_volume, starting_temperature)
+/obj/effect/hotspot/Initialize(mapload, starting_volume, starting_temperature, lifetime)
 	. = ..()
 	SShotspots.hotspots += src
 	if(!isnull(starting_volume))
@@ -51,6 +52,8 @@
 	air_update_turf()
 	GLOB.weather_act_upon_list |= src
 	GLOB.active_fires |= src
+	if(lifetime)
+		QDEL_IN(src, lifetime)
 
 /obj/effect/hotspot/Destroy()
 	. = ..()
@@ -71,8 +74,7 @@
 
 	location.active_hotspot = src
 
-	for(var/A in location)
-		var/atom/AT = A
+	for(var/atom/AT as anything in location)
 		if(!QDELETED(AT) && AT != src) // It's possible that the item is deleted in temperature_expose
 			AT.fire_act(1, 20)
 	return
@@ -141,8 +143,7 @@
 		just_spawned = FALSE
 		return
 
-	var/turf/open/location = loc
-	if(!istype(location))
+	if(!isturf(loc))
 		qdel(src)
 		return
 
@@ -153,8 +154,8 @@
 		return
 
 	for(var/mob/living/carbon/human/H in view(2, src))
-		if(H.has_flaw(/datum/charflaw/addiction/pyromaniac))
-			H.sate_addiction()
+		if(H.has_quirk(/datum/quirk/vice/addiction/pyromaniac))
+			H.sate_addiction(/datum/quirk/vice/addiction/pyromaniac)
 
 	perform_exposure()
 	return
@@ -196,7 +197,7 @@
 	if(SSParticleWeather.runningWeather?.target_trait == PARTICLEWEATHER_RAIN) //this does apply to indoor turfs but w/e
 		var/turf/floor= get_turf(src)
 		if(!floor?.outdoor_effect?.weatherproof)
-			modifier = 0.5
+			modifier *= 0.5
 	if(isturf(get_turf(src)))
 		var/turf/floor= get_turf(src)
 		floor.burn_power = max(0, floor.burn_power - (1 * firelevel))
@@ -207,7 +208,7 @@
 			change_firelevel(min(3, firelevel+1))
 
 		if(burn_power)
-			for(var/turf/ranged_floor in range(1, src))
+			for(var/turf/ranged_floor as anything in RANGE_TURFS(1, src))
 				var/falling = FALSE
 				if(isopenspace(ranged_floor))
 					falling = TRUE
@@ -232,7 +233,7 @@
 							new /obj/effect/hotspot(spreader_level, volume, temperature)
 							break
 
-						spreader_level = GET_TURF_BELOW(get_step(ranged_floor, GLOB.reverse_dir[stair.dir]))
+						spreader_level = GET_TURF_BELOW(get_step(ranged_floor, REVERSE_DIR(stair.dir)))
 						for(var/obj/structure/stairs/lower_stair in spreader_level)
 							new /obj/effect/hotspot(spreader_level, volume, temperature)
 							break

@@ -11,9 +11,9 @@ SUBSYSTEM_DEF(throwing)
 	var/list/currentrun
 	var/list/processing = list()
 
-/datum/controller/subsystem/throwing/stat_entry()
-	..("P:[processing.len]")
-
+/datum/controller/subsystem/throwing/stat_entry(msg)
+	msg = "P:[length(processing)]"
+	return ..()
 
 /datum/controller/subsystem/throwing/fire(resumed = 0)
 	if (!resumed)
@@ -23,7 +23,7 @@ SUBSYSTEM_DEF(throwing)
 	var/list/currentrun = src.currentrun
 
 	while(length(currentrun))
-		var/atom/movable/AM = currentrun[currentrun.len]
+		var/atom/movable/AM = currentrun[length(currentrun)]
 		var/datum/thrownthing/TT = currentrun[AM]
 		currentrun.len--
 		if (QDELETED(AM) || QDELETED(TT))
@@ -40,42 +40,131 @@ SUBSYSTEM_DEF(throwing)
 	currentrun = null
 
 /datum/thrownthing
+	///Defines the atom that has been thrown (Objects and Mobs, mostly.)
 	var/atom/movable/thrownthing
-	var/atom/target
+	///Weakref to the original intended target of the throw, to prevent hardDels
+	var/datum/weakref/initial_target
+	///The turf that the target was on, if it's not a turf itself.
 	var/turf/target_turf
+	///The turf that we were thrown from.
+	var/turf/starting_turf
+	///If the target happens to be a carbon and that carbon has a body zone aimed at, this is carried on here.
 	var/target_zone
+	///The initial direction of the thrower of the thrownthing for building the trajectory of the throw.
 	var/init_dir
+	///The maximum number of turfs that the thrownthing will travel to reach it's target.
 	var/maxrange
+	///The speed of the projectile thrownthing being thrown.
 	var/speed
-	var/mob/thrower
+	///If a mob is the one who has thrown the object, then it's moved here. This can be null and must be null checked before trying to use it.
+	var/datum/weakref/thrower
+	///A variable that helps in describing objects thrown at an angle, if it should be moved diagonally first or last.
 	var/diagonals_first
-	var/dist_travelled = 0
-	var/start_time
-	var/dist_x
-	var/dist_y
-	var/dx
-	var/dy
-	var/force = MOVE_FORCE_DEFAULT
+	///Set to TRUE if the throw is exclusively diagonal (45 Degree angle throws for example)
 	var/pure_diagonal
+	///Tracks how far a thrownthing has traveled mid-throw for the purposes of maxrange
+	var/dist_travelled = 0
+	///The start_time obtained via world.time for the purposes of tiles moved/tick.
+	var/start_time
+	/// Signed degrees per decisecond for the active throw animation.
+	var/spin_rate = 0
+	///Distance to travel in the X axis/direction.
+	var/dist_x
+	///Distance to travel in the y axis/direction.
+	var/dist_y
+	///The Horizontal direction we're traveling (EAST or WEST)
+	var/dx
+	///The VERTICAL direction we're traveling (NORTH or SOUTH)
+	var/dy
+	///The movement force provided to a given object in transit. More info on these in move_force.dm
+	var/force = MOVE_FORCE_DEFAULT
+	///If the throw is gentle, then the thrownthing is harmless on impact.
+	var/gentle = FALSE
+	///How many tiles that need to be moved in order to travel to the target.
 	var/diagonal_error
+	///If a thrown thing has a callback, it can be invoked here within thrownthing.
 	var/datum/callback/callback
+	///Mainly exists for things that would freeze a thrown object in place, like a timestop'd tile. Or a Tractor Beam.
 	var/paused = FALSE
+	///How long an object has been paused for, to be added to the travel time.
 	var/delayed_time = 0
+	///The last world.time value stored when the thrownthing was moving.
 	var/last_move = 0
-	var/extra = FALSE
+
+/datum/thrownthing/New(atom/movable/thrownthing, target, init_dir, maxrange, speed, thrower, diagonals_first, force, gentle, callback, target_zone, spins = FALSE)
+	. = ..()
+	src.thrownthing = thrownthing
+	RegisterSignal(thrownthing, COMSIG_QDELETING, PROC_REF(on_thrownthing_qdel))
+	src.starting_turf = get_turf(thrownthing)
+	src.target_turf = get_turf(target)
+	if(target_turf != target)
+		src.initial_target = WEAKREF(target)
+	src.init_dir = init_dir
+	src.maxrange = maxrange
+	src.speed = speed
+	if(thrower)
+		src.thrower = WEAKREF(thrower)
+	src.diagonals_first = diagonals_first
+	src.force = force
+	src.gentle = gentle
+	src.callback = callback
+	src.target_zone = target_zone
+
+	var/distance = spins ? min(maxrange, get_dist(starting_turf, target_turf)) : 0
+	if(distance >= 3 && speed > 0)
+		var/clockwise = !(init_dir & WEST) && init_dir != NORTH
+		if(!isitem(thrownthing))
+			thrownthing.SpinAnimation(speed = 2 * distance / speed, loops = 1, clockwise = clockwise, segments = 8)
+			return
+
+		spin_rate = rand(16, 37) * (clockwise ? 1 : -1)
+		var/step_time = 45 / abs(spin_rate)
+		for(var/i in 1 to 8)
+			var/matrix/frame = matrix(thrownthing.transform)
+			if(i < 8)
+				frame.Turn(45 * i * (clockwise ? 1 : -1))
+			if(i == 1)
+				animate(thrownthing, transform = frame, time = step_time, loop = -1, flags = ANIMATION_PARALLEL, tag = "throw_spin")
+			else
+				animate(transform = frame, time = step_time)
+
+/// Stop before impact callbacks can pick up or rethrow the item.
+/datum/thrownthing/proc/stop_spin()
+	if(!spin_rate || QDELETED(thrownthing))
+		return
+	var/obj/item/item = thrownthing
+	animate(item, tag = "throw_spin", flags = ANIMATION_END_NOW)
+	if(isturf(item.loc))
+		item.throw_rotation = (item.throw_rotation + spin_rate * (world.time - start_time)) % 360
+	spin_rate = 0
+	item.update_transform()
 
 /datum/thrownthing/Destroy()
+	stop_spin()
 	SSthrowing.processing -= thrownthing
+	SSthrowing.currentrun -= thrownthing
 	thrownthing.throwing = null
 	thrownthing = null
-	target = null
 	thrower = null
+	initial_target = null
 	callback = null
 	return ..()
 
+///Defines the datum behavior on the thrownthing's qdeletion event.
+/datum/thrownthing/proc/on_thrownthing_qdel(atom/movable/source, force)
+	SIGNAL_HANDLER
+
+	qdel(src)
+
+/// Returns the thrower, or null
+/datum/thrownthing/proc/get_thrower()
+	. = thrower?.resolve()
+	if(isnull(.))
+		thrower = null
+
 /datum/thrownthing/proc/tick()
 	var/atom/movable/AM = thrownthing
-	if (!isturf(AM.loc) || !AM.throwing)
+	if(!isturf(AM.loc) || !AM.throwing)
 		finalize()
 		return
 
@@ -83,9 +172,21 @@ SUBSYSTEM_DEF(throwing)
 		delayed_time += world.time - last_move
 		return
 
-	if (dist_travelled && hitcheck()) //to catch sneaky things moving on our tile while we slept
-		finalize()
-		return
+	var/atom/movable/actual_target = initial_target?.resolve()
+	var/atom/thrower = get_thrower()
+
+	if(dist_travelled) //to catch sneaky things moving on our tile while we slept
+		for(var/atom/movable/obstacle as anything in get_turf(thrownthing))
+			if(obstacle == thrownthing || (obstacle == thrower && !ismob(thrownthing)))
+				continue
+			if(ismob(obstacle) && thrownthing.pass_flags & PASSMOB && (obstacle != actual_target))
+				continue
+			if(obstacle.pass_flags_self & LETPASSTHROW)
+				if(!(ismob(thrownthing) || ismobholder(thrownthing)) || !(obstacle.pass_flags_self & NOTLETPASSTHROWNMOB))
+					continue
+			if(obstacle == actual_target || (obstacle.density && !(obstacle.flags_1 & ON_BORDER_1) && !(obstacle in AM.buckled_mobs) && !(AM in obstacle.buckled_mobs)))
+				finalize(TRUE, obstacle)
+				return
 
 	var/atom/step
 
@@ -93,86 +194,111 @@ SUBSYSTEM_DEF(throwing)
 
 	//calculate how many tiles to move, making up for any missed ticks.
 	var/tilestomove = CEILING(min(((((world.time+world.tick_lag) - start_time + delayed_time) * speed) - (dist_travelled ? dist_travelled : -1)), speed*MAX_TICKS_TO_MAKE_UP) * (world.tick_lag * SSthrowing.wait), 1)
-	while (tilestomove-- > 0)
-		if ((dist_travelled >= maxrange || AM.loc == target_turf) && AM.has_gravity(AM.loc))
+	while(tilestomove-- > 0)
+		if((dist_travelled >= maxrange || AM.loc == target_turf))
 			finalize()
 			return
 
-		if (dist_travelled <= max(dist_x, dist_y)) //if we haven't reached the target yet we home in on it, otherwise we use the initial direction
+		if(dist_travelled <= max(dist_x, dist_y)) //if we haven't reached the target yet we home in on it, otherwise we use the initial direction
 			step = get_step(AM, get_dir(AM, target_turf))
 		else
 			step = get_step(AM, init_dir)
 
-		if (!pure_diagonal && !diagonals_first) // not a purely diagonal trajectory and we don't want all diagonal moves to be done first
-			if (diagonal_error >= 0 && max(dist_x,dist_y) - dist_travelled != 1) //we do a step forward unless we're right before the target
+		if(!pure_diagonal && !diagonals_first) // not a purely diagonal trajectory and we don't want all diagonal moves to be done first
+			if(diagonal_error >= 0 && max(dist_x,dist_y) - dist_travelled != 1) //we do a step forward unless we're right before the target
 				step = get_step(AM, dx)
 			diagonal_error += (diagonal_error < 0) ? dist_x/2 : -dist_y
 
-		if (!step) // going off the edge of the map makes get_step return null, don't let things go off the edge
+		if(!step) // going off the edge of the map makes get_step return null, don't let things go off the edge
 			finalize()
 			return
 
-		AM.Move(step, get_dir(AM, step))
-
-		if (!AM.throwing) // we hit something during our move
-			finalize(hit = TRUE)
+		if(!AM.Move(step, get_dir(AM, step), DELAY_TO_GLIDE_SIZE(1 / speed))) // we hit something during our move...
+			if(AM.throwing) // ...but finalize() wasn't called on Bump() because of a higher level definition that doesn't always call parent.
+				finalize()
 			return
 
 		dist_travelled++
 
-		if (dist_travelled > MAX_THROWING_DIST)
+		if(actual_target && !(actual_target.pass_flags & LETPASSTHROW) && actual_target.loc == AM.loc) // we crossed a movable with no density (e.g. a mouse or APC) we intend to hit anyway.
+			finalize(TRUE, actual_target)
+			return
+
+		if(dist_travelled > MAX_THROWING_DIST)
 			finalize()
 			return
 
 /datum/thrownthing/proc/finalize(hit = FALSE, target=null)
 	set waitfor = FALSE
+
 	//done throwing, either because it hit something or it finished moving
 	if(!thrownthing)
 		return
+
+	stop_spin()
 	thrownthing.throwing = null
-	if (!hit)
-		for (var/thing in get_turf(thrownthing)) //looking for our target on the turf we land on.
-			var/atom/A = thing
-			if (A == target)
+
+	if(!hit)
+		for(var/atom/movable/obstacle as anything in get_turf(thrownthing)) //looking for our target on the turf we land on.
+			if(obstacle == target)
 				hit = TRUE
-				thrownthing.throw_impact(A, src)
+				thrownthing.throw_impact(obstacle, src)
+				if(QDELETED(thrownthing)) //throw_impact can delete things, such as glasses smashing
+					return //deletion should already be handled by on_thrownthing_qdel()
 				break
-		if (!hit)
+
+		if(!hit) // EXPERIMENTAL: Make thrown things fall and impact things after hitting openspace
+			var/turf/T = get_turf(thrownthing)
+			if(T?.zFall(thrownthing)) // throwing has been nulled so this works
+				var/atom/movable/actual_target = initial_target?.resolve()
+				var/atom/thrower = get_thrower()
+				for(var/atom/movable/obstacle as anything in get_turf(thrownthing))
+					if (obstacle == thrownthing || (obstacle == thrower && !ismob(thrownthing)))
+						continue
+					if(ismob(obstacle) && thrownthing.pass_flags & PASSMOB && (obstacle != actual_target))
+						continue
+					if(obstacle.pass_flags_self & LETPASSTHROW)
+						if(!(ismob(thrownthing) || ismobholder(thrownthing)) || !(obstacle.pass_flags_self & NOTLETPASSTHROWNMOB))
+							continue
+					if(obstacle == actual_target || (obstacle.density && !(obstacle.flags_1 & ON_BORDER_1) && !(obstacle in thrownthing.buckled_mobs)))
+						finalize(TRUE, obstacle)
+						break
+				return // relying on tick() to call finalize() again
+
+		if(!hit)
 			thrownthing.throw_impact(get_turf(thrownthing), src)  // we haven't hit something yet and we still must, let's hit the ground.
-			thrownthing.newtonian_move(init_dir)
-	else
-		thrownthing.newtonian_move(init_dir)
+			if(QDELETED(thrownthing)) //throw_impact can delete things, such as glasses smashing
+				return //deletion should already be handled by on_thrownthing_qdel()
 
 	if(target)
 		thrownthing.throw_impact(target, src)
+		if(QDELETED(thrownthing)) //throw_impact can delete things, such as glasses smashing
+			return //deletion should already be handled by on_thrownthing_qdel()
 
-	if(QDELETED(thrownthing))
-		qdel(src)
-		return
-
-	if (callback)
+	if(callback)
 		callback.Invoke()
+		// Same can happen in the callback
+		if(QDELETED(thrownthing))
+			return
 
-	if(extra)
-		thrownthing.throw_at(get_step(thrownthing, thrownthing.dir), 1, 1, thrownthing, spin = FALSE)
-
-	if(!(thrownthing.atom_flags & Z_FALLING)) // I don't think you can zfall while thrown but hey, just in case.
+	if(!thrownthing?.currently_z_moving) // I don't think you can zfall while thrown but hey, just in case.
 		var/turf/T = get_turf(thrownthing)
-		if(T && thrownthing.has_gravity(T))
-			T.zFall(thrownthing)
+		T?.zFall(thrownthing)
 
-	SEND_SIGNAL(thrownthing, COMSIG_MOVABLE_THROW_LANDED, src)
+	if(thrownthing)
+		SEND_SIGNAL(thrownthing, COMSIG_MOVABLE_THROW_LANDED, src)
+
+	var/turf/turf_thing = get_turf(thrownthing)
+
+	turf_thing.make_landing_effect()
 
 	qdel(src)
 
-/datum/thrownthing/proc/hit_atom(atom/A)
-	finalize(hit=TRUE, target=A)
+#undef MAX_THROWING_DIST
+#undef MAX_TICKS_TO_MAKE_UP
 
-/datum/thrownthing/proc/hitcheck()
-	for (var/thing in get_turf(thrownthing))
-		var/atom/movable/AM = thing
-		if (AM == thrownthing || (AM == thrower && !ismob(thrownthing)))
-			continue
-		if (AM.density && !(AM.pass_flags & LETPASSTHROW) && !(AM.flags_1 & ON_BORDER_1))
-			finalize(hit=TRUE, target=AM)
-			return TRUE
+/turf/proc/make_landing_effect(_x = 0, _y = 8)
+	var/obj/effect/temp_visual/item_land/landing_effect = new(src)
+
+	landing_effect.pixel_x += _x
+	landing_effect.pixel_z += _y

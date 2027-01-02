@@ -1,16 +1,4 @@
 /*ALL MOB-RELATED DEFINES THAT DON'T BELONG IN ANOTHER FILE GO HERE*/
-
-//This was previously in vampirelord.dm and mob/living/stats.dm, the person defined it twice because vampirelord came in below that stats file, so now both of them can get it here.
-#define STATKEY_STR "strength"
-#define STATKEY_PER "perception"
-#define STATKEY_INT "intelligence"
-#define STATKEY_CON "constitution"
-#define STATKEY_END "endurance"
-#define STATKEY_SPD "speed"
-#define STATKEY_LCK "fortune"
-
-#define MOBSTATS list(STATKEY_STR, STATKEY_PER, STATKEY_INT, STATKEY_CON, STATKEY_END, STATKEY_SPD, STATKEY_LCK)
-
 //Misc mob defines
 
 //for vision cone
@@ -22,7 +10,6 @@
 //Ready states at roundstart for mob/dead/new_player
 #define PLAYER_NOT_READY 0
 #define PLAYER_READY_TO_PLAY 1
-#define PLAYER_READY_TO_OBSERVE 2
 
 //movement intent defines for the m_intent var
 #define MOVE_INTENT_WALK "walk"
@@ -34,13 +21,19 @@
 #define SUBMIT_INTENT 1
 
 //Blood levels
-#define BLOOD_VOLUME_MAXIMUM 2240
-#define BLOOD_VOLUME_SLIME_SPLIT 1120
-#define BLOOD_VOLUME_NORMAL 1120
-#define BLOOD_VOLUME_SAFE 950
-#define BLOOD_VOLUME_OKAY 672
-#define BLOOD_VOLUME_BAD 448
-#define BLOOD_VOLUME_SURVIVE 244
+#define BLOOD_VOLUME_MAXIMUM BLOOD_VOLUME_NORMAL * 3.5
+#define BLOOD_VOLUME_MAX_LETHAL BLOOD_VOLUME_NORMAL * 3
+#define BLOOD_VOLUME_EXCESS BLOOD_VOLUME_NORMAL * 2.5
+#define BLOOD_VOLUME_SAFE_MAXIMUM	BLOOD_VOLUME_NORMAL * 2
+#define BLOOD_VOLUME_NORMAL		1200
+#define BLOOD_VOLUME_SAFE		BLOOD_VOLUME_NORMAL * 0.8
+#define BLOOD_VOLUME_OKAY		BLOOD_VOLUME_NORMAL * 0.6
+#define BLOOD_VOLUME_RISKY		BLOOD_VOLUME_NORMAL * 0.55
+#define BLOOD_VOLUME_BAD 		BLOOD_VOLUME_NORMAL * 0.4
+#define BLOOD_VOLUME_SURVIVE	BLOOD_VOLUME_NORMAL * 0.2
+
+/// How efficiently humans regenerate blood.
+#define BLOOD_REGEN_FACTOR 0.01
 
 //Sizes of mobs, used by mob/living/var/mob_size
 #define MOB_SIZE_TINY 0
@@ -69,12 +62,16 @@
 #define MOB_REPTILE		(1<<8)
 #define MOB_SPIRIT		(1<<9)
 
-//Organ defines for carbon mobs
-#define ORGAN_ORGANIC   1
-#define ORGAN_ROBOTIC   2
+// ~organ sides
+#define NO_SIDE 0
+#define RIGHT_SIDE 1
+#define LEFT_SIDE 2
 
-#define BODYPART_ORGANIC   1
-#define BODYPART_ROBOTIC   2
+//Organ defines for carbon mobs
+#define CHRONIC_ARTHRITIS 1
+#define CHRONIC_NERVE_DAMAGE 2
+#define CHRONIC_OLD_FRACTURE 3
+#define CHRONIC_SCAR_TISSUE 4
 
 #define BODYPART_NOT_DISABLED 0
 #define BODYPART_DISABLED_DAMAGE 1
@@ -82,6 +79,7 @@
 #define BODYPART_DISABLED_WOUND 3 //bone fracture
 #define BODYPART_DISABLED_ROT 4 //limb is rotten oh nooo
 #define BODYPART_DISABLED_CLAMPED 5 //limb is clamped by a hemostat or speculum
+#define BODYPART_DISABLED_TOURNIQUET 6
 
 #define DEFAULT_BODYPART_ICON_ORGANIC 'icons/mob/human_parts_greyscale.dmi'
 
@@ -93,13 +91,14 @@
 #define HUMAN_MAX_OXYLOSS 3
 #define HUMAN_CRIT_MAX_OXYLOSS (SSmobs.wait/30)
 
-#define HEAT_DAMAGE_LEVEL_1 1 //Amount of damage applied when your body temperature just passes the 360.15k safety point
-#define HEAT_DAMAGE_LEVEL_2 1 //Amount of damage applied when your body temperature passes the 400K point
-#define HEAT_DAMAGE_LEVEL_3 1 //Amount of damage applied when your body temperature passes the 460K point and you are on fire
+#define HEAT_DAMAGE_LEVEL_1 0 //Amount of damage applied when your body temperature just passes the 360.15k safety point
+#define HEAT_DAMAGE_LEVEL_2 0.1 //Amount of damage applied when your body temperature passes the 400K point
+#define HEAT_DAMAGE_LEVEL_3 0.2 //Amount of damage applied when your body temperature passes the 460K point and you are on fire
 
-#define COLD_DAMAGE_LEVEL_1 1 //Amount of damage applied when your body temperature just passes the 260.15k safety point
-#define COLD_DAMAGE_LEVEL_2 1 //Amount of damage applied when your body temperature passes the 200K point
-#define COLD_DAMAGE_LEVEL_3 1 //Amount of damage applied when your body temperature passes the 120K point
+#define COLD_DAMAGE_LEVEL_1 0 //Amount of damage applied when your body temperature just passes the 260.15k safety point
+#define COLD_DAMAGE_LEVEL_2 0.1 //Amount of damage applied when your body temperature passes the 200K point
+#define COLD_DAMAGE_LEVEL_3 0.2 //Amount of damage applied when your body temperature passes the 120K point
+
 
 //Note that gas heat damage is only applied once every FOUR ticks.
 #define HEAT_GAS_DAMAGE_LEVEL_1 1 //Amount of damage applied when the current breath's temperature just passes the 360.15k safety point
@@ -112,6 +111,7 @@
 
 //Brain Damage defines
 #define BRAIN_DAMAGE_MILD 20
+#define BRAIN_DAMAGE_ASYNC_BLINKING 60
 #define BRAIN_DAMAGE_SEVERE 100
 #define BRAIN_DAMAGE_DEATH 200
 
@@ -123,12 +123,14 @@
 #define TRAUMA_RESILIENCE_BASIC 1      //Curable with chems
 #define TRAUMA_RESILIENCE_SURGERY 2    //Curable with brain surgery
 #define TRAUMA_RESILIENCE_LOBOTOMY 3   //Curable with lobotomy
-#define TRAUMA_RESILIENCE_MAGIC 4      //Curable only with magic
-#define TRAUMA_RESILIENCE_ABSOLUTE 5   //This is here to stay
+#define TRAUMA_RESILIENCE_WOUND 4    //Curable by healing the head wound
+#define TRAUMA_RESILIENCE_MAGIC 5      //Curable only with magic
+#define TRAUMA_RESILIENCE_ABSOLUTE 6   //This is here to stay
 
 //Limit of traumas for each resilience tier
 #define TRAUMA_LIMIT_BASIC 3
 #define TRAUMA_LIMIT_SURGERY 2
+#define TRAUMA_LIMIT_WOUND 2
 #define TRAUMA_LIMIT_LOBOTOMY 3
 #define TRAUMA_LIMIT_MAGIC 3
 #define TRAUMA_LIMIT_ABSOLUTE INFINITY
@@ -179,19 +181,25 @@
 #define NUTRITION_LEVEL_FAT 800
 #define NUTRITION_LEVEL_WELL_FED 700
 #define NUTRITION_LEVEL_FED 500
+#define NUTRITION_LEVEL_PECKISH	400
 #define NUTRITION_LEVEL_HUNGRY 350
+#define NUTRITION_LEVEL_VERY_HUNGRY 225
 #define NUTRITION_LEVEL_STARVING 100
 
 #define HYDRATION_LEVEL_FULL 1000
-#define HYDRATION_LEVEL_SMALLTHIRST 600
+#define HYDRATION_LEVEL_WATER_LOGGED 850
+#define HYDRATION_LEVEL_WELL_HYDRATED 700
+#define HYDRATION_LEVEL_HYDRATED 600
+#define HYDRATION_LEVEL_SMALLTHIRST	400
 #define HYDRATION_LEVEL_THIRSTY 350
+#define NUTRITION_LEVEL_VERY_THIRSTY 225
 #define HYDRATION_LEVEL_DEHYDRATED 100
 
-#define NUTRITION_LEVEL_START_MIN 500
-#define NUTRITION_LEVEL_START_MAX 900
+#define NUTRITION_LEVEL_START_MIN NUTRITION_LEVEL_FED
+#define NUTRITION_LEVEL_START_MAX NUTRITION_LEVEL_WELL_FED
 
-#define HYDRATION_LEVEL_START_MIN 600
-#define HYDRATION_LEVEL_START_MAX 900
+#define HYDRATION_LEVEL_START_MIN HYDRATION_LEVEL_HYDRATED
+#define HYDRATION_LEVEL_START_MAX HYDRATION_LEVEL_WELL_HYDRATED
 
 //Disgust levels for humans
 #define DISGUST_LEVEL_MAXEDOUT 150
@@ -199,6 +207,19 @@
 #define DISGUST_LEVEL_VERYGROSS 50
 #define DISGUST_LEVEL_GROSS 25
 #define DISGUST_LEVEL_SLIGHTLYGROSS 10
+
+//Hygiene
+
+#define HYGIENE_LEVEL_CLEAN 250
+#define HYGIENE_LEVEL_NORMAL 200
+#define HYGIENE_LEVEL_DIRTY 75
+#define HYGIENE_LEVEL_DISGUSTING 0
+
+//For washing
+#define HYGIENE_GAIN_CLOTHED 10
+#define HYGIENE_GAIN_UNCLOTHED 25
+
+#define HARPY_PREENING_COOLDOWN 10 MINUTES
 
 //Used as an upper limit for species that continuously gain nutriment
 #define NUTRITION_LEVEL_ALMOST_FULL 995
@@ -261,7 +282,8 @@
 #define SHOCK_ILLUSION (1 << 2)
 ///The shock doesn't stun.
 #define SHOCK_NOSTUN (1 << 3)
-
+///we only show a visual
+#define SHOCK_VISUAL_ONLY (1<<4)
 #define INCORPOREAL_MOVE_BASIC 1
 #define INCORPOREAL_MOVE_SHADOW 2 // leaves a trail of shadows
 #define INCORPOREAL_MOVE_JAUNT 3 // is blocked by holy water/salt
@@ -280,12 +302,10 @@
 
 // Offsets defines
 
-#define OFFSET_UNIFORM "uniform"
 #define OFFSET_RING "wear_ring"
 #define OFFSET_GLOVES "gloves"
 #define OFFSET_WRISTS "wear_wrists"
-#define OFFSET_GLASSES "glasses"
-#define OFFSET_EARS "ears"
+#define OFFSET_HANDS "hands"
 #define OFFSET_SHOES "shoes"
 #define OFFSET_FACEMASK "mask"
 #define OFFSET_HEAD "head"
@@ -299,30 +319,13 @@
 #define OFFSET_PANTS "wear_pants"
 #define OFFSET_SHIRT "wear_shirt"
 #define OFFSET_ARMOR "wear_armor"
-#define OFFSET_HANDS "hands"
 #define OFFSET_UNDIES "underwear"
 
-#define OFFSET_RING_F "wear_ringf"
-#define OFFSET_GLOVES_F "glovesf"
-#define OFFSET_WRISTS_F "wear_wristsf"
-#define OFFSET_FACEMASK_F "maskf"
-#define OFFSET_HEAD_F "headf"
-#define OFFSET_FACE_F "facef"
-#define OFFSET_BELT_F "beltf"
-#define OFFSET_BACK_F "backf"
-#define OFFSET_NECK_F "neckf"
-#define OFFSET_CLOAK_F "cloakf"
-#define OFFSET_MOUTH_F "mouthf"
-#define OFFSET_PANTS_F "wear_pantsf"
-#define OFFSET_SHIRT_F "wear_shirtf"
-#define OFFSET_ARMOR_F "wear_armorf"
-#define OFFSET_HANDS_F "handsf"
-#define OFFSET_UNDIES_F "underwearf"
-
-#define HUNGER_FACTOR		0.15	//factor at which mob nutrition decreases
+#define	HYGIENE_FACTOR  	0.05  //factor at which hygiene decreases
 #define ETHEREAL_CHARGE_FACTOR	0.12 //factor at which ethereal's charge decreases
 #define REAGENTS_METABOLISM 1	//How many units of reagent are consumed per tick, by default.
 #define REAGENTS_SLOW_METABOLISM 0.1 // needed to have poisons have powerful effect at low doses without making it too fast
+#define REAGENTS_INSANELY_SLOW_METABOLISM 0.01
 #define REAGENTS_EFFECT_MULTIPLIER (REAGENTS_METABOLISM / 0.4)	// By defining the effect multiplier this way, it'll exactly adjust all effects according to how they originally were with the 0.4 metabolism
 #define REM REAGENTS_EFFECT_MULTIPLIER
 
@@ -332,24 +335,47 @@
 #define FLASH_PROTECTION_FLASH 1
 #define FLASH_PROTECTION_WELDER 2
 
+
+/**
+ * Ear protection
+ * These values are additive to determine your overall ear/soundbang protection
+ */
+#define EAR_PROTECTION_NONE 0
+#define EAR_PROTECTION_NORMAL 1
+#define EAR_PROTECTION_HEAVY 2
+#define EAR_PROTECTION_VACUUM 3
+#define EAR_PROTECTION_FULL INFINITY
+
+/**
+ * Soundbang defines
+ * These values are used as argument to determine the strength of the soundbang_act call
+ */
+///Soundbang strength for most things like flashbangs, honkblasts and harm control modules
+#define SOUNDBANG_NORMAL 1
+///Soundbang strength for things like flashbangs in proximity and emagged harm alarm megaphones, cannot be countered by standard ear protection equipment
+#define SOUNDBANG_STRONG 2
+///Soundbang strength for things like changeling shrieks, which can affect robots and aliens as well.
+#define SOUNDBANG_MASSIVE 3
+///Soundbang strength for anything that cannot be stopped unless you're stacked on multiple effects and equipment to counter it (or are simply deaf)
+#define SOUNDBANG_OVERWHELMING 4
+
 #define HUMAN_FIRE_STACK_ICON_NUM	5
+
+#define GRAB_PIXEL_SHIFT_PASSIVE 5
+#define GRAB_PIXEL_SHIFT_AGGRESSIVE 10
 
 #define PULL_PRONE_SLOWDOWN 2
 #define HUMAN_CARRY_SLOWDOWN 0
 
 //Flags that control what things can spawn species (whitelist)
-//Badmin magic mirror
-#define MIRROR_BADMIN (1<<0)
-//Standard magic mirror (wizard)
-#define MIRROR_MAGIC  (1<<1)
-//Pride ruin mirror
-#define MIRROR_PRIDE  (1<<2)
-//Race swap wizard event
-#define RACE_SWAP     (1<<3)
-//xenobio black crossbreed
-#define SLIME_EXTRACT (1<<5)
 //Wabbacjack staff projectiles
-#define WABBAJACK     (1<<6)
+#define WABBAJACK     (1<<0)
+
+// Randomization keys for calling wabbajack with.
+// Note the contents of these keys are important, as they're displayed to the player
+// Ex: (You turn into a "monkey", You turn into a "xenomorph")
+#define WABBAJACK_HUMAN "humanoid"
+#define WABBAJACK_ANIMAL "animal"
 
 #define SLEEP_CHECK_DEATH(X) sleep(X); if(QDELETED(src) || stat == DEAD) return;
 
@@ -358,155 +384,62 @@
 #define DOING_INTERACTION_WITH_TARGET(user, target) (LAZYACCESS(user.do_afters, target))
 #define DOING_INTERACTION_WITH_TARGET_LIMIT(user, target, max_interaction_count) ((LAZYACCESS(user.do_afters, target) || 0) >= max_interaction_count)
 
+// recent examine defines
+/// How long it takes for an examined atom to be removed from recent_examines. Should be the max of the below time windows
+#define RECENT_EXAMINE_MAX_WINDOW (2 SECONDS)
+/// If you examine the same atom twice in this timeframe, we call examine_more() instead of examine()
+#define EXAMINE_MORE_WINDOW (1 SECONDS)
+/// If you yawn while someone nearby has examined you within this time frame, it will force them to yawn as well. Tradecraft!
+#define YAWN_PROPAGATION_EXAMINE_WINDOW (1.5 SECONDS)
+
 //defense intents
 #define INTENT_DODGE 1
 #define INTENT_PARRY 2
 
-//skin tones defines
-
-//HALF ORC SKIN TONES
-#define SKIN_COLOR_BLOOD_AXE "A84C4F" //Clay red
-#define SKIN_COLOR_GROONN "50715C" //Mint
-#define SKIN_COLOR_BLACK_HAMMER "1B2B21" //Dark green
-#define SKIN_COLOR_SHELLCREST "3C5166" //Deep blue
-#define SKIN_COLOR_SKULL_SEEKER "3D3725" //Pale green
-#define SKIN_COLOR_CRESCENT_FANG "8A8951" //Yellowish green
-#define SKIN_COLOR_MURKWALKER "716646" //Muddy green
-#define SKIN_COLOR_SHATTERHORN "D6D5E2" //Pale white
-#define SKIN_COLOR_SPIRITCRUSHER "9D4D62" //Pinkish-red
-
-//DWARF SKIN TONES
-#define SKIN_COLOR_PLATINUM "ffe0d1"//White - Pale
-#define SKIN_COLOR_AURUM "fcccb3" //White - Tan
-#define SKIN_COLOR_QUICKSILVER "edc6b3" //White - Tan
-#define SKIN_COLOR_BRASS "e2b9a3" //White 4
-#define SKIN_COLOR_IRON "d9a284" //Middle-eastern
-#define SKIN_COLOR_MALACHITE "c69b83" //Middle-eastern
-#define SKIN_COLOR_OBSIDIAN "3b2e27" //Black
-#define SKIN_COLOR_BRIMSTONE "271f1a" //Black 2
-#define SKIN_COLOR_CERARGYRITE "74708b" //Blue
-
-//DARK ELF SKIN TONES
-#define SKIN_COLOR_MAGGOT "9796a9" //Pale blue
-#define SKIN_COLOR_COCOON "897489" //Pale purple
-#define SKIN_COLOR_ASHEN "938f9c" //Pale grey
-#define SKIN_COLOR_SPIDER_VENOM "737373" //Deep grey
-#define SKIN_COLOR_JACKPOISON "6a616d" //Grey-purple
-#define SKIN_COLOR_HOMUNCULUS "5f5f70" //Grey-blue
-#define SKIN_COLOR_ARACHNID_ICHOR "2F2F38" //Black-blue
-#define SKIN_COLOR_GLOOMHAVEN "897489" //Pink
-
-//ELF SKIN TONES
-#define SKIN_COLOR_SNOW_ELF "fff0e9" //Pale as SHIT!
-#define SKIN_COLOR_PLAIN_ELF "fcccb3" //White 2
-#define SKIN_COLOR_MOUNTAIN_ELF "edc6b3" //White 3
-#define SKIN_COLOR_COASTAL_ELF "e2b9a3" //White 4
-#define SKIN_COLOR_WOOD_ELF "c9a893" //Mediterranean 1
-#define SKIN_COLOR_SEA_ELF "ba9882" //Mediterranean 2
-#define SKIN_COLOR_JUNGLE_ELF "ac8369" //Latin 2
-#define SKIN_COLOR_SAVANNAH_ELF "9c6f52" //Middle-east
-#define SKIN_COLOR_SAND_ELF "5d4c41" //Black 1
-#define SKIN_COLOR_CRIMSON_ELF "4e3729" //Black 2
-
-//HALF ELF SKIN TONES
-#define SKIN_COLOR_TIMBER_GRONN "ffe0d1" //Pale
-#define SKIN_COLOR_SOLAR_HUE "fcccb3" //White
-#define SKIN_COLOR_WALNUT_STINE "edc6b3" //White
-#define SKIN_COLOR_AMBER_STAINED "e2b9a3" //White
-#define SKIN_COLOR_REDWOOD_ROOTED "c9a893" //Mediterranean 1
-#define SKIN_COLOR_DRIFTED_WOOD "ba9882" //Mediterranean 2
-#define SKIN_COLOR_VINE_WRAPPED "ac8369" //Latin 2
-#define SKIN_COLOR_JOSHUA_ALIGNED "9c6f52" //Middle-east
-#define SKIN_COLOR_ARID_BIRTHED "5a4a41" //Black
-#define SKIN_COLOR_SAGE_BLOOMED "4e3729" //Black 2
-
-//HALF DROW SKIN TONES
-#define SKIN_COLOR_ZIZO_CURSED "fff0e9" //Pale as SHIT
-#define SKIN_COLOUR_PARASITE_TAINTED "a191a1" //Light purple
-#define SKIN_COLOR_MUSHROOM_MINDED "897489" //Mid purple
-#define SKIN_COLOR_CAVE_ATTUNED "5f5f70" // Dark purple
-#define SKIN_COLOR_FUNGUS_STAINED "897489" //Pink
-#define SKIN_COLOR_DEPTH_DEPARTED "5f5f70" //Grey-blue
-
-//HUMEN SKIN TONES
-#define SKIN_COLOR_ICECAP "fff0e9" //Pale as SHIT!!
-#define SKIN_COLOR_ARCTIC "ffe0d1" //White 1
-#define SKIN_COLOR_TUNDRA "fcccb3" //White 2
-#define SKIN_COLOR_CONTINENTAL "edc6b3" //White 3
-#define SKIN_COLOR_TEMPERATE "e2b9a3" //White 4
-#define SKIN_COLOR_COASTAL "d9a284" //Tan
-#define SKIN_COLOR_SUBTROPICAL "c9a893" //Mediterranean 1
-#define SKIN_COLOR_TROPICALDRY "ba9882" //Mediterranean 2
-#define SKIN_COLOR_TROPICALWET "ac8369" //Latin
-#define SKIN_COLOR_DESERT "9c6f52" //Middle-east
-#define SKIN_COLOR_CRIMSONLANDS "4e3729" //Black
-
-//LEGACY HUMEN SKIN TONES (DOES NOT FIT VANDERLIN LORE)
-#define SKIN_COLOR_GRENZELHOFT "fff0e9"
-#define SKIN_COLOR_HAMMERHOLD "ffe0d1"
-#define SKIN_COLOR_AVAR "fcccb3"
-#define SKIN_COLOR_ROCKHILL "edc6b3"
-#define SKIN_COLOR_OTAVA "e2b9a3"
-#define SKIN_COLOR_ETRUSCA "d9a284"
-#define SKIN_COLOR_GRONN "c9a893"
-#define SKIN_COLOR_GIZA "ba9882"
-#define SKIN_COLOR_SHALVISTINE "ac8369"
-#define SKIN_COLOR_LALVESTINE "9c6f52"
-#define SKIN_COLOR_NALEDI "4e3729"
-#define SKIN_COLOR_KAZENGUN "dbcca9"
-
-//AASIMAR SKIN TONES
-#define SKIN_COLOR_CORAL "ff96d6" //Pink
-#define SKIN_COLOR_SOAPSTONE "c7f9cc" //Seafoam green
-#define SKIN_COLOR_LIMESTONE "e6e4d8" //Tan
-#define SKIN_COLOR_SILVER "94B9C0" //Ice grey, at least that's what microsoft paint says
-#define SKIN_COLOR_COPPER "b87333" //Orange
-#define SKIN_COLOR_GOLD "d4af37" //Gold
-#define SKIN_COLOR_RUST "B71F1F" //Dark red
-#define SKIN_COLOR_ONYX "19132a" //Black
-#define SKIN_COLOR_LAPIS "26619C" //Deep blue
-#define SKIN_COLOR_BASALT "474a4c" //Dark grey
-#define SKIN_COLOR_MARBLE "E6E6E6" //White
-#define SKIN_COLOR_LARIMAR "a9ded1" //Cyan
-#define SKIN_COLOR_AMAZONITE "b6f1f2" //also Cyan
-#define SKIN_COLOR_ZINC "daeaeb" //Light aqua
-
-//TIEFLING SKIN TONES
-#define SKIN_COLOR_CRIMSON_LAND "cd2042" //Bright red
-#define SKIN_COLOR_ZANGUINE "862E3F" //Dark violet
-#define SKIN_COLOR_SUNSTAINED "99401B" //Dark orange
-#define SKIN_COLOR_SUNDERED "D25E31" //Orange
-#define SKIN_COLOR_ARCANA "702845" //Dark violet
-#define SKIN_COLOR_FLAYER "450e47" //Purple!
-#define SKIN_COLOR_ZARCONUM "BA6A92" //Pink!
-#define SKIN_COLOR_ABYSS "41577C" //Navy blue
-#define SKIN_COLOR_ASH "A0AFC9" //Pale blue
-#define SKIN_COLOR_CASTILLIAN	"cc5757" //Pale red
-#define SKIN_COLOR_ASTURIAS	"a23737" //Clay red
-#define SKIN_COLOR_VAQUERO	"a74a4a" //Earthly red
-#define SKIN_COLOR_ARLENNETH "9197C5" //Lavendar blue
-
-//KOBOLD SKIN TONES
-#define SKIN_COLOR_EMBERHIDE "8B3A2F"//White - Pale
-#define SKIN_COLOR_STONEPAW "6D6D6D" //White - Tan
-#define SKIN_COLOR_SUNSTREAK "b77614" //White - Tan
-#define SKIN_COLOR_MOONSHADE "C0C0C0" //Middle-eastern
-#define SKIN_COLOR_SANDSWEPT "fcccb3" //White - Tan
-
-//SPECIAL SKIN TONES
-#define SKIN_COLOR_ROT "878f79" //Sickly green
-
 /// Humans are slowed by the difference between bodytemp and BODYTEMP_COLD_DAMAGE_LIMIT divided by this
 #define COLD_SLOWDOWN_FACTOR				20
 
+//Lying angles, which way your head points
+#define LYING_ANGLE_EAST 90
+#define LYING_ANGLE_WEST 270
+
 /// Possible value of [/atom/movable/buckle_lying]. If set to a different (positive-or-zero) value than this, the buckling thing will force a lying angle on the buckled.
 #define NO_BUCKLE_LYING -1
+/// Possible value of [/atom/movable/buckle_dir]. If set to a different (positive-or-zero) value than this, the buckling thing will force a dir on the buckled.
+#define BUCKLE_MATCH_DIR -1
 
 /// Simple mob trait, indicating it may follow continuous move actions controlled by code instead of by user input.
 #define MOVES_ON_ITS_OWN (1<<0)
+/// Simple mob trait, can be fireman carried
+#define CAN_BE_FIREMANNED (1<<1)
+/// Blood volume or status has changed since the last [proc/update_blood_effects] call.
+/// Nowhere near guaranteed to happen only once per life tick, or at all.
+#define BLOOD_UPDATE_QUEUED (1<<4)
+/// This mob can have blood, cached value of [proc/can_have_blood]
+#define LIVING_CAN_HAVE_BLOOD (1<<5)
+
+/// Returns whether or not the given mob can succumb
+#define CAN_SUCCUMB(target) ((HAS_TRAIT(target, TRAIT_CRITICAL_CONDITION) || HAS_TRAIT(target, TRAIT_DEATHS_DOOR)) && !HAS_TRAIT(target, TRAIT_NODEATH))
 
 // Body position defines.
 /// Mob is standing up, usually associated with lying_angle value of 0.
 #define STANDING_UP 0
 /// Mob is lying down, usually associated with lying_angle values of 90 or 270.
 #define LYING_DOWN 1
+
+///How much a mob's sprite should be moved when they're lying down
+#define PIXEL_Y_OFFSET_LYING -6
+
+/// If reading is required to perform action (can't read a book if you are illiterate)
+#define NEED_LITERACY (1<<0)
+/// If lighting must be present to perform action (can't heal someone in the dark)
+#define NEED_LIGHT (1<<1)
+/// If other mobs (monkeys, aliens, etc) can perform action (can't use computers if you are a monkey)
+#define NEED_DEXTERITY (1<<2)
+/// If telekinesis is forbidden to perform action from a distance (ex. canisters are blacklisted from telekinesis manipulation)
+#define FORBID_TELEKINESIS_REACH (1<<3)
+/// If resting on the floor is allowed to perform action
+#define ALLOW_RESTING (1<<4)
+
+/// In dynamic human icon gen we don't replace the held item.
+#define NO_REPLACE 0

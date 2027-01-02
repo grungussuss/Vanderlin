@@ -21,25 +21,25 @@
 	src.holder = null
 	return ..()
 
-/datum/lock/proc/toggle(mob/user, silent = FALSE)
+/datum/lock/proc/toggle(mob/user, obj/item, silent = FALSE)
 	if(!silent && user)
 		silent = user?.m_intent == MOVE_INTENT_SNEAK
 	if(locked)
-		unlock(user, silent)
+		unlock(user, item, silent)
 	else
-		lock(user, silent)
+		lock(user, item, silent)
 
-/datum/lock/proc/lock(user, silent = FALSE)
+/datum/lock/proc/lock(user, obj/item, silent = FALSE)
 	tampered = FALSE
 	locked = TRUE
 	if(user)
-		holder?.on_lock(user, silent)
+		holder?.on_lock(user, item, silent)
 
-/datum/lock/proc/unlock(user, silent = FALSE)
+/datum/lock/proc/unlock(user, obj/item, silent = FALSE)
 	tampered = FALSE
 	locked = FALSE
 	if(user)
-		holder?.on_unlock(user, silent)
+		holder?.on_unlock(user, item, silent)
 
 /// A keylock
 /datum/lock/key
@@ -51,7 +51,7 @@
 
 	///// Lockpicking
 	/// Difficulty of the lock, smaller is harder
-	var/difficulty = 5
+	var/difficulty = LOCK_NOVICE
 	/// Picks able to be used
 	var/list/lockpicks = list(/obj/item/lockpick)
 	/// Wedges able to be used
@@ -65,58 +65,69 @@
 	. = ..()
 	if(lockids && islist(lockids))
 		lockid_list = lockids
-	RegisterSignal(src.holder, COMSIG_PARENT_EXAMINE, PROC_REF(examine))
-	RegisterSignal(src.holder, COMSIG_PARENT_ATTACKBY, PROC_REF(attack_by))
+	RegisterSignal(holder, COMSIG_ATOM_EXAMINE, PROC_REF(examine))
+	RegisterSignal(holder, COMSIG_ATOM_ITEM_INTERACTION, PROC_REF(key_act_left))
 	if(requires_turning)
-		RegisterSignal(src.holder, COMSIG_ATOM_ATTACK_RIGHT, PROC_REF(attack_right))
+		RegisterSignal(holder, COMSIG_ATOM_ITEM_INTERACTION_SECONDARY, PROC_REF(key_act_right))
 
-/datum/lock/key/Destroy()
-	UnregisterSignal(src.holder, list(COMSIG_PARENT_ATTACKBY, COMSIG_PARENT_EXAMINE))
+/datum/lock/key/Destroy(force)
+	UnregisterSignal(holder, list(COMSIG_ATOM_ITEM_INTERACTION, COMSIG_ATOM_EXAMINE))
 	if(requires_turning)
-		UnregisterSignal(src.holder, COMSIG_ATOM_ATTACK_RIGHT)
+		UnregisterSignal(holder, COMSIG_ATOM_ITEM_INTERACTION_SECONDARY)
 	return ..()
 
 /datum/lock/key/proc/examine(obj/source, mob/user, list/examine_list)
 	SIGNAL_HANDLER
+
 	if(tampered)
 		examine_list += span_notice("[source] has been tampered with.")
 
-/datum/lock/key/proc/attack_by(obj/source, obj/item/I, mob/living/user)
+/datum/lock/key/proc/key_act_left(obj/source, mob/living/user, obj/item/tool, list/modifiers)
 	SIGNAL_HANDLER
-	return attack_wrap(source, I, user)
 
-/datum/lock/key/proc/attack_right(obj/source, mob/living/user)
+	if(user.cmode)
+		return NONE
+
+	return interact_wrap(source, user, tool, modifiers)
+
+/datum/lock/key/proc/key_act_right(obj/source, mob/living/user, obj/item/tool, list/modifiers)
 	SIGNAL_HANDLER
-	var/obj/item/I = user.get_active_held_item()
-	if(QDELETED(I))
-		return FALSE
-	return attack_wrap(source, I, user, FALSE)
 
-/datum/lock/key/proc/attack_wrap(obj/source, obj/item/I, mob/living/user, is_left = TRUE)
-	if(I.has_access() && source.pre_lock_interact(user))
-		try_toggle(I, user, is_left)
-		return TRUE
-	if(is_type_in_list(I, lockpicks))
-		if(source.pre_lock_interact(user) && user.try_pick(source, I, lockpicks, wedges, difficulty))
-			return TRUE
+	if(user.cmode)
+		return NONE
 
-/// Try to toggle the lock with I
-/datum/lock/key/proc/try_toggle(obj/item/I, mob/user, is_left)
+	return interact_wrap(source, user, tool, modifiers)
+
+/datum/lock/key/proc/interact_wrap(obj/source, mob/living/user, obj/item/tool, list/modifiers)
+	var/is_right = text2num(LAZYACCESS(modifiers, RIGHT_CLICK))
+	if(tool.can_lock_interact() && source.pre_lock_interact(user))
+		try_toggle(user, tool, is_right)
+		return ITEM_INTERACT_SUCCESS
+
+	if(is_type_in_list(tool, lockpicks))
+		if(source.pre_lock_interact(user) && user.try_pick(source, tool, lockpicks, wedges, difficulty))
+			return ITEM_INTERACT_SUCCESS
+
+/// Try to toggle the lock with a tool
+/datum/lock/key/proc/try_toggle(mob/living/user, obj/item/tool, is_right)
 	var/silent = user?.m_intent == MOVE_INTENT_SNEAK
-	if(!check_access(I))
+
+	if(!check_access(tool))
 		holder?.lock_failed(user, silent)
 		return
+
 	if(requires_turning)
-		if(locked && !is_left)
+		if(locked && is_right)
 			holder?.lock_failed(user, silent, "It won't turn this way, try turning it to the left.")
 			return
-		if(!locked && is_left)
+		if(!locked && !is_right)
 			holder?.lock_failed(user, silent, "It won't turn this way, try turning it to the right.")
 			return
-	toggle(user, silent)
+
+	toggle(user, tool, silent)
 
 /datum/lock/key/proc/set_pick_difficulty(difficulty)
-	src.difficulty = CLAMP(difficulty, 1, 6)
+	src.difficulty = CLAMP(difficulty, LOCK_LEGENDARY, LOCK_BASIC)
 
 /datum/lock/key/proc/get_string_difficulty()
 	switch(difficulty)
@@ -145,7 +156,7 @@
 		return FALSE
 	if(master_unlockable && (ACCESS_LORD in access_list))
 		return TRUE
-	for(var/id as anything in lockid_list)
+	for(var/id in lockid_list)
 		if(id in access_list)
 			return TRUE
 	return FALSE

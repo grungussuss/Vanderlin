@@ -15,14 +15,14 @@
 	set_movement_target(turf_to_break)
 	RegisterSignal(turf_to_break, COMSIG_CANCEL_TURF_BREAK, PROC_REF(stop_work))
 
-/datum/work_order/break_turf/Destroy(force, ...)
+/datum/work_order/break_turf/Destroy(force)
 	. = ..()
 	if(breaking_turf)
 		UnregisterSignal(breaking_turf, COMSIG_CANCEL_TURF_BREAK)
 
 /datum/work_order/break_turf/finish_work()
 	if(isclosedturf(breaking_turf))
-		breaking_turf.turf_destruction("blunt")
+		breaking_turf.atom_destruction("blunt")
 	else
 		for(var/obj/structure/structure as anything in breaking_turf.contents)
 			if(is_type_in_list(structure, GLOB.breakable_types))
@@ -30,7 +30,7 @@
 	breaking_turf = null
 	. = ..()
 
-/datum/work_order/break_turf/stop_work()
+/datum/work_order/break_turf/stop_work(reason = "unknown")
 	. = ..()
 	if(on_failure_datum)
 		on_failure_datum.needed_broken_turfs |= breaking_turf

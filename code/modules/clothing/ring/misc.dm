@@ -4,8 +4,12 @@
 	icon_state = "ring_s"
 	sellprice = 33
 
+/obj/item/clothing/ring/silver/Initialize(mapload)
+	. = ..()
+	enchant(/datum/enchantment/on_hit/silver)
+
 /obj/item/clothing/ring/silver/makers_guild
-	name = "Makers ring"
+	name = "makers' ring"
 	desc = "The wearer is a proud member of the Makers' guild."
 	icon_state = "guild_mason"
 	sellprice = 0
@@ -81,6 +85,46 @@
 	icon_state = "g_ring_ruby"
 	sellprice = 255
 
+/obj/item/clothing/ring/jade
+	name = "joapstone ring"
+	icon_state = "ring_jade"
+	sellprice = 60
+
+/obj/item/clothing/ring/coral
+	name = "aoetal ring"
+	icon_state = "ring_coral"
+	sellprice = 70
+
+/obj/item/clothing/ring/onyxa
+	name = "onyxa ring"
+	icon_state = "ring_onyxa"
+	sellprice = 40
+
+/obj/item/clothing/ring/shell
+	name = "shell ring"
+	icon_state = "ring_shell"
+	sellprice = 20
+
+/obj/item/clothing/ring/amber
+	name = "petriamber ring"
+	icon_state = "ring_amber"
+	sellprice = 20
+
+/obj/item/clothing/ring/turq
+	name = "ceruleabaster ring"
+	icon_state = "ring_turq"
+	sellprice = 85
+
+/obj/item/clothing/ring/rose
+	name = "rosellusk ring"
+	icon_state = "ring_rose"
+	sellprice = 25
+
+/obj/item/clothing/ring/opal
+	name = "opaloise ring"
+	icon_state = "ring_opal"
+	sellprice = 90
+
 /obj/item/clothing/ring/active
 	var/active = FALSE
 	desc = "Unfortunately, like most magic rings, it must be used sparingly. (Right-click me to activate)"
@@ -88,29 +132,34 @@
 	var/cdtime
 	var/activetime
 	var/activate_sound
+	abstract_type = /obj/item/clothing/ring/active
 
-/obj/item/clothing/ring/active/attack_right(mob/user)
-	if(loc != user)
+/obj/item/clothing/ring/active/attack_hand_secondary(mob/user, list/modifiers)
+	. = ..()
+	if(. == SECONDARY_ATTACK_CANCEL_ATTACK_CHAIN)
 		return
+	if(loc != user)
+		return SECONDARY_ATTACK_CANCEL_ATTACK_CHAIN
 	if(cooldowny)
 		if(world.time < cooldowny + cdtime)
 			to_chat(user, "<span class='warning'>Nothing happens.</span>")
-			return
+			return SECONDARY_ATTACK_CANCEL_ATTACK_CHAIN
 	user.visible_message("<span class='warning'>[user] twists the [src]!</span>")
 	if(activate_sound)
-		playsound(user, activate_sound, 100, FALSE, -1)
+		playsound(user, activate_sound, 50, FALSE, -1)
 	cooldowny = world.time
 	addtimer(CALLBACK(src, PROC_REF(demagicify)), activetime)
 	active = TRUE
-	update_icon()
+	update_appearance(UPDATE_ICON_STATE)
 	activate(user)
+	return SECONDARY_ATTACK_CANCEL_ATTACK_CHAIN
 
 /obj/item/clothing/ring/active/proc/activate(mob/user)
 	user.update_inv_ring()
 
 /obj/item/clothing/ring/active/proc/demagicify()
 	active = FALSE
-	update_icon()
+	update_appearance(UPDATE_ICON_STATE)
 	if(ismob(loc))
 		var/mob/user = loc
 		user.visible_message("<span class='warning'>The ring settles down.</span>")
@@ -124,9 +173,11 @@
 	cdtime = 10 MINUTES
 	activetime = 30 SECONDS
 	sellprice = 100
+	pickpocket_difficulty = SKILL_RANK_EXPERT
+	misc_flags = CRAFTING_TEST_EXCLUDE
 
-/obj/item/clothing/ring/active/nomag/update_icon()
-	..()
+/obj/item/clothing/ring/active/nomag/update_icon_state()
+	. = ..()
 	if(active)
 		icon_state = "rubyactive"
 	else
@@ -134,19 +185,24 @@
 
 /obj/item/clothing/ring/active/nomag/activate(mob/user)
 	. = ..()
-	AddComponent(/datum/component/anti_magic, TRUE, FALSE, FALSE, ITEM_SLOT_RING, INFINITY, FALSE)
+	AddComponent(/datum/component/anti_magic, MAGIC_RESISTANCE|MAGIC_RESISTANCE_MIND, INFINITY, ITEM_SLOT_RING)
 
 /obj/item/clothing/ring/active/nomag/demagicify()
 	. = ..()
-	var/datum/component/magcom = GetComponent(/datum/component/anti_magic)
-	if(magcom)
-		magcom.RemoveComponent()
+	qdel(GetComponent(/datum/component/anti_magic))
+
+/obj/item/clothing/ring/active/nomag/get_mechanics_examine(mob/user)
+	. = ..()
+	. += span_info("Right click to activate the ring's ward, which provides temporary invulnerability against all direct magical attacks for thirty seconds.")
+	. += span_info("Wearers with unholy ailments are also rendered invulnerable to being sundered by silver weaponry, for the ward's duration.")
+	. += span_info("Once the ring's ward is exhausted, it'll require ten minutes to recharge enough power for another activation.")
 
 // ................... Ring of Protection ....................... (rare treasure, not for purchase)
 /obj/item/clothing/ring/gold/protection
 	name = "ring of protection"
-	desc = "Old ring, inscribed with arcane words. Once held magical powers, perhaps it does still?"
+	desc = "Old ring, inscribed with arcyne words. Once held magical powers, perhaps it does still?"
 	icon_state = "ring_protection"
+	misc_flags = CRAFTING_TEST_EXCLUDE
 	var/antileechy
 	var/antimagika	// will cause bugs if equipped roundstart to wizards
 	var/antishocky
@@ -166,15 +222,15 @@
 /obj/item/clothing/ring/gold/protection/equipped(mob/user, slot)
 	. = ..()
 	if(antileechy)
-		if (slot == SLOT_RING && istype(user))
+		if ((slot & ITEM_SLOT_RING) && istype(user))
 			RegisterSignal(user, COMSIG_MOB_UNEQUIPPED_ITEM, PROC_REF(item_removed))
 			ADD_TRAIT(user, TRAIT_LEECHIMMUNE,"[REF(src)]")
 	if(antimagika)
-		if (slot == SLOT_RING && istype(user))
+		if ((slot & ITEM_SLOT_RING) && istype(user))
 			RegisterSignal(user, COMSIG_MOB_UNEQUIPPED_ITEM, PROC_REF(item_removed))
 			ADD_TRAIT(user, TRAIT_ANTIMAGIC,"[REF(src)]")
 	if(antishocky)
-		if (slot == SLOT_RING && istype(user))
+		if ((slot & ITEM_SLOT_RING) && istype(user))
 			RegisterSignal(user, COMSIG_MOB_UNEQUIPPED_ITEM, PROC_REF(item_removed))
 			ADD_TRAIT(user, TRAIT_SHOCKIMMUNE,"[REF(src)]")
 
@@ -189,13 +245,14 @@
 
 /obj/item/clothing/ring/gold/ravox
 	name = "ring of ravox"
-	desc = "Old ring, inscribed with arcane words. Just being near it imbues you with otherworldly strength."
+	desc = "Old ring, inscribed with arcyne words. Just being near it imbues you with otherworldly strength."
 	icon_state = "ring_ravox"
+	misc_flags = CRAFTING_TEST_EXCLUDE
 
 /obj/item/clothing/ring/gold/ravox/equipped(mob/living/user, slot)
 	. = ..()
 	if(user.mind)
-		if(slot == SLOT_RING && istype(user))
+		if((slot & ITEM_SLOT_RING) && istype(user))
 			RegisterSignal(user, COMSIG_MOB_UNEQUIPPED_ITEM, PROC_REF(item_removed))
 			user.apply_status_effect(/datum/status_effect/buff/ravox)
 
@@ -209,12 +266,13 @@
 /obj/item/clothing/ring/silver/calm
 	name = "soothing ring"
 	desc = "A lightweight ring that feels entirely weightless, and easing to your mind as you place it upon a finger."
-	icon_state = "ring_calm"
+	icon_state = "s_newring_quartz"
+	misc_flags = CRAFTING_TEST_EXCLUDE
 
 /obj/item/clothing/ring/silver/calm/equipped(mob/living/user, slot)
 	. = ..()
 	if(user.mind)
-		if (slot == SLOT_RING && istype(user))
+		if ((slot & ITEM_SLOT_RING) && istype(user))
 			RegisterSignal(user, COMSIG_MOB_UNEQUIPPED_ITEM, PROC_REF(item_removed))
 			user.apply_status_effect(/datum/status_effect/buff/calm)
 
@@ -227,13 +285,14 @@
 
 /obj/item/clothing/ring/silver/noc
 	name = "ring of noc"
-	desc = "Old ring, inscribed with arcane words. Just being near it imbues you with otherworldly knowledge."
+	desc = "Old ring, inscribed with arcyne words. Just being near it imbues you with otherworldly knowledge."
 	icon_state = "ring_sapphire"
+	misc_flags = CRAFTING_TEST_EXCLUDE
 
 /obj/item/clothing/ring/silver/noc/equipped(mob/living/user, slot)
 	. = ..()
 	if(user.mind)
-		if (slot == SLOT_RING && istype(user))
+		if (slot & ITEM_SLOT_RING && istype(user))
 			RegisterSignal(user, COMSIG_MOB_UNEQUIPPED_ITEM, PROC_REF(item_removed))
 			user.apply_status_effect(/datum/status_effect/buff/noc)
 
@@ -244,126 +303,241 @@
 	UnregisterSignal(wearer, COMSIG_MOB_UNEQUIPPED_ITEM)
 	wearer.remove_status_effect(/datum/status_effect/buff/noc)
 
+/obj/item/clothing/ring/signet
+	name = "Signet Ring"
+	name = "signet ring"
+	icon_state = "signet"
+	icon_state = "signet"
+	desc = "A large golden ring engraved with the Symbol of Psydon."
+	desc = "A large golden signet ring engraved with the Symbol of Psydon."
+	sellprice = 135
+	sellprice = 135
+	var/tallowed = FALSE
+	var/tallow_color = "red"
 
-// ................... Ring of Burden ....................... (Gaffer's ring, there should only be one of these at one time)
+/obj/item/clothing/ring/signet/silver
+	name = "silver signet ring"
+	examine_name = "silver ring"
+	icon_state = "signet_silver"
+	desc = "A ring of blessed silver, bearing the Archbishop's symbol. By dipping it in melted redtallow, it can seal writs of religious importance."
+	sellprice = 90
 
-/obj/item/clothing/ring/gold/burden
-	name = "ring of burden"
-	icon_state = "ring_protection" //N/A change this to a real sprite after its made
-	sellprice = 0
-
-/obj/item/clothing/ring/gold/burden/Initialize()
+/obj/item/clothing/ring/signet/silver/Initialize(mapload)
 	. = ..()
-	ADD_TRAIT(src, TRAIT_NODROP, type)
+	enchant(/datum/enchantment/on_hit/silver)
 
-/obj/item/clothing/ring/gold/burden/examine(mob/user)
+/obj/item/clothing/ring/signet/attack_hand_secondary(mob/user, list/modifiers)
 	. = ..()
-	if(HAS_TRAIT(user, TRAIT_BURDEN))
-		. += "An ancient ring made of pyrite amalgam, an engraved quote is hidden in the inner bridge; \"Heavy is the head that bows\""
-		user.add_stress(/datum/stressevent/ring_madness)
+	if(tallowed)
+		if(tgui_alert(user, "SCRAPE THE TALLOW OFF?", "SIGNET RING", list("Yes", "No")) != "NO")
+			tallowed = FALSE
+			update_appearance(UPDATE_ICON_STATE)
+
+/obj/item/clothing/ring/signet/update_icon_state()
+	. = ..()
+	if(tallowed)
+		icon_state = "[initial(icon_state)]_[tallow_color]_stamp"
 	else
-		. += "A very old golden ring appointing its wearer as the Mercenary guild master, its strangely missing the crown for the centre stone"
+		icon_state = initial(icon_state)
 
-/obj/item/clothing/ring/gold/burden/attack_hand(mob/user)
-	if(is_gaffer_assistant_job(user.mind?.assigned_role))
-		to_chat(user, span_danger("It is not mine to have..."))
-		return
+/obj/item/clothing/ring/signet/get_mechanics_examine(mob/user)
 	. = ..()
-	if(!user.mind)
-		return
+	. += span_info("Certain letters can be folded and stamped with the ring, which proves minor financial benefits.")
+	. += span_info("Pressed upon a quest scroll by a Steward, Clerk, or Grand Duke, the ring stamps it LEVY EXEMPT - waiving the Crown's Contract Levy on its reward.")
 
-	if(HAS_TRAIT(user, TRAIT_BURDEN))
-		return TRUE
 
-	var/gaffed = alert(user, "Will you bear the burden? (Be the next Gaffer)", "YOUR DESTINY", "Yes", "No")
-	var/gaffed_time = world.time
+// ................... The Feldsher's ring .......................
 
-	if((gaffed == "No" || world.time > gaffed_time + 5 SECONDS) && user.is_holding(src))
-		user.dropItemToGround(src, force = TRUE)
-		to_chat(user, span_danger("With great effort, the ring slides off your palm to the floor below"))
-		return
+/obj/item/clothing/ring/feldsher_ring
+	name = "feldsher's ring"
+	icon_state = "ring_feldsher"
+	desc = "A hallowed copper ring, ritualistically forged by Pestran clergymen upon the graduation of a feldsher. \
+	\n This ring is proof of Pestra's blessing, in turn allowing the feldsher to extract and manipulate Lux so long as they follow Her teachings"
+	pickpocket_difficulty = SKILL_RANK_EXPERT
 
-	if((gaffed == "Yes") && user.is_holding(src))
-		ADD_TRAIT(user, TRAIT_BURDEN, type)
-		user.equip_to_slot_if_possible(src, SLOT_RING, FALSE, FALSE, TRUE, TRUE)
-		to_chat(user, span_danger("A constricting weight grows around your neck as you adorn the ring"))
-		return TRUE
+// ................... The Apothecary's ring .......................
 
+/obj/item/clothing/ring/apothecary_ring
+	name = "apothecary's ring"
+	icon_state = "ring_apothecary"
+	desc = "" // the description is handled upon examine.
+	pickpocket_difficulty = SKILL_RANK_EXPERT
+
+/obj/item/clothing/ring/apothecary_ring/examine(mob/user)
+	. = ..()
+	if(is_apothecary_job(user.mind.assigned_role))
+		. += span_info("A hefty bloody made out of thaumic iron, proof of my successful graduation. \
+		It doesn't get any easier to wear with time, but at least it proves I'm a confirmed alchemist \
+		and can legally manipulate lux, so long as I follow Pestra's teachings.")
 	else
+		. += "An uncomfortably heavy ring of thaumic iron. Specifically made for apothecaries upon graduation. \n \
+		This gives them the right to both extract and manipulate lux, so long as they follow Pestra's teachings."
+
+// ................... The Court Agent's ring .......................
+
+/obj/item/clothing/ring/courtagent_ring
+	name = "Finger's Crown"
+	icon_state = "ring_s_agent"
+	desc = "A silver signet ring, engraved with the sigil of the Hand and enchanted with magicks that make it impossible to steal when worn on the finger. \
+	\nThis ring is proof that its barer is under the personal employment of the Hand. A Crown for one's Finger."
+	examine_name = /obj/item/clothing/ring/silver::name
+	base_icon_state = "ring_s"
+	abstract_type = /obj/item/clothing/ring/courtagent_ring
+	examine_highlight_type = /datum/examine_highlight/royal_court/court_agent
+	var/metal_adjective = "silver"
+	var/mob/living/carbon/user_mob
+	COOLDOWN_DECLARE(transmit_cooldown)
+	var/transmit_cooldown_duration = 30 SECONDS
+	var/hand_ring = FALSE
+
+/obj/item/clothing/ring/courtagent_ring/silver/Initialize()
+	. = ..()
+	enchant(/datum/enchantment/on_hit/silver)
+
+/obj/item/clothing/ring/courtagent_ring/silver/hand
+	hand_ring = TRUE
+
+/obj/item/clothing/ring/courtagent_ring/Initialize()
+	. = ..()
+	enchant(/datum/enchantment/anti_theft)
+	desc = "A [metal_adjective] signet ring, engraved with the sigil of the Hand."
+	if(!hand_ring)
+		desc += " \nThis ring is proof that its barer is under the personal employment of the Hand. A Crown for one's Finger."
+	else
+		name = "Hand's Signet Ring"
+
+/obj/item/clothing/ring/courtagent_ring/get_examine_icon(mob/user)
+	if(isobserver(user) || HAS_TRAIT(user, TRAIT_COURTAGENT) || get_dist(user, src) < 1)
+		return ..()
+	return ma2html(mutable_appearance(icon, base_icon_state), user)
+
+/obj/item/clothing/ring/courtagent_ring/get_mechanics_examine(mob/user)
+	. = ..()
+	if(HAS_MIND_TRAIT(user, TRAIT_KNOWCOURTAGENTS))
+		. += span_info("You can send messages to other agents by middle-clicking the ring while it is worn. The cooldown is [transmit_cooldown_duration / 10]s, and is halved when using direct communication.")
+
+/obj/item/clothing/ring/courtagent_ring/equipped(mob/living/carbon/user, slot)
+	. = ..()
+	if(!ishuman(user) || !HAS_MIND_TRAIT(user, TRAIT_KNOWCOURTAGENTS))
+		return
+	if(slot & ITEM_SLOT_RING)
+		user_mob = user
+		GLOB.agent_rings += src
+	else
+		user_mob = null
+		GLOB.agent_rings -= src
+
+/obj/item/clothing/ring/courtagent_ring/dropped(mob/user)
+	. = ..()
+	user_mob = null
+	GLOB.agent_rings -= src
+
+/obj/item/clothing/ring/courtagent_ring/Destroy()
+	. = ..()
+	user_mob = null
+	GLOB.agent_rings -= src
+
+/obj/item/clothing/ring/courtagent_ring/MiddleClick(mob/living/carbon/user, list/modifiers)
+	if(.)
+		return
+	if(!isliving(user) || !HAS_MIND_TRAIT(user, TRAIT_KNOWCOURTAGENTS))
 		return
 
-/obj/item/clothing/ring/gold/burden/on_mob_death(mob/living/user)
-	. = ..()
-	if(user.ckey)
-		addtimer(CALLBACK(src, PROC_REF(on_mob_death),user), 5 MINUTES)
-		return
-	user.dropItemToGround(src, force = TRUE)
-
-/obj/item/clothing/ring/gold/burden/dropped(mob/user, slot)
-	. = ..()
-	addtimer(CALLBACK(src, PROC_REF(on_ring_drop),user), 5 MINUTES)
-	REMOVE_TRAIT (user, TRAIT_BURDEN, type)
-	addtimer(CALLBACK(src, PROC_REF(psstt)), rand(10,20) SECONDS)
-
-/obj/item/clothing/ring/gold/burden/proc/psstt()
-	if(!ismob(loc))
-		playsound(src, 'sound/vo/psst.ogg', 50)
-		addtimer(CALLBACK(src, PROC_REF(psstt)), rand(10,20) SECONDS)
-
-/obj/item/clothing/ring/gold/burden/proc/on_ring_drop(mob/user, slot)
-	if(ismob(loc))
-		return
-	visible_message(span_warning("[src] begins to twitch and shake violently, before crumbling into ash"))
-	new /obj/item/ash(loc)
-	qdel(src)
-
-/obj/item/clothing/ring/gold/burden/equipped(mob/user, slot)
-	. = ..()
-	if(slot == SLOT_RING && istype(user)) //this will hopefully be a natural HEADEATER tutorial when HEADEATER is a proper thing
-		//say("good choice") as much as I love the aesthetic of the ring speech bubble being in the inventory screen, cant make it whisper like this
-		var/message = pick("New...bearer...",
-			"The...Guild...",
-			"Feed...it...",
-			"I...see...you...",
-			"Serve...me...")
-		message = span_danger(message)
-		to_chat(user, "The ring whispers, [message]")
+	if(HAS_ANY_OF_TRAITS(user, list(
+		TRAIT_KNOCKEDOUT,
+		TRAIT_IMMOBILIZED,
+		TRAIT_FLOORED,
+		TRAIT_HANDS_BLOCKED,
+		TRAIT_RESTRAINED,
+		TRAIT_INCAPACITATED,
+		TRAIT_MUTE,
+	)) || user.stat)
+		to_chat(user, span_warning("You cannot use your ring in this state!"))
 		return
 
-	to_chat(user, span_danger("The moment the [src] is in your grasp, it fuses with the skin of your palm, you can't let it go without choosing your destiny first."))
-
-/obj/item/clothing/ring/gold/burden/Destroy()
-	SEND_GLOBAL_SIGNAL(COMSIG_GAFFER_RING_DESTROYED, src)
-	. = ..()
-
-
-
-/obj/item/clothing/ring/dragon_ring
-	name = "Dragon Ring"
-	icon_state = "ring_g" // supposed to have it's own sprite but I'm lazy asf
-	desc = "Carrying the likeness of a dragon, this glorious ring hums with a subtle energy."
-	sellprice = 666
-	var/active_item
-
-/obj/item/clothing/ring/dragon_ring/equipped(mob/living/user, slot)
-	. = ..()
-	if(active_item)
+	if(src != user.get_item_by_slot(ITEM_SLOT_RING))
+		to_chat(user, span_warning("You cannot use the message function when not wearing the ring!"))
 		return
-	else if(slot == SLOT_RING)
-		active_item = TRUE
-		to_chat(user, span_notice("Here be dragons."))
-		user.change_stat("strength", 2)
-		user.change_stat("constitution", 2)
-		user.change_stat("endurance", 2)
-	return
+	/// Backup warning just in case it doesn't link, only happens if it is given in an outfit directly (sometimes).
+	if(!(src in GLOB.agent_rings))
+		to_chat(user, span_warning("[src] is not linked to other rings, take it off and try again!"))
+		return
+	if(!COOLDOWN_FINISHED(src, transmit_cooldown))
+		to_chat(user, span_warning("It is too soon to send another message! You need to wait [COOLDOWN_TIMELEFT(src, transmit_cooldown)/10]s!"))
+		return
+	if(!user.can_speak_vocal(null, TRUE))
+		to_chat(user, span_warning("You cannot communicate with your ring whilst unable to speak!"))
+		return
 
-/obj/item/clothing/ring/dragon_ring/dropped(mob/living/user)
-	..()
-	if(active_item)
-		to_chat(user, span_notice("Gone is thy hoard."))
-		user.change_stat("strength", -2)
-		user.change_stat("constitution", -2)
-		user.change_stat("endurance", -2)
-		active_item = FALSE
-	return
+	user.changeNext_move(CLICK_CD_MELEE)
+	if(!length(GLOB.agent_rings))
+		return
+	var/list/possible_targets = list()
+	for(var/obj/item/clothing/ring/courtagent_ring/ring as anything in GLOB.agent_rings)
+		if(ring.user_mob == user)
+			continue
+		possible_targets += ring.user_mob.real_name
 
+	if(!possible_targets.len)
+		to_chat(user, span_warning("There is no one to send a message to."))
+		return
+	possible_targets += "EVERYONE"
+
+	var/chosen_target = tgui_input_list(user, "Who do you wish to contact?", "Contact Target", possible_targets, timeout = 20 SECONDS)
+	if(!chosen_target)
+		return
+	var/message = tgui_input_text(user, "What do you want to say?", "Message to [chosen_target]", encode = FALSE, timeout = 60 SECONDS)
+	if(!message)
+		return
+
+	user.whisper(message)
+
+	log_game("COURT AGENT: [key_name(user)] sent a court-agent ring message. '[message]'")
+	if(chosen_target == "EVERYONE")
+		COOLDOWN_START(src, transmit_cooldown, transmit_cooldown_duration)
+		for(var/obj/item/clothing/ring/courtagent_ring/ring as anything in GLOB.agent_rings)
+			if(ring.user_mob == user)
+				continue
+			ring.receive_message(message, user, TRUE, hand_ring)
+		return
+
+	COOLDOWN_START(src, transmit_cooldown, transmit_cooldown_duration / 2)
+	for(var/obj/item/clothing/ring/courtagent_ring/ring as anything in GLOB.agent_rings)
+		if(ring.user_mob.real_name != chosen_target)
+			continue
+		ring.receive_message(message, user, FALSE, hand_ring)
+		return
+
+/obj/item/clothing/ring/courtagent_ring/proc/receive_message(message, mob/living/carbon/user, broadcast = TRUE, is_hand = FALSE)
+	if(!user_mob)
+		return
+	to_chat(user_mob, span_notice("[broadcast ? "Global" : "Direct"] [is_hand ? "Hand's Instruction" : "Agent Message"] received from [user.real_name]: '[span_blue(message)]'"))
+	user_mob.playsound_local(user_mob, 'sound/misc/mail.ogg', 100, FALSE, -1)
+	log_game("COURT AGENT: [key_name(user_mob)] received a court-agent ring message from [key_name(user)].")
+
+/obj/item/clothing/ring/courtagent_ring/gold
+	icon_state = "ring_g_agent"
+	examine_name = /obj/item/clothing/ring/gold::name
+	base_icon_state = "ring_g"
+	metal_adjective = "golden"
+
+/obj/item/clothing/ring/courtagent_ring/gold/hand
+	hand_ring = TRUE
+
+/obj/item/clothing/ring/courtagent_ring/blacksteel
+	icon_state = "ring_bs_agent"
+	examine_name = /obj/item/clothing/ring/blacksteel::name
+	base_icon_state = "ring_bs"
+	metal_adjective = "blacksteel"
+
+/obj/item/clothing/ring/courtagent_ring/blacksteel/hand
+	hand_ring = TRUE
+
+/obj/item/clothing/ring/courtagent_ring/bronze
+	icon_state = "ring_b_agent"
+	examine_name = /obj/item/clothing/ring/bronze::name
+	base_icon_state = "ring_b"
+	metal_adjective = "bronze"
+
+/obj/item/clothing/ring/courtagent_ring/bronze/hand
+	hand_ring = TRUE

@@ -1,7 +1,6 @@
 /*
  * Holds procs designed to change one type of value, into another.
  * Contains:
- *			hex2num & num2hex
  *			file2list
  *			angle2dir
  *			angle2text
@@ -9,41 +8,9 @@
  *			text2dir_extended & dir2text_short
  */
 
-//Returns the hex value of a decimal number
-//len == length of returned string
-//if len < 0 then the returned string will be as long as it needs to be to contain the data
-//Only supports positive numbers
-//if an invalid number is provided, it assumes num==0
-//Note, unlike previous versions, this one works from low to high <-- that way
-/proc/num2hex(num, len=2)
-	if(!isnum(num))
-		num = 0
-	num = round(abs(num))
-	. = ""
-	var/i=0
-	while(1)
-		if(len<=0)
-			if(!num)
-				break
-		else
-			if(i>=len)
-				break
-		var/remainder = num/16
-		num = round(remainder)
-		remainder = (remainder - num) * 16
-		switch(remainder)
-			if(9,8,7,6,5,4,3,2,1)
-				. = "[remainder]" + .
-			if(10,11,12,13,14,15)
-				. = ascii2text(remainder+87) + .
-			else
-				. = "0" + .
-		i++
-	return .
-
 //Splits the text of a file at seperator and returns them in a list.
 //returns an empty list if the file doesn't exist
-/world/proc/file2list(filename, seperator="\n", trim = TRUE)
+/proc/file2list(filename, seperator="\n", trim = TRUE)
 	if (trim)
 		return splittext(trim(file2text(filename)),seperator)
 	return splittext(file2text(filename),seperator)
@@ -67,8 +34,6 @@
 			return "northwest"
 		if(SOUTHWEST)
 			return "southwest"
-		else
-	return
 
 //Turns text into proper directions
 /proc/text2dir(direction)
@@ -89,8 +54,6 @@
 			return SOUTHEAST
 		if("SOUTHWEST")
 			return SOUTHWEST
-		else
-	return
 
 //Converts an angle (degrees) into an ss13 direction
 /proc/angle2dir(degree)
@@ -152,6 +115,28 @@
 //Returns the angle in english
 /proc/angle2text(degree)
 	return dir2text(angle2dir(degree))
+
+/// Returns a list(x, y), being the change in position required to step in the passed in direction
+/proc/dir2offset(dir)
+	switch(dir)
+		if(NORTH)
+			return list(0, 1)
+		if(SOUTH)
+			return list(0, -1)
+		if(EAST)
+			return list(1, 0)
+		if(WEST)
+			return list(-1, 0)
+		if(NORTHEAST)
+			return list(1, 1)
+		if(SOUTHEAST)
+			return list(1, -1)
+		if(NORTHWEST)
+			return list(-1, 1)
+		if(SOUTHWEST)
+			return list(-1, -1)
+		else
+			return list(0, 0)
 
 //Converts a blend_mode constant to one acceptable to icon.Blend()
 /proc/blendMode2iconMode(blend_mode)
@@ -270,54 +255,66 @@
 	return a
 
 //Turns a Body_parts_covered bitfield into a list of body zones.
-/proc/body_parts_covered2organ_names(bpc)
+/proc/cover_flags2body_zones(bpc)
 	var/list/covered_parts = list()
 
 	if(!bpc)
-		return 0
+		return covered_parts
 
 	if(bpc & HEAD)
 		covered_parts |= list(BODY_ZONE_HEAD)
+
 	if(bpc & NECK)
 		covered_parts |= list(BODY_ZONE_PRECISE_NECK)
+
 	if(bpc & MOUTH)
 		covered_parts |= list(BODY_ZONE_PRECISE_MOUTH)
+
 	if(bpc & EARS)
 		covered_parts |= list(BODY_ZONE_PRECISE_EARS)
+
 	if(bpc & NOSE)
 		covered_parts |= list(BODY_ZONE_PRECISE_NOSE)
+
 	if(bpc & HAIR)
 		covered_parts |= list(BODY_ZONE_PRECISE_SKULL)
 
 	if(bpc & LEFT_EYE)
 		covered_parts |= list(BODY_ZONE_PRECISE_L_EYE)
+
 	if(bpc & RIGHT_EYE)
 		covered_parts |= list(BODY_ZONE_PRECISE_R_EYE)
 
 	if(bpc & CHEST)
 		covered_parts |= list(BODY_ZONE_CHEST)
+
 	if(bpc & GROIN)
-		covered_parts |= list(BODY_ZONE_CHEST)
+		covered_parts |= list(BODY_ZONE_PRECISE_GROIN)
+
 	if(bpc & VITALS)
 		covered_parts |= list(BODY_ZONE_PRECISE_STOMACH)
 
 	if(bpc & ARM_LEFT)
 		covered_parts |= list(BODY_ZONE_L_ARM)
+
 	if(bpc & ARM_RIGHT)
 		covered_parts |= list(BODY_ZONE_R_ARM)
 
 	if(bpc & HAND_LEFT)
 		covered_parts |= list(BODY_ZONE_L_ARM)
+
 	if(bpc & HAND_RIGHT)
 		covered_parts |= list(BODY_ZONE_R_ARM)
 
 	if(bpc & LEG_LEFT)
 		covered_parts |= list(BODY_ZONE_L_LEG)
+
 	if(bpc & LEG_RIGHT)
 		covered_parts |= list(BODY_ZONE_R_LEG)
 
 	if(bpc & FOOT_LEFT)
 		covered_parts |= list(BODY_ZONE_L_LEG)
+
 	if(bpc & FOOT_RIGHT)
 		covered_parts |= list(BODY_ZONE_R_LEG)
 
@@ -325,22 +322,22 @@
 
 /proc/slot2body_zone(slot)
 	switch(slot)
-		if(SLOT_ARMOR, SLOT_BELT, SLOT_SHIRT, SLOT_CLOAK, SLOT_BACK_R, SLOT_BACK_L, SLOT_BELT_R, SLOT_BELT_L)
+		if(ITEM_SLOT_ARMOR, ITEM_SLOT_BELT, ITEM_SLOT_SHIRT, ITEM_SLOT_CLOAK, ITEM_SLOT_BACK_R, ITEM_SLOT_BACK_L, ITEM_SLOT_BELT_R, ITEM_SLOT_BELT_L)
 			return BODY_ZONE_CHEST
 
-		if(SLOT_GLOVES, SLOT_HANDS, SLOT_HANDCUFFED, SLOT_RING)
+		if(ITEM_SLOT_GLOVES, ITEM_SLOT_HANDS, ITEM_SLOT_HANDCUFFED, ITEM_SLOT_RING)
 			return pick(BODY_ZONE_PRECISE_L_HAND, BODY_ZONE_PRECISE_R_HAND)
 
-		if(SLOT_HEAD, SLOT_NECK)
+		if(ITEM_SLOT_HEAD, ITEM_SLOT_NECK)
 			return BODY_ZONE_HEAD
 
-		if(SLOT_WEAR_MASK, SLOT_MOUTH)
+		if(ITEM_SLOT_MASK, ITEM_SLOT_MOUTH)
 			return BODY_ZONE_PRECISE_MOUTH
 
-		if(SLOT_SHOES)
+		if(ITEM_SLOT_SHOES)
 			return pick(BODY_ZONE_PRECISE_R_FOOT, BODY_ZONE_PRECISE_L_FOOT)
 
-		if(SLOT_LEGCUFFED, SLOT_PANTS)
+		if(ITEM_SLOT_LEGCUFFED, ITEM_SLOT_PANTS)
 			return pick(BODY_ZONE_L_LEG, BODY_ZONE_R_LEG)
 
 //adapted from http://www.tannerhelland.com/4435/convert-temperature-rgb-algorithm-code/
@@ -469,7 +466,7 @@
 /proc/color_hex2color_matrix(string)
 	var/length = length(string)
 	if((length != 7 && length != 9) || length != length_char(string))
-		return color_matrix_identity()
+		return COLOR_MATRIX_IDENTITY
 	var/r = hex2num(copytext(string, 2, 4))/255
 	var/g = hex2num(copytext(string, 4, 6))/255
 	var/b = hex2num(copytext(string, 6, 8))/255
@@ -477,7 +474,7 @@
 	if(length == 9)
 		a = hex2num(copytext(string, 8, 10))/255
 	if(!isnum(r) || !isnum(g) || !isnum(b) || !isnum(a))
-		return color_matrix_identity()
+		return COLOR_MATRIX_IDENTITY
 	return list(r,0,0,0, 0,g,0,0, 0,0,b,0, 0,0,0,a, 0,0,0,0)
 
 //will drop all values not on the diagonal
@@ -520,19 +517,19 @@
 		if(/turf)
 			return "turf"
 		else //regex everything else (works for /proc too)
-			return lowertext(replacetext("[the_type]", "[type2parent(the_type)]/", ""))
+			return LOWER_TEXT(replacetext("[the_type]", "[type2parent(the_type)]/", ""))
 
 /// Return html to load a url.
 /// for use inside of browse() calls to html assets that might be loaded on a cdn.
 /proc/url2htmlloader(url)
 	return {"<html><head><meta http-equiv="refresh" content="0;URL='[url]'"/></head><body onLoad="parent.location='[url]'"></body></html>"}
 
-/proc/strtohex(str)
-	if(!istext(str)||!str)
-		return
-	var/r
-	var/c
-	for(var/i = 1 to length(str))
-		c= text2ascii(str,i)
-		r+= num2hex(c)
-	return r
+/proc/ac2string(path)
+	if(!path)
+		return "No Armor"
+	var/static/list/armor_map = list(
+		"Light Armor",
+		"Medium Armor",
+		"Heavy Armor",
+	)
+	return armor_map[path]

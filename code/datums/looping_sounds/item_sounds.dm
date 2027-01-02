@@ -1,11 +1,11 @@
 /datum/looping_sound/reverse_bear_trap
-	mid_sounds = list('sound/blank.ogg')
+	mid_sounds = list(null)
 	mid_length = 3.5
 	volume = 25
 
 
 /datum/looping_sound/reverse_bear_trap_beep
-	mid_sounds = list('sound/blank.ogg')
+	mid_sounds = list(null)
 	mid_length = 60
 	volume = 10
 
@@ -31,12 +31,21 @@
 	vary = TRUE
 	sound_group = /datum/sound_group/fire_loop
 
-/datum/looping_sound/boilloop
-	mid_sounds = list('sound/misc/boiling.ogg')
-	mid_length = 98
-	volume = 70
-	extra_range = 0
+/datum/looping_sound/boiling
+	mid_sounds = /datum/sound_effect/bubbles
+	mid_length = 3 SECONDS
+	volume = 30
+	falloff_exponent = SOUND_FALLOFF_EXPONENT / 2
 	vary = TRUE
+	extra_range = SHORT_RANGE_SOUND_EXTRARANGE
+
+/datum/looping_sound/frying
+	mid_sounds = 'sound/misc/frying.ogg'
+	mid_length = 3 SECONDS
+	volume = 50
+	falloff_exponent = SOUND_FALLOFF_EXPONENT / 2
+	vary = TRUE
+	extra_range = MEDIUM_RANGE_SOUND_EXTRARANGE
 
 /datum/looping_sound/streetlamp1
 	mid_sounds = list('sound/misc/loops/StLight1.ogg')
@@ -74,3 +83,15 @@
 	mid_length = 60
 	volume = 100
 	extra_range = -1
+
+/datum/looping_sound/blackmirror
+	mid_sounds = list('sound/items/blackmirror_amb.ogg')
+	mid_length = 30
+	volume = 100
+	extra_range = -3
+
+/datum/looping_sound/psydonmusicboxsound
+	mid_sounds = list('sound/magic/psydonmusicbox.ogg')
+	mid_length = 320
+	volume = 50
+	extra_range = 10

@@ -22,6 +22,8 @@
 
 /mob/dead/astral_projection/Destroy()
 	. = ..()
+	if(spirit?.current_projection == src)
+		spirit.current_projection = null
 	QDEL_NULL(beam)
 
 /mob/dead/astral_projection/ClickOn(atom/A, params)
@@ -34,7 +36,11 @@
 
 	var/list/modifiers = params2list(params)
 
-	if(modifiers["alt"] && !modifiers["right"])
+	if(modifiers[RIGHT_CLICK])
+		return_to_camera()
+		return
+
+	if(modifiers[ALT_CLICKED])
 
 		if(projection_source_is_containment || in_view_range(src, spirit.containment))
 			spirit.locomotion(A)
@@ -100,25 +106,19 @@
 	spirit.ckey = ckey
 	qdel(src)
 
-/mob/dead/astral_projection/proc/handle_projection_source()
-
-/mob/dead/astral_projection/RightClickOn(atom/A, params)
-	. = ..()
-	return_to_camera()
-
-/mob/dead/astral_projection/Hear(message, atom/movable/speaker, datum/language/message_language, raw_message, radio_freq, list/spans, message_mode)
+/mob/dead/astral_projection/Hear(message, atom/movable/speaker, datum/language/message_language, raw_message, radio_freq, list/spans, list/message_mods = list(), original_message)
 	. = ..()
 	if(!client)
 		return
 
 	// Create map text prior to modifying message for goonchat
-	create_chat_message(speaker, message_language, raw_message, spans, message_mode)
+	create_chat_message(speaker, message_language, raw_message, spans)
 	// Recompose message for AI hrefs, language incomprehension.
-	message = compose_message(speaker, message_language, raw_message, radio_freq, spans, message_mode)
+	message = compose_message(speaker, message_language, raw_message, radio_freq, spans, message_mods)
 	// voice muffling
 	if(isliving(speaker))
 		var/mob/living/living_speaker = speaker
-		if(living_speaker != src && living_speaker.client && src.can_hear()) //src.client already checked above
+		if(living_speaker != src && living_speaker.client && !HAS_TRAIT(src, TRAIT_DEAF)) //src.client already checked above
 			log_message("heard [key_name(living_speaker)] say: [raw_message]", LOG_SAY, "#0978b8", FALSE)
 	show_message(message, MSG_AUDIBLE)
 	return message

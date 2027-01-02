@@ -7,8 +7,32 @@
 	armor_penetration = 100
 	pass_flags = PASSTABLE | PASSGRILLE
 	flag = "magic"
-	var/explode_sound = list('sound/misc/explode/incendiary (1).ogg','sound/misc/explode/incendiary (2).ogg')
-	var/mob/living/carbon/human/sender
+
+	dam_falloff_factor = 0.5
+	suppress_effects_past_range = TRUE
+	max_range = 7
+
+	/// determines what type of antimagic can block the spell projectile
+	var/antimagic_flags = MAGIC_RESISTANCE
+	/// determines the drain cost on the antimagic item
+	var/antimagic_charge_cost = 1
+	/// Impact visual intensity. SPELL_IMPACT_NONE / SPELL_IMPACT_LOW / SPELL_IMPACT_MEDIUM / SPELL_IMPACT_HIGH
+	var/spell_impact_intensity = SPELL_IMPACT_LOW
+	/// Override color for the impact effect. If null, uses light_color.
+	var/spell_impact_color
+
+/obj/projectile/magic/prehit_pierce(mob/living/target)
+	. = ..()
+	if(istype(target) && target.can_block_magic(antimagic_flags, antimagic_charge_cost))
+		visible_message(span_warning("[src] fizzles on contact with [target]!"))
+		return PROJECTILE_DELETE_WITHOUT_HITTING
+
+
+/obj/projectile/magic/on_hit(atom/target, blocked = FALSE)
+	. = ..()
+	if(spell_impact_intensity > SPELL_IMPACT_NONE)
+		var/impact_color = spell_impact_color || light_color || "#FFFFFF"
+		new /obj/effect/temp_visual/spell_impact(get_turf(target), impact_color, spell_impact_intensity)
 
 /obj/projectile/magic/death
 	name = "bolt of death"
@@ -16,25 +40,20 @@
 
 /obj/projectile/magic/death/on_hit(target)
 	. = ..()
-	if(ismob(target))
-		var/mob/M = target
-		if(M.anti_magic_check())
-			M.visible_message("<span class='warning'>[src] vanishes on contact with [target]!</span>")
-			return BULLET_ACT_BLOCK
-		if(isliving(M))
-			var/mob/living/L = M
-			if(L.mob_biotypes & MOB_UNDEAD) //negative energy heals the undead
-				if(L.hellbound && L.stat == DEAD)
-					return BULLET_ACT_BLOCK
-				if(L.revive(full_heal = TRUE, admin_revive = TRUE))
-					L.grab_ghost(force = TRUE) // even suicides
-					to_chat(L, "<span class='notice'>I rise with a start, I'm undead!!!</span>")
-				else if(L.stat != DEAD)
-					to_chat(L, "<span class='notice'>I feel great!</span>")
-			else
-				L.death(0)
-		else
-			M.death(0)
+
+	if(isliving(target))
+		var/mob/living/victim = target
+		if(victim.mob_biotypes & MOB_UNDEAD) //negative energy heals the undead
+			if(victim.hellbound && victim.stat == DEAD)
+				return BULLET_ACT_BLOCK
+			if(victim.revive(ADMIN_HEAL_ALL & ~HEAL_REFRESH_ORGANS , force_grab_ghost = TRUE)) // This heals suicides
+				victim.grab_ghost(force = TRUE)
+				to_chat(victim, span_notice("I rise with a start, I'm undead!!!"))
+			else if(victim.stat != DEAD)
+				to_chat(victim, span_notice("I feel great!"))
+			return
+		// victim.investigate_log("has been killed by a bolt of death.", INVESTIGATE_DEATHS)
+		victim.death()
 
 /obj/projectile/magic/resurrection
 	name = "bolt of resurrection"
@@ -46,15 +65,12 @@
 /obj/projectile/magic/resurrection/on_hit(mob/living/carbon/target)
 	. = ..()
 	if(isliving(target))
-		if(target.anti_magic_check())
-			target.visible_message("<span class='warning'>[src] vanishes on contact with [target]!</span>")
-			return BULLET_ACT_BLOCK
 		if(target.mob_biotypes & MOB_UNDEAD) //positive energy harms the undead
 			target.death(0)
 		else
 			if(target.hellbound && target.stat == DEAD)
 				return BULLET_ACT_BLOCK
-			if(target.revive(full_heal = TRUE, admin_revive = TRUE))
+			if(target.revive(ADMIN_HEAL_ALL))
 				target.grab_ghost(force = TRUE) // even suicides
 				to_chat(target, "<span class='notice'>I rise with a start, you're alive!!!</span>")
 			else if(target.stat != DEAD)
@@ -71,11 +87,6 @@
 
 /obj/projectile/magic/teleport/on_hit(mob/target)
 	. = ..()
-	if(ismob(target))
-		var/mob/M = target
-		if(M.anti_magic_check())
-			M.visible_message("<span class='warning'>[src] fizzles on contact with [target]!</span>")
-			return BULLET_ACT_BLOCK
 	var/teleammount = 0
 	var/teleloc = target
 	if(!isturf(target))
@@ -97,11 +108,6 @@
 
 /obj/projectile/magic/safety/on_hit(atom/target)
 	. = ..()
-	if(ismob(target))
-		var/mob/M = target
-		if(M.anti_magic_check())
-			M.visible_message("<span class='warning'>[src] fizzles on contact with [target]!</span>")
-			return BULLET_ACT_BLOCK
 	if(isturf(target))
 		return BULLET_ACT_HIT
 
@@ -123,15 +129,6 @@
 	dismemberment = 50
 	nodamage = FALSE
 
-/obj/projectile/magic/spellblade/on_hit(target)
-	if(ismob(target))
-		var/mob/M = target
-		if(M.anti_magic_check())
-			M.visible_message("<span class='warning'>[src] vanishes on contact with [target]!</span>")
-			qdel(src)
-			return BULLET_ACT_BLOCK
-	. = ..()
-
 /obj/projectile/magic/arcane_barrage
 	name = "arcane bolt"
 	icon_state = "arcane_barrage"
@@ -140,98 +137,7 @@
 	nodamage = FALSE
 	armor_penetration = 0
 	flag = "magic"
-	hitsound = 'sound/blank.ogg'
-
-/obj/projectile/magic/arcane_barrage/on_hit(target)
-	if(ismob(target))
-		var/mob/M = target
-		if(M.anti_magic_check())
-			M.visible_message("<span class='warning'>[src] vanishes on contact with [target]!</span>")
-			qdel(src)
-			return BULLET_ACT_BLOCK
-	. = ..()
-
-
-/obj/projectile/magic/locker
-	name = "locker bolt"
-	icon_state = "locker"
-	nodamage = TRUE
-	flag = "magic"
-	var/weld = TRUE
-	var/created = FALSE //prevents creation of more then one locker if it has multiple hits
-	var/locker_suck = TRUE
-	var/obj/structure/closet/locker_temp_instance = /obj/structure/closet/decay
-
-/obj/projectile/magic/locker/Initialize()
-	. = ..()
-	locker_temp_instance = new(src)
-
-/obj/projectile/magic/locker/prehit(atom/A)
-	if(isliving(A) && locker_suck)
-		var/mob/living/M = A
-		if(M.anti_magic_check())
-			M.visible_message("<span class='warning'>[src] vanishes on contact with [A]!</span>")
-			qdel(src)
-			return
-		if(!locker_temp_instance.insertion_allowed(M))
-			return ..()
-		M.forceMove(src)
-		return FALSE
-	return ..()
-
-/obj/projectile/magic/locker/on_hit(target)
-	if(created)
-		return ..()
-	if(LAZYLEN(contents))
-		for(var/atom/movable/AM in contents)
-			locker_temp_instance.insert(AM)
-		locker_temp_instance.welded = weld
-		locker_temp_instance.update_icon()
-	created = TRUE
-	return ..()
-
-/obj/projectile/magic/locker/Destroy()
-	locker_suck = FALSE
-	for(var/atom/movable/AM in contents)
-		AM.forceMove(get_turf(src))
-	. = ..()
-
-/obj/structure/closet/decay
-	breakout_time = 600
-	icon_welded = null
-	var/magic_icon = "cursed"
-	var/weakened_icon = "decursed"
-	var/auto_destroy = TRUE
-
-/obj/structure/closet/decay/Initialize()
-	. = ..()
-	if(auto_destroy)
-		addtimer(CALLBACK(src, PROC_REF(bust_open)), 5 MINUTES)
-	addtimer(CALLBACK(src, PROC_REF(magicly_lock)), 5)
-
-/obj/structure/closet/decay/proc/magicly_lock()
-	if(!welded)
-		return
-	icon_state = magic_icon
-	update_icon()
-
-/obj/structure/closet/decay/proc/decay()
-	animate(src, alpha = 0, time = 30)
-	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(qdel), src), 30)
-
-/obj/structure/closet/decay/open(mob/living/user)
-	. = ..()
-	if(.)
-		if(icon_state == magic_icon) //check if we used the magic icon at all before giving it the lesser magic icon
-			unmagify()
-		else
-			addtimer(CALLBACK(src, PROC_REF(decay)), 15 SECONDS)
-
-/obj/structure/closet/decay/proc/unmagify()
-	icon_state = weakened_icon
-	update_icon()
-	addtimer(CALLBACK(src, PROC_REF(decay)), 15 SECONDS)
-	icon_welded = "welded"
+	hitsound = null
 
 /obj/projectile/magic/flying
 	name = "bolt of flying"
@@ -241,9 +147,6 @@
 	. = ..()
 	if(isliving(target))
 		var/mob/living/L = target
-		if(L.anti_magic_check())
-			L.visible_message("<span class='warning'>[src] vanishes on contact with [target]!</span>")
-			return BULLET_ACT_BLOCK
 		var/atom/throw_target = get_edge_target_turf(L, angle2dir(Angle))
 		L.throw_at(throw_target, 200, 4)
 
@@ -255,10 +158,7 @@
 	. = ..()
 	if(isliving(target))
 		var/mob/living/L = target
-		if(L.anti_magic_check() || !firer)
-			L.visible_message("<span class='warning'>[src] vanishes on contact with [target]!</span>")
-			return BULLET_ACT_BLOCK
-		L.apply_status_effect(STATUS_EFFECT_BOUNTY, firer)
+		L.apply_status_effect(STATUS_EFFECT_BOUNTY, null, firer)
 
 /obj/projectile/magic/antimagic
 	name = "bolt of antimagic"
@@ -268,9 +168,6 @@
 	. = ..()
 	if(isliving(target))
 		var/mob/living/L = target
-		if(L.anti_magic_check())
-			L.visible_message("<span class='warning'>[src] vanishes on contact with [target]!</span>")
-			return BULLET_ACT_BLOCK
 		L.apply_status_effect(STATUS_EFFECT_ANTIMAGIC)
 
 /obj/projectile/magic/fetch
@@ -283,9 +180,6 @@
 	var/atom/throw_target = get_step(firer, get_dir(firer, target))
 	if(isliving(target))
 		var/mob/living/L = target
-		if(L.anti_magic_check() || !firer)
-			L.visible_message("<span class='warning'>[src] vanishes on contact with [target]!</span>")
-			return BULLET_ACT_BLOCK
 		L.throw_at(throw_target, 200, 3) //4 is the default threshold speed to embed
 	else
 		if(isitem(target))
@@ -305,10 +199,7 @@
 	. = ..()
 	if(ismob(target))
 		var/mob/M = target
-		if(M.anti_magic_check())
-			M.visible_message("<span class='warning'>[src] vanishes on contact with [target]!</span>")
-			return BULLET_ACT_BLOCK
-		SEND_SIGNAL(M, COMSIG_ADD_MOOD_EVENT, src, /datum/mood_event/sapped)
+		M.add_stress(/datum/stress_event/sapped)
 
 /obj/projectile/magic/necropotence
 	name = "bolt of necropotence"
@@ -318,19 +209,14 @@
 	. = ..()
 	if(isliving(target))
 		var/mob/living/L = target
-		if(L.anti_magic_check() || !L.mind || !L.mind.hasSoul)
-			L.visible_message("<span class='warning'>[src] vanishes on contact with [target]!</span>")
-			return BULLET_ACT_BLOCK
 		to_chat(L, "<span class='danger'>My body feels drained and there is a burning pain in my chest.</span>")
 		L.setMaxHealth(L.maxHealth - 20)
 		L.set_health(L.health)
 		if(L.getMaxHealth() <= 0)
 			to_chat(L, "<span class='danger'>My weakened soul is completely consumed by the [src]!</span>")
 			L.mind.hasSoul = FALSE
-		for(var/obj/effect/proc_holder/spell/spell in L.mind.spell_list)
-			spell.charge_counter = spell.recharge_time
-			spell.recharging = FALSE
-			spell.update_icon()
+		for(var/datum/action/cooldown/spell/spell in L.actions)
+			spell.StartCooldown()
 
 /obj/projectile/magic/aoe
 	name = "Area Bolt"
@@ -342,7 +228,7 @@
 /obj/projectile/magic/aoe/Range()
 	if(proxdet)
 		for(var/mob/living/L in range(aoe_range, get_turf(src)))
-			if(L.stat != DEAD && L != firer && !L.anti_magic_check())
+			if(L.stat != DEAD && L != firer && !L.can_block_magic(MAGIC_RESISTANCE))
 				return Bump(L)
 	..()
 
@@ -363,16 +249,15 @@
 	var/exp_flash = 3
 	var/exp_fire = 2
 	var/exp_hotspot = 0
+	var/explode_sound = list('sound/misc/explode/incendiary (1).ogg','sound/misc/explode/incendiary (2).ogg')
 
 /obj/projectile/magic/aoe/fireball/on_hit(target)
 	. = ..()
 	if(ismob(target))
 		var/mob/living/M = target
-		if(M.anti_magic_check())
-			visible_message("<span class='warning'>[src] vanishes into smoke on contact with [target]!</span>")
-			return BULLET_ACT_BLOCK
 		M.adjust_fire_stacks(6)
-//		M.take_overall_damage(0,10) //between this 10 burn, the 10 brute, the explosion brute, and the onfire burn, my at about 65 damage if you stop drop and roll immediately
+		M.IgniteMob()
+
 	var/turf/T
 	if(isturf(target))
 		if(isclosedturf(target))
@@ -394,21 +279,5 @@
 			T = target
 	else
 		T = get_turf(target)
-	explosion(T, exp_devi, exp_heavy, exp_light, exp_flash, 0, flame_range = exp_fire, hotspot_range = exp_hotspot, soundin = explode_sound)
-
-/obj/projectile/magic/aoe/fireball/infernal
-	name = "infernal fireball"
-	exp_heavy = -1
-	exp_light = -1
-	exp_flash = 4
-	exp_fire= 5
-
-/obj/projectile/magic/aoe/fireball/infernal/on_hit(target)
-	. = ..()
-	if(ismob(target))
-		var/mob/living/M = target
-		if(M.anti_magic_check())
-			return BULLET_ACT_BLOCK
-	var/turf/T = get_turf(target)
-	for(var/i=0, i<50, i+=10)
-		addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(explosion), T, -1, exp_heavy, exp_light, exp_flash, FALSE, FALSE, exp_fire), i)
+	explosion(T, 0, 0, 0, exp_flash, 0, flame_range = exp_fire, hotspot_range = exp_hotspot, soundin = explode_sound)
+	cell_explosion(T, exp_light * 5, 0.1)

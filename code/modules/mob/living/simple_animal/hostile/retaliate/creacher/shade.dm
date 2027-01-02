@@ -13,7 +13,7 @@
 /mob/living/simple_animal/hostile/retaliate/shade
 	icon = 'icons/roguetown/mob/monster/stonekeep_shade.dmi'
 	name = "shade"
-	desc = "An unquiet spirit of the dead, seeking to drag the living with them. Said to be those who could not pay their Toll to the Undermaiden's carriageman, or cursed servants of the Z-Not-To-Be-Named that are shackled to him even in death."
+	desc = "An unquiet spirit of the dead, seeking to drag the living with them. Said to be those who could not pay their Toll to the Undermaiden's carriageman, or cursed servants of the Z-Not-To-Be-Named that are shackled to her even in death."
 	icon_state = "shade_mob_a"
 	icon_living = "shade_mob_a"
 	icon_dead = null
@@ -21,7 +21,6 @@
 	gender = PLURAL
 	emote_hear = null
 	emote_see = null
-	turns_per_move = 6
 	see_in_dark = 9
 	move_to_delay = 2
 	//Unique intent to avoid wounds.
@@ -50,7 +49,7 @@
 	aggro_vision_range = 9
 	melee_damage_type = BRUTE
 	// Makes thrown objects phase through them
-	pass_flags = LETPASSTHROW
+	pass_flags_self = LETPASSTHROW
 	/*
 	* Extremely optional choice to make
 	* them immune to all brute damage but
@@ -69,11 +68,10 @@
 	defprob = 0
 	defdrain = 0
 	dodgetime = 0
-	blood_volume = 0
+	default_blood_volume = 0
 	del_on_deaggro = 999 SECONDS
-	food = 0
+
 	attack_sound = list('sound/magic/magic_nulled.ogg')
-	aggressive = 1
 	retreat_health = null
 	remains_type = null
 
@@ -89,7 +87,7 @@
 	loot = list(/obj/effect/decal/cleanable/undeadash)
 
 /mob/living/simple_animal/hostile/retaliate/shade/Initialize()
-	..()
+	. = ..()
 	AddComponent(/datum/component/ai_aggro_system)
 	ADD_TRAIT(src, TRAIT_BLOODLOSS_IMMUNE, TRAIT_GENERIC)
 	ADD_TRAIT(src, TRAIT_IGNOREDAMAGESLOWDOWN, TRAIT_GENERIC)
@@ -98,17 +96,17 @@
 /*
 * Shades are supprisingly flammable
 */
-/mob/living/simple_animal/hostile/retaliate/shade/attackby(obj/item/O, mob/user, params)  //Marker -Agouri
+/mob/living/simple_animal/hostile/retaliate/shade/attackby(obj/item/O, mob/user, list/modifiers)  //Marker -Agouri
 	if(istype(O, /obj/item/flashlight/flare))
 		fire_act(3,3)
 		return
 	return ..()
 
 // Causes thrown objects to fly through shades.
-/mob/living/simple_animal/hostile/retaliate/shade/CanPass(atom/movable/mover, turf/target)
+/mob/living/simple_animal/hostile/retaliate/shade/CanAllowThrough(atom/movable/mover, turf/target)
+	. = ..()
 	if(mover.throwing)
 		return TRUE
-	return ..()
 
 /mob/living/simple_animal/hostile/retaliate/shade/bullet_act(obj/projectile/P)
 	//This is not a perfect solution for making shades vulnerable to magic but its something.

@@ -1,85 +1,64 @@
 //Snow - goes down and swirls
 /particles/weather/snow
-	icon_state             = list("cross"=2, "snow_1"=5, "snow_2"=2, "snow_3"=2,)
-	color                  = "#ffffff"
-	position               = generator("box", list(-500,-256,0), list(400,500,0))
-	grow			       = list(-0.01,-0.01)
-	spin                   = generator("num",-10,10)
-	gravity                = list(0, -2, 0.1)
-	drift                  = generator("circle", 0, 3) // Some random movement for variation
-	friction               = 0.3  // shed 30% of velocity and drift every 0.1s
+	icon_state = list("cross" = 2, "snow_1" = 5, "snow_2" = 2, "snow_3" = 2,)
+	color = "#ffffff"
+	position = generator("box", list(-500, -256, 0), list(400, 500, 0))
+	grow = list(-0.01, -0.01)
+	spin = generator("num", -10, 10)
+	gravity = list(0, -2, 0.1)
+	drift = generator("circle", 0, 3) // Some random movement for variation
+	friction  = 0.3  // shed 30% of velocity and drift every 0.1s
 	//Weather effects, max values
-	maxSpawning           = 100
-	minSpawning           = 20
-	wind                  = 2
-	transform 			   = null
+	maxSpawning = 100
+	minSpawning = 20
+	wind = 2
+	transform = null
 
 /datum/particle_weather/snow_gentle
-	name = "Rain"
-	desc = "Gentle Rain, la la description."
+	name = "Gentle Snow"
+	desc = "Gentle Snow, la la description."
 	particleEffectType = /particles/weather/snow
 
 	scale_vol_with_severity = TRUE
-	weather_sounds = list(/datum/looping_sound/snow)
-	weather_messages = list("It's snowing!","You feel a chill/")
+	weather_sounds = /datum/looping_sound/snow
 
 	minSeverity = 1
 	maxSeverity = 10
 	maxSeverityChange = 5
 	severitySteps = 5
 	immunity_type = TRAIT_SNOWSTORM_IMMUNE
-	probability = 1
 	target_trait = PARTICLEWEATHER_SNOW
 	forecast_tag = "snow"
 
-//Makes you a little chilly
-/datum/particle_weather/snow_gentle/weather_act(mob/living/L)
-	L.adjust_bodytemperature(-rand(1,3))
-	L.snow_shiver = world.time + 7 SECONDS
-
+	temperature_modification = -10
 
 /datum/particle_weather/snow_storm
-	name = "Rain"
-	desc = "Gentle Rain, la la description."
+	name = "Snow Storm"
+	desc = "Snow Storm, la la description."
 	particleEffectType = /particles/weather/snow
 
 	scale_vol_with_severity = TRUE
-	weather_sounds = list(/datum/looping_sound/snow)
-	weather_messages = list("You feel a chill/", "The cold wind is freezing you to the bone", "How can a man who is warm, understand a man who is cold?")
+	weather_sounds = /datum/looping_sound/snow
 
 	minSeverity = 40
 	maxSeverity = 100
 
-	weather_duration_lower = 4 MINUTES
-	weather_duration_upper = 10 MINUTES
-
 	maxSeverityChange = 50
 	severitySteps = 50
 	immunity_type = TRAIT_SNOWSTORM_IMMUNE
-	probability = 1
 	target_trait = PARTICLEWEATHER_SNOW
 	weather_special_effect = /datum/weather_effect/snow
 	forecast_tag = "snow"
+
+	temperature_modification = -15
 
 /datum/weather_effect/snow
 	name = "snow effect"
 	probability = 40
 
 /datum/weather_effect/snow/effect_affect(turf/target_turf)
-	if(!target_turf.snow)
-		new /obj/structure/snow(target_turf, 1)
-	else
-		target_turf.snow.weathered(src)
-
-//Makes you a lot little chilly
-/mob/living/var/snow_shiver
-
-/datum/particle_weather/snow_storm/weather_act(mob/living/L)
-	L.adjust_bodytemperature(-rand(5,15))
-	L.snow_shiver = world.time + 10 SECONDS
-
-
-/datum/weather_effect/snow_storm/effect_affect(turf/target_turf)
+	if(isgroundlessturf(target_turf))
+		return // snow cannot accumulate here
 	if(!target_turf.snow)
 		new /obj/structure/snow(target_turf, 1)
 	else
@@ -100,28 +79,20 @@
 
 /turf
 	var/obj/structure/snow/snow
-	var/turf_flags = TURF_EFFECT_AFFECTABLE
 
 /turf/proc/apply_weather_effect(datum/weather_effect/effect)
 	SIGNAL_HANDLER
+	if(!effect)
+		return
 
-	if(locate(/obj/structure/door) in src)
-		var/obj/structure/door/door = locate(/obj/structure/door) in src
-		if(door.density)
-			return
-	if(locate(/obj/structure/window) in src)
-		var/obj/structure/window/door = locate(/obj/structure/window) in src
-		if(!door.climbable)
-			return
-
-	if(!(turf_flags & TURF_EFFECT_AFFECTABLE) || density || !effect)
+	if(is_blocked_turf(TRUE))
 		return
 
 	effect.effect_affect(src)
 
 /obj/structure/snow
-	name = "Snow"
-	desc = "Big pile of snow"
+	name = "snow"
+	desc = "A big pile of snow."
 	icon = 'icons/effects/snow.dmi'
 	icon_state = MAP_SWITCH("blank", "snow_1")
 	var/icon_prefix = "snow"
@@ -146,7 +117,7 @@
 	START_PROCESSING(SSslowobj, src)
 
 	update_corners(TRUE)
-	update_overlays()
+	update_appearance(UPDATE_OVERLAYS)
 
 	update_visuals_effects(first = TRUE)
 
@@ -156,10 +127,6 @@
 	for(var/atom/movable/movable in get_turf(src))
 		if(movable.get_filter("mob_moving_effect_mask"))
 			animate(movable.get_filter("mob_moving_effect_mask"), y = -32, time = 0)
-			if(ismob(movable))
-				movable:update_vision_cone()
-			for(var/mob/living/carbon/human/human in view(movable, 7))
-				human.update_vision_cone()
 
 	STOP_PROCESSING(SSslowobj, src)
 	snowed_turf.snow = null
@@ -173,16 +140,15 @@
 		if(bordered_snow == src)
 			continue
 		bordered_snow.update_corners(ignored = src)
-		bordered_snow.update_overlays()
+		bordered_snow.update_appearance(UPDATE_OVERLAYS)
 
 
-/obj/structure/snow/process(delta_time)
+/obj/structure/snow/process()
 	if(!SSParticleWeather.runningWeather)
 		damage_act(3)
 	else if(!istype(SSParticleWeather.runningWeather, /datum/weather_effect/snow))
 		damage_act(6)
-	update_overlays()
-
+	update_appearance(UPDATE_OVERLAYS)
 
 /obj/structure/snow/proc/get_slowdown()
 	return 1.5 * bleed_layer
@@ -265,7 +231,7 @@
 
 		if(propagate)
 			bordered_snow.update_corners()
-			bordered_snow.update_overlays()
+			bordered_snow.update_appearance(UPDATE_OVERLAYS)
 
 		var/direction = get_dir(src, bordered_snow)
 		for(var/deep = 1 to length(snow_dirs))
@@ -282,21 +248,18 @@
 
 /obj/structure/snow/update_overlays()
 	. = ..()
-	if(overlays)
-		overlays.Cut()
-
 	for(var/deep = 1 to length(snows_connections))
 		if(deep > bleed_layer)
 			continue
 
 		for(var/i = 1 to 4)
-			overlays += image(icon, "[icon_prefix]_[deep]_[snows_connections[deep][i]]", dir = 1<<(i-1))
+			. += image(icon, "[icon_prefix]_[deep]_[snows_connections[deep][i]]", dir = 1<<(i-1))
 
 	var/new_overlay = ""
 	for(var/i in diged)
 		if(diged[i] > world.time)
 			new_overlay += i
-	overlays += "[new_overlay]"
+	. += "[new_overlay]"
 
 /obj/structure/snow/proc/damage_act(damage)
 	if(progression > damage / 5)
@@ -305,9 +268,8 @@
 		changing_layer(min(bleed_layer - round(damage / (bleed_layer * 20), 1), MAX_LAYER_SNOW_LEVELS))
 		progression = bleed_layer * 4
 
-/obj/structure/snow/bullet_act(obj/projectile/proj)
+/obj/structure/snow/bullet_act(obj/projectile/proj, def_zone, piercing_hit)
 	return FALSE
-
 
 /obj/structure/snow/proc/weathered(datum/weather_effect/effect)
 	if(progression < bleed_layer * 32)
@@ -339,7 +301,7 @@
 		return
 
 	update_corners(TRUE)
-	update_overlays()
+	update_appearance(UPDATE_OVERLAYS)
 
 	update_visuals_effects()
 
@@ -349,7 +311,7 @@
 /obj/structure/snow/Crossed(atom/movable/arrived)
 	. = ..()
 	if(isliving(arrived))
-		set_diged_ways(GLOB.reverse_dir[arrived.dir])
+		set_diged_ways(REVERSE_DIR(arrived.dir))
 
 /obj/structure/snow/Uncrossed(atom/movable/gone)
 	. = ..()
@@ -358,7 +320,7 @@
 
 /obj/structure/snow/proc/set_diged_ways(dir)
 	diged["[dir]"] = world.time + 1 MINUTES
-	update_overlays()
+	update_appearance(UPDATE_OVERLAYS)
 
 #define CORNER_NONE 0
 #define CORNER_COUNTERCLOCKWISE 1
@@ -391,7 +353,5 @@
 
 
 /turf/Exited(atom/movable/gone, direction)
-	if(!istype(gone))
-		return
-	SEND_SIGNAL(src, COMSIG_TURF_EXITED, gone, direction)
+	. = ..()
 	SEND_SIGNAL(gone, COMSIG_MOVABLE_TURF_EXITED, src, direction)

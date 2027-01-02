@@ -5,15 +5,12 @@
 	or other /datum/visual_ui that
 	* mind datums and their elements should avoid holding references to atoms in the real world.
 */
-/obj/abstract
-	var/base_icon_state
 
 /obj/abstract/proc/get_view_size()
 	if(usr && usr.client)
 		. = usr.client.view
 	else
 		. = world.view
-
 
 // During game setup we fill a list with the IDs and types of every /datum/visual_ui subtypes
 GLOBAL_VAR_INIT(visual_ui_init, FALSE)
@@ -31,11 +28,6 @@ GLOBAL_LIST_INIT(visual_ui_id_to_type, list())
 
 /datum/mind
 	var/list/active_uis = list()
-
-/datum/mind/Destroy()
-	. = ..()
-	remove_all_uis()
-	QDEL_NULL(active_uis)
 
 /datum/mind/proc/resend_all_uis() // Re-sends all mind uis to client.screen, called on mob/living/Login()
 	for (var/visual_ui in active_uis)
@@ -256,8 +248,8 @@ GLOBAL_LIST_INIT(visual_ui_id_to_type, list())
 	name = "Undefined UI Element"
 	icon = 'icons/visual_ui/32x32.dmi'
 	icon_state = ""
-	mouse_opacity = 1
-	plane = HUD_PLANE
+	mouse_opacity = MOUSE_OPACITY_OPAQUE
+	plane = VISUAL_HUD_PLANE
 
 	var/datum/visual_ui/parent = null
 	var/element_flags = 0
@@ -314,6 +306,8 @@ GLOBAL_LIST_INIT(visual_ui_id_to_type, list())
 	invisibility = 101
 
 /obj/abstract/visual_ui_element/proc/get_user()
+	if(!parent?.mind)
+		return
 	if(parent.mind.current_ghost)
 		return parent.mind.current_ghost
 	return parent.mind.current
@@ -344,13 +338,13 @@ GLOBAL_LIST_INIT(visual_ui_id_to_type, list())
 		return image(icon = null)
 
 	var/image/I_shadow = image(icon = null)
-	I_shadow.maptext = {"<span style="color:#000000;font-size:[font_size];font-family:'[font]';">[string]</span>"}
+	I_shadow.maptext = MAPTEXT("<span style='color:#000000;font-size:[font_size];font-family:'[font]';''>[string]</span>")
 	I_shadow.maptext_height = 512
 	I_shadow.maptext_width = 512
 	I_shadow.maptext_x = 1 + _pixel_x
 	I_shadow.maptext_y = -1 + _pixel_y
 	var/image/I = image(icon = null)
-	I.maptext = {"<span style="color:[_color];font-size:[font_size];font-family:'[font]';">[string]</span>"}
+	I.maptext = MAPTEXT("<span style='color:[_color];font-size:[font_size];font-family:'[font]';'>[string]</span>")
 	I.maptext_height = 512
 	I.maptext_width = 512
 	I.maptext_x = _pixel_x
@@ -358,7 +352,6 @@ GLOBAL_LIST_INIT(visual_ui_id_to_type, list())
 
 	overlays += I_shadow
 	overlays += I
-
 
 /obj/abstract/visual_ui_element/proc/slide_ui_element(new_x = 0, new_y = 0, duration, layer = VISUAL_UI_BACK, hide_after = FALSE)
 	invisibility = 101
@@ -377,7 +370,7 @@ GLOBAL_LIST_INIT(visual_ui_id_to_type, list())
 
 /obj/abstract/visual_ui_element/failsafe
 	icon_state = "blank"
-	mouse_opacity = 0
+	mouse_opacity = MOUSE_OPACITY_TRANSPARENT
 
 /datum/visual_ui/proc/animate_elements(start_y_offset, end_y_offset, duration, on_complete)
 	for(var/obj/abstract/visual_ui_element/element in elements)

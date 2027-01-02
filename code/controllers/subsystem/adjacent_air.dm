@@ -2,12 +2,13 @@ SUBSYSTEM_DEF(adjacent_air)
 	name = "Atmos Adjacency"
 	flags = SS_BACKGROUND
 	runlevels = RUNLEVEL_GAME | RUNLEVEL_POSTGAME
-	wait = 10
+	wait = 1 SECONDS
 	priority = FIRE_PRIORITY_ATMOS_ADJACENCY
 	var/list/queue = list()
 
-/datum/controller/subsystem/adjacent_air/stat_entry()
-	..("P:[length(queue)]")
+/datum/controller/subsystem/adjacent_air/stat_entry(msg)
+	msg = "P:[length(queue)]"
+	return ..()
 
 /datum/controller/subsystem/adjacent_air/Initialize()
 	while(length(queue))
@@ -15,10 +16,9 @@ SUBSYSTEM_DEF(adjacent_air)
 	return ..()
 
 /datum/controller/subsystem/adjacent_air/fire(resumed = FALSE, mc_check = TRUE)
-
 	var/list/queue = src.queue
 
-	while (length(queue))
+	while(length(queue))
 		var/turf/currT = queue[1]
 		queue.Cut(1,2)
 
@@ -45,10 +45,10 @@ SUBSYSTEM_DEF(adjacent_air)
 /turf
 	//list of open turfs adjacent to us
 	var/list/atmos_adjacent_turfs
-	///the chance this turf has to spread, basically 3% by default
-	var/spread_chance = 0
+	///the chance this turf has to spread, basically 1% by default
+	var/spread_chance = 1
 	///means fires last at base 15 seconds
-	var/burn_power = 0
+	var/burn_power = 15
 	var/obj/effect/abstract/liquid_turf/liquids
 	var/liquid_height = 0
 	var/turf_height = 0
@@ -81,31 +81,89 @@ SUBSYSTEM_DEF(adjacent_air)
 	if(!giver.total_volume)
 		return
 	var/multiplier = amount ? amount / giver.total_volume : 1
-	for(var/r in giver.reagent_list)
-		var/datum/reagent/R = r
+	for(var/datum/reagent/R as anything in giver.reagent_list)
 		if(!(R.type in GLOB.liquid_blacklist))
 			compiled_list[R.type] = R.volume * multiplier
-	if(!compiled_list.len) //No reagents to add, don't bother going further
+	if(!compiled_list.len)
+		return
+
+	for(var/obj/item/reagent_containers/container in contents)
+		var/total_remaining = 0
+		for(var/reagent_type in compiled_list)
+			total_remaining += compiled_list[reagent_type]
+		if(!total_remaining)
+			break
+		if(!container.is_open_container())
+			continue
+		var/space = container.reagents.maximum_volume - container.reagents.total_volume
+		if(!space)
+			continue
+		var/transfer_total = min(space, total_remaining)
+		for(var/reagent_type in compiled_list)
+			var/part = compiled_list[reagent_type] / total_remaining
+			var/transfer_amount = transfer_total * part
+			container.reagents.add_reagent(reagent_type, transfer_amount)
+			compiled_list[reagent_type] -= transfer_amount
+
+	for(var/reagent_type in compiled_list)
+		if(!compiled_list[reagent_type])
+			compiled_list.Remove(reagent_type)
+	if(!length(compiled_list))
 		return
 	if(!liquids)
 		liquids = new(src)
 	liquids.liquid_group.add_reagents(liquids, compiled_list, chem_temp)
 
-//More efficient than add_liquid for multiples
-/turf/proc/add_liquid_list(reagent_list, no_react = FALSE, chem_temp)
+/turf/proc/add_liquid_list(list/reagent_list, no_react = FALSE, chem_temp)
 	if(liquids && !liquids.liquid_group)
 		qdel(liquids)
 		return
+	var/list/remaining_list = reagent_list.Copy()
 
+	for(var/obj/item/reagent_containers/container in contents)
+		var/total_remaining = 0
+		for(var/reagent_type in remaining_list)
+			total_remaining += remaining_list[reagent_type]
+		if(!total_remaining)
+			break
+		if(!container.is_open_container())
+			continue
+		var/space = container.reagents.maximum_volume - container.reagents.total_volume
+		if(!space)
+			continue
+		var/transfer_total = min(space, total_remaining)
+		for(var/reagent_type in remaining_list)
+			var/part = remaining_list[reagent_type] / total_remaining
+			var/transfer_amount = transfer_total * part
+			container.reagents.add_reagent(reagent_type, transfer_amount)
+			remaining_list[reagent_type] -= transfer_amount
+	for(var/reagent_type in remaining_list)
+		if(!remaining_list[reagent_type])
+			remaining_list.Remove(reagent_type)
+	if(!length(remaining_list))
+		return
 	if(!liquids)
 		liquids = new(src)
-	liquids.liquid_group.add_reagents(liquids, reagent_list, chem_temp)
-	//Expose turf
+
+	liquids.liquid_group.add_reagents(liquids, remaining_list, chem_temp)
 	liquids.liquid_group.expose_members_turf(liquids)
 
 /turf/proc/add_liquid(reagent, amount, no_react = FALSE, chem_temp = 300)
 	if(reagent in GLOB.liquid_blacklist)
 		return
+
+	for(var/obj/item/reagent_containers/container in contents)
+		if(!amount)
+			return
+		if(!container.is_open_container())
+			continue
+		var/transfer_amount = min((container.reagents.maximum_volume - container.reagents.total_volume), amount)
+		amount -= transfer_amount
+		container.reagents.add_reagent(reagent, transfer_amount)
+
+	if(!amount)
+		return
+
 	if(!liquids)
 		liquids = new(src)
 

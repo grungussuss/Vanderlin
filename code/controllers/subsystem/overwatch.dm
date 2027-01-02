@@ -3,6 +3,8 @@ SUBSYSTEM_DEF(overwatch)
 	init_order = INIT_ORDER_OW
 	flags = SS_NO_FIRE
 
+	theatrical_msg = "INITIALIZING GOD'S HAND..."
+
 	var/max_error_count = 4
 
 	var/is_active = FALSE
@@ -26,7 +28,8 @@ SUBSYSTEM_DEF(overwatch)
 	return ..()
 
 /datum/controller/subsystem/overwatch/stat_entry(msg)
-	.. ("[is_active ? "ACTIVE" : "OFFLINE"]")
+	msg = "[is_active ? "ACTIVE" : "OFFLINE"]"
+	return ..()
 
 /datum/controller/subsystem/overwatch/proc/Toggle(mob/user)
 	if(SSdbcore.shutting_down)
@@ -387,8 +390,8 @@ SUBSYSTEM_DEF(overwatch)
 		if(!postponed)
 			C.log_client_to_db_connection_log()
 		log_access(span_notice("Overwatch: Failed Login: [C.key]/[C.ckey]([C.address])([C.computer_id]) failed to pass ASN ban check."))
-		qdel(C)
-		return
+		return TRUE
+	return FALSE
 
 /datum/controller/subsystem/overwatch/proc/FetchPlayerAge(client/C, connection_data)
 	var/cached_player_age = C.set_client_age_from_db(connection_data) //we have to cache this because other shit may change it and we need it's current value now down below.
@@ -425,7 +428,7 @@ SUBSYSTEM_DEF(overwatch)
 		return
 	if(response.status_code != 200)
 		return
-	if(response.body == "[]")
+	if(response.body == "\[]")
 		return
 	var/active_ban_count = 0
 	bans = json_decode(response.body)

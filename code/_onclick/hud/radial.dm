@@ -8,11 +8,9 @@ GLOBAL_LIST_EMPTY(radial_menus)
 	var/datum/radial_menu/parent
 
 /atom/movable/screen/radial/proc/set_parent(new_value)
-	if(parent)
-		UnregisterSignal(parent, COMSIG_PARENT_QDELETING)
+	UnregisterSignal(parent, COMSIG_QDELETING)
 	parent = new_value
-	if(parent)
-		RegisterSignal(parent, COMSIG_PARENT_QDELETING, PROC_REF(handle_parent_del))
+	RegisterSignal(parent, COMSIG_QDELETING, PROC_REF(handle_parent_del))
 
 /atom/movable/screen/radial/proc/handle_parent_del()
 	SIGNAL_HANDLER
@@ -20,6 +18,7 @@ GLOBAL_LIST_EMPTY(radial_menus)
 
 /atom/movable/screen/radial/slice
 	icon_state = "radial_slice"
+	layer = RADIAL_BACKGROUND_LAYER
 	var/choice
 	var/next_page = FALSE
 	var/tooltips = FALSE
@@ -78,6 +77,9 @@ GLOBAL_LIST_EMPTY(radial_menus)
 
 	/// choice_id -> icon
 	var/list/choices_icons = list()
+
+	/// choice_id -> original choice key (for proper naming)
+	var/list/choices_keys = list()
 
 	/// choice_id -> choice
 	var/list/choices_values = list()
@@ -153,9 +155,9 @@ GLOBAL_LIST_EMPTY(radial_menus)
 		zone = 360 - starting_angle + ending_angle
 
 	max_elements = round(zone / min_angle)
-	var/paged = max_elements < choices.len
-	if(elements.len < max_elements)
-		var/elements_to_add = max_elements - elements.len
+	var/paged = max_elements < length(choices)
+	if(length(elements) < max_elements)
+		var/elements_to_add = max_elements - length(elements)
 		for(var/i in 1 to elements_to_add) //Create all elements
 			var/atom/movable/screen/radial/slice/new_element = new /atom/movable/screen/radial/slice
 			new_element.tooltips = use_tooltips
@@ -168,18 +170,18 @@ GLOBAL_LIST_EMPTY(radial_menus)
 	page_data = list(null)
 	var/list/current = list()
 	var/list/choices_left = choices.Copy()
-	while(choices_left.len)
-		if(current.len == max_elements)
+	while(length(choices_left))
+		if(length(current) == max_elements)
 			page_data[page] = current
 			page++
 			page_data.len++
 			current = list()
-		if(paged && current.len == max_elements - 1)
+		if(paged && length(current) == max_elements - 1)
 			current += NEXT_PAGE_ID
 			continue
 		else
 			current += popleft(choices_left)
-	if(paged && current.len < max_elements)
+	if(paged && length(current) < max_elements)
 		current += NEXT_PAGE_ID
 
 	page_data[page] = current
@@ -189,11 +191,11 @@ GLOBAL_LIST_EMPTY(radial_menus)
 
 /datum/radial_menu/proc/update_screen_objects(anim_flag = NONE, click_on_hover = FALSE)
 	var/list/page_choices = page_data[current_page]
-	var/angle_per_element = round(zone / page_choices.len)
-	for(var/i in 1 to elements.len)
+	var/angle_per_element = round(zone / length(page_choices))
+	for(var/i in 1 to length(elements))
 		var/atom/movable/screen/radial/element = elements[i]
 		var/angle = WRAP(starting_angle + (i - 1) * angle_per_element,0,360)
-		if(i > page_choices.len)
+		if(i > length(page_choices))
 			HideElement(element)
 			element.click_on_hover = FALSE
 		else
@@ -202,7 +204,7 @@ GLOBAL_LIST_EMPTY(radial_menus)
 			if (!click_on_hover)
 				continue
 			if (anim_flag)
-				addtimer(VARSET_CALLBACK(element, click_on_hover, TRUE), i * 0.5)
+				addtimer(VARSET_CALLBACK(element, click_on_hover, TRUE), i * 1)
 			else
 				element.click_on_hover = TRUE
 
@@ -247,16 +249,27 @@ GLOBAL_LIST_EMPTY(radial_menus)
 	else
 		//This isn't granted to exist, so use the ?. operator for conditionals that use it.
 		var/datum/radial_menu_choice/choice_datum = choice_datums[choice_id]
+
+		// Fixed name assignment logic - prioritize choice_datum.name, then original key, then fallbacks
 		if(choice_datum?.name)
 			E.name = choice_datum.name
+			E.no_over_text = FALSE
+		else if(choices_keys && choices_keys[choice_id])
+			// Use the stored original choice key
+			E.name = choices_keys[choice_id]
+			E.no_over_text = FALSE
 		else if(istext(choices_values[choice_id]))
 			E.name = choices_values[choice_id]
+			E.no_over_text = FALSE
 		else if(ispath(choices_values[choice_id],/atom))
 			var/atom/A = choices_values[choice_id]
 			E.name = initial(A.name)
+			E.no_over_text = FALSE
 		else
 			var/atom/movable/AM = choices_values[choice_id] //Movables only
 			E.name = AM.name
+			E.no_over_text = FALSE
+
 		E.choice = choice_id
 		E.maptext = null
 		E.next_page = FALSE
@@ -265,7 +278,7 @@ GLOBAL_LIST_EMPTY(radial_menus)
 		if (choice_datum?.info)
 			var/obj/effect/abstract/info/info_button = new(E, choice_datum.info)
 			info_button.plane = ABOVE_HUD_PLANE
-			info_button.layer = RADIAL_CONTENT_LAYER
+			info_button.layer = RADIAL_BACKGROUND_LAYER
 			E.vis_contents += info_button
 
 /datum/radial_menu/New(display_close_button)
@@ -278,6 +291,7 @@ GLOBAL_LIST_EMPTY(radial_menus)
 	choices.Cut()
 	choices_icons.Cut()
 	choices_values.Cut()
+	choices_keys.Cut()
 	choice_datums.Cut()
 	current_page = 1
 
@@ -285,15 +299,16 @@ GLOBAL_LIST_EMPTY(radial_menus)
 	selected_choice = choices_values[choice_id]
 
 /datum/radial_menu/proc/get_next_id()
-	return "c_[choices.len]"
+	return "c_[length(choices)]"
 
 /datum/radial_menu/proc/set_choices(list/new_choices, use_tooltips, click_on_hover = FALSE, set_page = 1)
-	if(choices.len)
+	if(length(choices))
 		Reset()
 	for(var/E in new_choices)
 		var/id = get_next_id()
 		choices += id
 		choices_values[id] = E
+		choices_keys[id] = E  // Store the original choice key
 		if(new_choices[E])
 			var/I = extract_image(new_choices[E])
 			if(I)
@@ -342,7 +357,7 @@ GLOBAL_LIST_EMPTY(radial_menus)
 
 /datum/radial_menu/proc/wait(atom/user, atom/anchor, require_near = FALSE)
 	while (current_user && !finished && !selected_choice)
-		if(require_near && !in_range(anchor, user))
+		if(require_near && !in_range_loose(anchor, user))
 			return
 		if(custom_check_callback && next_check < world.time)
 			if(!custom_check_callback.Invoke())
@@ -412,7 +427,7 @@ GLOBAL_LIST_EMPTY(radial_menus)
 	var/answer = menu.selected_choice
 	menu.remove_menu()
 	GLOB.radial_menus -= uniqueid
-	if(require_near && !in_range(anchor, user))
+	if(require_near && !in_range_loose(anchor, user))
 		return
 	if(istype(custom_check))
 		if(!custom_check.Invoke())

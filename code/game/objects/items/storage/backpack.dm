@@ -18,9 +18,17 @@
 	slot_flags = ITEM_SLOT_BACK
 	resistance_flags = NONE
 	max_integrity = 300
+	childcore = TRUE
+	equip_sound = 'sound/items/backpack/backpack_equip.ogg'
+	pickup_sound = 'sound/items/backpack/backpack_pickup1.ogg'
+	drop_sound = 'sound/items/backpack/backpack_drop1.ogg'
+	break_sound = /datum/sound_effect/cloth_rip
 
-	sewrepair = TRUE
+	sewrepair = /datum/attribute/skill/craft/tanning/patching
+	dyeable = TRUE
 	fiber_salvage = TRUE
 	salvage_amount = 1
 	salvage_result = /obj/item/natural/hide/cured
-	carry_multiplier = 0.75
+
+	item_weight = 1.8 KILOGRAMS
+	pickpocket_difficulty = SKILL_RANK_EXPERT

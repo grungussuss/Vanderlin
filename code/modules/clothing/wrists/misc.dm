@@ -12,14 +12,98 @@
 	icon_state = "nocwrappings"
 	item_state = "nocwrappings"
 
-//Aasimar hoplite bracers
-/obj/item/clothing/wrists/bracers/hoplite
+/obj/item/clothing/wrists/silverbracelet
+	name = "silver bracelets"
+	slot_flags = ITEM_SLOT_WRISTS
+	icon_state = "bracelets"
+	sellprice = 30
+
+/obj/item/clothing/wrists/silverbracelet/Initialize()
+	. = ..()
+	enchant(/datum/enchantment/on_hit/silver)
+
+/obj/item/clothing/wrists/gem
+	name = "gem bracelet base"
+	desc = "timbers trunk, this isnt supposed to show up! report this immediately, TOODLES!"
+	slot_flags = ITEM_SLOT_WRISTS
+	nodismemsleeves = TRUE
+	icon = 'icons/roguetown/clothing/wrists.dmi'
+	mob_overlay_icon = 'icons/roguetown/clothing/onmob/gembracelet.dmi'
+	sleeved = 'icons/roguetown/clothing/onmob/helpers/sleeves_gembracelet.dmi'
+	abstract_type = /obj/item/clothing/wrists/gem
+
+/obj/item/clothing/wrists/gem/jadebracelet
+	name = "joapstone bracelets"
+	desc = "A set of bracelets carved out of joapstone."
+	slot_flags = ITEM_SLOT_WRISTS
+	icon_state = "br_jade"
+	sellprice = 65
+
+/obj/item/clothing/wrists/gem/turqbracelet
+	name = "ceruleabaster bracelets"
+	desc = "A set of bracelets carved out of ceruleabaster."
+	slot_flags = ITEM_SLOT_WRISTS
+	icon_state = "br_turq"
+	sellprice = 90
+
+/obj/item/clothing/wrists/gem/onyxabracelet
+	name = "onyxa bracelets"
+	desc = "A set of bracelets carved out of onyxa."
+	slot_flags = ITEM_SLOT_WRISTS
+	icon_state = "br_onyxa"
+	sellprice = 45
+
+/obj/item/clothing/wrists/gem/coralbracelet
+	name = "aoetal bracelets"
+	desc = "A set of bracelets carved out of aoetal."
+	slot_flags = ITEM_SLOT_WRISTS
+	icon_state = "br_coral"
+	sellprice = 75
+
+/obj/item/clothing/wrists/gem/amberbracelet
+	name = "petriamber bracelets"
+	desc = "A set of bracelets carved out of petriamber."
+	slot_flags = ITEM_SLOT_WRISTS
+	icon_state = "br_amber"
+	sellprice = 65
+
+/obj/item/clothing/wrists/gem/shellbracelet
+	name = "shell bracelets"
+	desc = "A set of bracelets carved out of shell."
+	slot_flags = ITEM_SLOT_WRISTS
+	icon_state = "br_shell"
+	sellprice = 25
+
+/obj/item/clothing/wrists/gem/rosebracelet
+	name = "rosellusk bracelets"
+	desc = "A set of bracelets carved out of rosellusk."
+	slot_flags = ITEM_SLOT_WRISTS
+	icon_state = "br_rose"
+	sellprice = 30
+
+/obj/item/clothing/wrists/gem/opalbracelet
+	name = "opaloise bracelets"
+	desc = "A set of bracelets carved out of opaloise."
+	slot_flags = ITEM_SLOT_WRISTS
+	icon_state = "br_opal"
+	sellprice = 95
+
+/obj/item/clothing/wrists/goldbracelet
+	name = "gold bracelets"
+	slot_flags = ITEM_SLOT_WRISTS
+	icon_state = "braceletg"
+	sellprice = 65
+
+/obj/item/clothing/wrists/bracers/rare
+	abstract_type = /obj/item/clothing/wrists/bracers/rare
+
+/obj/item/clothing/wrists/bracers/rare/hoplite
 	name = "ancient bracers"
 	desc = "Stalwart bronze bracers, from an age long past."
 	icon_state = "aasimarwrist"
 	item_state = "aasimarwrist"
-	armor = list("blunt" = 70, "slash" = 70, "stab" = 70,  "piercing" = 50, "fire" = 0, "acid" = 0) // Less protection than steel
-	smeltresult = /obj/item/ingot/bronze
+	armor_type = /datum/armor/wrist/plate/hoplite // Less protection than steel
+	melting_material = /datum/material/bronze
 
 //copper bracers
 
@@ -29,13 +113,13 @@
 	body_parts_covered = ARMS
 	icon_state = "copperarm"
 	item_state = "copperarm"
-	armor = list("blunt" = 50, "slash" = 50, "stab" = 50,  "piercing" = 60, "fire" = 0, "acid" = 0)
+	armor_type = /datum/armor/wrist/plate/copper
 	prevent_crits = list(BCLASS_LASHING, BCLASS_BITE, BCLASS_CUT, BCLASS_CHOP, BCLASS_BLUNT, BCLASS_TWIST)
-	smeltresult = /obj/item/ingot/copper
+	melting_material = /datum/material/copper
 	blocksound = PLATEHIT
 	resistance_flags = FIRE_PROOF
-	anvilrepair = /datum/skill/craft/armorsmithing
-	sewrepair = FALSE
+	anvilrepair = /datum/attribute/skill/craft/armor_repair
+	sewrepair = null
 
 //Queensleeves
 /obj/item/clothing/wrists/royalsleeves
@@ -46,27 +130,4 @@
 	item_state = "royalsleeves"
 	detail_tag = "_detail"
 	detail_color = CLOTHING_SOOT_BLACK
-
-/obj/item/clothing/wrists/royalsleeves/update_icon()
-	cut_overlays()
-	if(get_detail_tag())
-		var/mutable_appearance/pic = mutable_appearance(icon(icon, "[icon_state][detail_tag]"))
-		pic.appearance_flags = RESET_COLOR
-		if(get_detail_color())
-			pic.color = get_detail_color()
-		add_overlay(pic)
-
-/obj/item/clothing/wrists/royalsleeves/lordcolor(primary,secondary)
-	detail_color = primary
-	update_icon()
-
-/obj/item/clothing/wrists/royalsleeves/Initialize()
-	. = ..()
-	if(GLOB.lordprimary)
-		lordcolor(GLOB.lordprimary,GLOB.lordsecondary)
-	else
-		GLOB.lordcolor += src
-
-/obj/item/clothing/wrists/royalsleeves/Destroy()
-	GLOB.lordcolor -= src
-	return ..()
+	uses_lord_coloring = LORD_PRIMARY

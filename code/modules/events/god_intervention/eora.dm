@@ -4,9 +4,15 @@
 	typepath = /datum/round_event/eora_matchmaking
 	weight = 8
 	earliest_start = 15 MINUTES
+	latest_start = 1 HOURS
 	max_occurrences = 1
 	min_players = 30
-	allowed_storytellers = list(/datum/storyteller/eora)
+	dedicated_storytellers = list(/datum/storyteller/eora)
+	allowed_storytellers = DIVINE_STORYTELLERS
+
+	tags = list(
+		TAG_EORA,
+	)
 
 /datum/round_event/eora_matchmaking/start()
 	var/list/eligible_males = list()
@@ -24,15 +30,14 @@
 		if(human_mob.IsWedded() || human_mob.age == AGE_CHILD)
 			continue
 
-		// Exclude parents
-		if(human_mob.family_datum)
-			var/family_role = human_mob.family_datum.family[human_mob]
-			if(family_role in list(FAMILY_FATHER, FAMILY_MOTHER))
-				continue
+		// Exclude parents using new family system
+		if(human_mob.family_member_datum?.has_children())
+			continue
 
+		// Add to appropriate gender list
 		if(human_mob.gender == MALE)
 			eligible_males += human_mob
-		else if(human_mob.gender == FEMALE)
+		else
 			eligible_females += human_mob
 
 	if(!length(eligible_males) || !length(eligible_females))
@@ -42,7 +47,8 @@
 	eligible_females = shuffle(eligible_females)
 
 	var/list/selected_pairs = list()
-	var/max_pairs = min(3, eligible_males.len, eligible_females.len)
+	var/max_number = is_ascendant(EORA) ? 6 : 3
+	var/max_pairs = min(max_number, eligible_males.len, eligible_females.len)
 
 	for(var/i in 1 to max_pairs)
 		var/found_pair = FALSE
@@ -66,13 +72,24 @@
 		var/mob/living/carbon/human/male = pair[1]
 		var/mob/living/carbon/human/female = pair[2]
 
-		male.add_stress(/datum/stressevent/eora_matchmaking)
-		female.add_stress(/datum/stressevent/eora_matchmaking)
-
-		to_chat(male, span_rose("Eora's voice whispers in your heart - you feel an irresistible urge to finally get married..."))
-		to_chat(male, span_rose("You can choose anyone you fancy to fulfill this desire, but the name of [span_notice("[female.real_name]")], the [female.job] seems to get your heart racing for some reason..."))
+		bordered_message(male, list(
+			span_userdanger("YOU ARE EORA'S LOVEBIRD!"),
+			span_rose("Eora's voice whispers in your heart - you feel an irresistible urge to finally get married..."),
+			span_rose("You can choose anyone you fancy to fulfill this desire, but the name of [span_notice("[female.real_name]")], the [female.job] seems to get your heart racing for some reason..."),
+		))
 		male.playsound_local(male, 'sound/vo/female/gen/giggle (1).ogg', 100)
 
-		to_chat(female, span_rose("Eora's voice whispers in your heart - you feel an irresistible urge to finally get married..."))
-		to_chat(female, span_rose("You can choose anyone you fancy to fulfill this desire, but the name of [span_notice("[male.real_name]")], the [male.job] seems to get your heart racing for some reason..."))
+		var/datum/objective/personal/marry/male_marry_objective = new(owner = male.mind, lovebird_name = female.real_name, lovebird_job = female.job)
+		male.mind.add_personal_objective(male_marry_objective)
+		male.mind.announce_personal_objectives()
+
+		bordered_message(female, list(
+			span_userdanger("YOU ARE EORA'S LOVEBIRD!"),
+			span_rose("Eora's voice whispers in your heart - you feel an irresistible urge to finally get married..."),
+			span_rose("You can choose anyone you fancy to fulfill this desire, but the name of [span_notice("[male.real_name]")], the [male.job] seems to get your heart racing for some reason..."),
+		))
 		female.playsound_local(female, 'sound/vo/female/gen/giggle (1).ogg', 100)
+
+		var/datum/objective/personal/marry/female_marry_objective = new(owner = female.mind, lovebird_name = male.real_name, lovebird_job = male.job)
+		female.mind.add_personal_objective(female_marry_objective)
+		female.mind.announce_personal_objectives()

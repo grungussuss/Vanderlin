@@ -1,38 +1,53 @@
-/mob/living/carbon/Life()
+/mob/living/carbon/Life(delta_time = SSMOBS_DT, times_fired)
 	set invisibility = 0
 
-	if(notransform)
+	if(grab_fatigue > 0)
+		if(!pulling)
+			// Exponential decay mostly
+			grab_fatigue -= max(grab_fatigue * 0.15, 0.5)
+		else
+			grab_fatigue -= 0.5
+		grab_fatigue = max(0, grab_fatigue)
+
+	if(HAS_TRAIT(src, TRAIT_NO_TRANSFORM))
 		return
 
 	if(damageoverlaytemp)
 		damageoverlaytemp = 0
 		update_damage_hud()
 
-	//Reagent processing needs to come before breathing, to prevent edge cases.
-	handle_organs()
+	if(HAS_TRAIT(src, TRAIT_STASIS))
+		. = ..()
+	else
+		//Reagent processing needs to come before breathing, to prevent edge cases.
 
-	. = ..()
+		var/virus_immunity = virus_immunity()
+		var/antibiotics = get_antibiotics()
+		var/immunity_weakness = immunity_weakness()
+		var/turf/turf_loc = get_turf(loc)
+		var/passed_temp = turf_loc?.return_temperature()
 
-	if (QDELETED(src))
-		return
+		var/organ_flag = handle_organs(delta_time, times_fired,virus_immunity, antibiotics, immunity_weakness, passed_temp)
+		var/bodypart_flag = handle_bodyparts(delta_time, times_fired,virus_immunity, antibiotics, immunity_weakness, passed_temp)
+		var/sleep_flag = handle_sleep()
 
-	handle_wounds()
-	handle_embedded_objects()
-	handle_blood()
-	handle_roguebreath()
-	update_stress()
-	handle_nausea()
-	if((blood_volume > BLOOD_VOLUME_SURVIVE) || HAS_TRAIT(src, TRAIT_BLOODLOSS_IMMUNE))
-		if(!heart_attacking)
-			if(oxyloss)
-				adjustOxyLoss(-1.6)
-		else
-			if(getOxyLoss() < 20)
-				heart_attacking = FALSE
+		var/shock_flag = NONE
+		shock_flag |= handle_shock(delta_time, times_fired)
+		shock_flag |= handle_shock_stage(delta_time, times_fired)
 
-	handle_sleep()
+		if((organ_flag & ORGAN_PROCESS_UPDATE_HEALTH) || (bodypart_flag & BODYPART_LIFE_UPDATE_HEALTH) || (shock_flag & SHOCK_PROCESS_UPDATE_HEALTH) || (sleep_flag & BODYPART_LIFE_UPDATE_HEALTH))
+			updatehealth()
+			update_stamina()
 
-	handle_brain_damage()
+		. = ..()
+
+		if (QDELETED(src))
+			return
+
+		handle_wounds()
+		handle_embedded_objects()
+		update_stress()
+		handle_nausea()
 
 
 	check_cremation()
@@ -40,10 +55,10 @@
 	if(stat != DEAD)
 		return 1
 
-/mob/living/carbon/DeadLife()
+/mob/living/carbon/DeadLife(delta_time = SSMOBS_DT, times_fired)
 	set invisibility = 0
 
-	if(notransform)
+	if(HAS_TRAIT(src, TRAIT_NO_TRANSFORM))
 		return
 
 	. = ..()
@@ -51,215 +66,63 @@
 		return
 	handle_wounds()
 	handle_embedded_objects()
-	handle_blood()
 
 	check_cremation()
+	handle_bodyparts_death(delta_time, times_fired)
 
-/mob/living/carbon/handle_random_events()//BP/WOUND BASED PAIN
-	if(HAS_TRAIT(src, TRAIT_NOPAIN))
-		return
-	if(!stat)
-		var/painpercent = get_complex_pain() / (STAEND * 10)
-		painpercent = painpercent * 100
-
-		if(world.time > mob_timers[MT_PAINSTUN])
-			mob_timers[MT_PAINSTUN] = world.time + 10 SECONDS
-			var/probby = 40 - (STAEND * 2)
-			probby = max(probby, 10)
-			if(body_position == LYING_DOWN || HAS_TRAIT(src, TRAIT_FLOORED))
-				if(prob(3) && (painpercent >= 80) )
-					emote("painmoan")
-			else
-				if(painpercent >= 100)
-					if(prob(probby) && !HAS_TRAIT(src, TRAIT_NOPAINSTUN))
-						Immobilize(10)
-						emote("painscream")
-						stuttering += 5
-						addtimer(CALLBACK(src, PROC_REF(Stun), 110), 10)
-						addtimer(CALLBACK(src, PROC_REF(Knockdown), 110), 10)
-						mob_timers[MT_PAINSTUN] = world.time + 16 SECONDS
-					else
-						emote("painmoan")
-						stuttering += 5
-				else
-					if(painpercent >= 80)
-						if(probby)
-							emote("painmoan")
-
-		if(painpercent >= 100)
-			add_stress(/datum/stressevent/painmax)
-
-/mob/living/carbon/proc/handle_roguebreath()
+/mob/living/carbon/handle_random_events() //BP/WOUND BASED PAIN
 	return
-
-/mob/living/carbon/human/handle_roguebreath()
-	..()
-	if(HAS_TRAIT(src, TRAIT_NOBREATH))
-		return TRUE
-	if(istype(loc, /obj/structure/closet/dirthole))
-		adjustOxyLoss(5)
-	if(istype(loc, /obj/structure/closet/burial_shroud))
-		var/obj/O = loc
-		if(istype(O.loc, /obj/structure/closet/dirthole))
-			adjustOxyLoss(5)
-	if(isopenturf(loc))
-		var/turf/open/T = loc
-		if(reagents&& T.pollution)
-			T.pollution.breathe_act(src)
-			if(next_smell <= world.time)
-				next_smell = world.time + 30 SECONDS
-				T.pollution.smell_act(src)
-
-/mob/living/proc/handle_inwater(turf/open/water/W)
-	if(body_position == LYING_DOWN || W.water_level == 3)
-		SoakMob(FULL_BODY)
-	else
-		if(W.water_level == 2)
-			SoakMob(BELOW_CHEST)
-
-/mob/living/carbon/handle_inwater(turf/open/water/W)
-	..()
-	if(HAS_TRAIT(src, TRAIT_NOBREATH))
-		return TRUE
-	if(stat == DEAD)
-		return TRUE
-/*	if(W.water_level == 3)	// deep water, to dissuade diving in dirty lakes. Does not work quite right not worth the effort right now, TO DO
-		var/datum/reagents/reagentstouch = new()
-		reagentstouch.add_reagent(W.water_reagent, 2)
-		reagentstouch.trans_to(src, reagents.total_volume, transfered_by = src, method = TOUCH)	*/
-	if(body_position == LYING_DOWN)
-		var/drown_damage = has_world_trait(/datum/world_trait/abyssor_rage) ? 10 : 5
-		adjustOxyLoss(drown_damage)
-		emote("drown")
-		if(stat == DEAD && client)
-			GLOB.vanderlin_round_stats[STATS_PEOPLE_DROWNED]++
-		var/datum/reagents/reagents = new()
-		reagents.add_reagent(W.water_reagent, 2)
-		reagents.trans_to(src, reagents.total_volume, transfered_by = src, method = INGEST)
-
-/mob/living/carbon/human/handle_inwater()
-	. = ..()
-	if(body_position != LYING_DOWN)
-		if(istype(loc, /turf/open/water/bath))
-			if(!wear_armor && !wear_shirt && !wear_pants)
-				var/mob/living/carbon/V = src
-				V.add_stress(/datum/stressevent/bathwater)
-
-/mob/living/carbon/proc/get_complex_pain()
-	var/amt = 0
-	for(var/I in bodyparts)
-		var/obj/item/bodypart/BP = I
-		if(BP.status == BODYPART_ROBOTIC)
-			continue
-		var/BPinteg
-		//pain from base damage is amplified based on how much con you have
-		BPinteg = ((BP.brute_dam / BP.max_damage) * 100) + BPinteg
-		BPinteg = ((BP.burn_dam / BP.max_damage) * 100) + BPinteg
-		for(var/W in BP.wounds) //wound damage is added normally and stacks higher than 100
-			var/datum/wound/WO = W
-			if(WO.woundpain > 0)
-				BPinteg += WO.woundpain
-//		BPinteg = min(((totwound / BP.max_damage) * 100) + BPinteg, initial(BP.max_damage))
-//		if(BPinteg > amt) //this is here to ensure that pain doesn't add up, but is rather picked from the worst limb
-		amt += ((BPinteg) * dna?.species?.pain_mod)
-	return amt
-
-/mob/living/carbon/human/get_complex_pain()
-	. = ..()
-	if(physiology)
-		. *= physiology.pain_mod
 
 ///////////////
 // BREATHING //
 ///////////////
-
-/mob/living/carbon/handle_temperature()
-	var/turf/open/turf = get_turf(src)
-	if(!istype(turf))
-		return
-	var/temp = turf.return_temperature()
-
-	if(temp < 0 )
-		snow_shiver = world.time + 3 SECONDS + abs(temp)
-
-//Start of a breath chain, calls breathe()
-/mob/living/carbon/handle_breathing(times_fired)
-	var/breath_effect_prob = 0
-	var/turf/turf = get_turf(src)
-	var/turf_temp = turf.temperature
-
-	if(turf_temp <= T0C - 50)
-		breath_effect_prob = 100
-	else if(turf_temp <= T0C - 25)
-		breath_effect_prob = 50
-	else if(turf_temp <= T0C - 10)
-		breath_effect_prob = 25
-	else if(turf_temp <= T0C)
-		breath_effect_prob = 15
-
-	var/turf/snow_turf = get_turf(src)
-	if(snow_shiver > world.time)
-		breath_effect_prob += 50
-	else if(snow_turf.snow)
-		breath_effect_prob += 50
-
-	if(prob(breath_effect_prob))
-		// Breathing into your mask, no particle. We can add fogged up glasses later
-		if(is_mouth_covered())
-			return
-		emit_breath_particle(/particles/fog/breath)
-
-	return
-
-/mob/living/proc/emit_breath_particle(particle_type)
-	ASSERT(ispath(particle_type, /particles))
-
-	var/obj/effect/abstract/particle_holder/holder = new(src, particle_type)
-	var/particles/breath_particle = holder.particles
-	var/breath_dir = dir
-
-	var/list/particle_grav = list(0, 0.1, 0)
-	var/list/particle_pos = list(0, 6, 0)
-	if(breath_dir & NORTH)
-		particle_grav[2] = 0.2
-		breath_particle.rotation = pick(-45, 45)
-		// Layer it behind the mob since we're facing away from the camera
-		holder.pixel_w -= 4
-		holder.pixel_y += 4
-	if(breath_dir & WEST)
-		particle_grav[1] = -0.2
-		particle_pos[1] = -5
-		breath_particle.rotation = -45
-	if(breath_dir & EAST)
-		particle_grav[1] = 0.2
-		particle_pos[1] = 5
-		breath_particle.rotation = 45
-	if(breath_dir & SOUTH)
-		particle_grav[2] = 0.2
-		breath_particle.rotation = pick(-45, 45)
-		// Shouldn't be necessary but just for parity
-		holder.pixel_w += 4
-		holder.pixel_y -= 4
-
-	breath_particle.gravity = particle_grav
-	breath_particle.position = particle_pos
-
-	QDEL_IN(holder, breath_particle.lifespan)
 
 /mob/living/carbon/proc/has_smoke_protection()
 	if(HAS_TRAIT(src, TRAIT_NOBREATH))
 		return TRUE
 	return FALSE
 
-/mob/living/carbon/proc/handle_organs()
-	if(stat != DEAD)
-		for(var/V in internal_organs)
-			var/obj/item/organ/O = V
-			O.on_life()
+/mob/living/carbon/proc/handle_bodyparts(delta_time, times_fired, virus_immunity, antibiotics, immunity_weakness, passed_temp)
+	for(var/obj/item/bodypart/bodypart as anything in bodyparts)
+		if(bodypart.needs_processing)
+			. |= bodypart.on_life(delta_time, times_fired, virus_immunity, antibiotics, immunity_weakness, passed_temp)
+
+/mob/living/carbon/proc/handle_bodyparts_death(delta_time, times_fired)
+	for(var/obj/item/bodypart/bodypart as anything in bodyparts)
+		. |= bodypart.on_death(delta_time, times_fired)
+
+/mob/living/carbon/proc/handle_organs(delta_time, times_fired, virus_immunity, antibiotics, immunity_weakness, passed_temp)
+	if(HAS_TRAIT(src, TRAIT_NO_ORGAN_PROCESS)) //internal stasis basically
+		return
+
+	var/in_bleedout = in_bleedout()
+	// This is no longer tied to mob stat since organs can live on their own
+	var/list/already_processed_life = list()
+	for(var/organ_slot in GLOB.organ_process_order)
+		if(QDELETED(src))
+			break
+		var/list/organlist = LAZYACCESS(internal_organs_slot, organ_slot)
+		for(var/obj/item/organ/organ as anything in organlist)
+			if(QDELETED(src))
+				break
+			// This exists mostly because reagent metabolization can cause organ shuffling
+			if(!QDELETED(organ) && !already_processed_life[organ] && (organ.owner == src))
+				if(in_bleedout || organ.needs_processing)
+					. |= organ.on_life(delta_time, times_fired, in_bleedout, virus_immunity, antibiotics, immunity_weakness, passed_temp)
+				already_processed_life[organ] = TRUE
+
+	if(stat < DEAD)
+		for(var/thing in GLOB.organ_process_datum_order)
+			if(QDELETED(src))
+				break
+			var/datum/organ_process/organ_process = GLOB.organ_processes_by_slot[thing]
+			if(organ_process.needs_process(src))
+				. |= organ_process.handle_process(src, delta_time, times_fired)
 	else
-		for(var/V in internal_organs)
-			var/obj/item/organ/O = V
-			O.on_death() //Needed so organs decay while inside the body.
+		for(var/obj/item/organ/organ as anything in internal_organs)
+			//Needed so organs decay while inside the body
+			. |= organ.on_death(delta_time, times_fired, passed_temp)
+
 
 /mob/living/carbon/handle_embedded_objects()
 	for(var/obj/item/bodypart/bodypart as anything in bodyparts)
@@ -294,74 +157,12 @@ All effects don't start immediately, but rather get worse over time; the rate is
 81-90: Extremely high alcohol content - light brain damage, passing out
 91-100: Dangerously toxic - swift death
 */
-#define BALLMER_POINTS 5
-GLOBAL_LIST_INIT(ballmer_good_msg, list("Hey guys, what if we rolled out a bluespace wiring system so mice can't destroy the powergrid anymore?",
-										"Hear me out here. What if, and this is just a theory, we made R&D controllable from our PDAs?",
-										"I'm thinking we should roll out a git repository for our research under the AGPLv3 license so that we can share it among the other stations freely.",
-										"I dunno about you guys, but IDs and PDAs being separate is clunky as fuck. Maybe we should merge them into a chip in our arms? That way they can't be stolen easily.",
-										"Why the fuck aren't we just making every pair of shoes into galoshes? We have the technology."))
-GLOBAL_LIST_INIT(ballmer_windows_me_msg, list("Yo man, what if, we like, uh, put a webserver that's automatically turned on with default admin passwords into every PDA?",
-												"So like, you know how we separate our codebase from the master copy that runs on our consumer boxes? What if we merged the two and undid the separation between codebase and server?",
-												"Dude, radical idea: H.O.N.K mechs but with no bananium required.",
-												"Best idea ever: Disposal pipes instead of hallways.",
-												"We should store bank records in a webscale datastore, like /dev/null.",
-												"You ever wonder if /dev/null supports sharding?",
-												"Do you know who ate all the donuts?",
-												"What if we use a language that was written on a napkin and created over 1 weekend for all of our servers?"))
 
 //this updates all special effects: stun, sleeping, knockdown, druggy, stuttering, etc..
 /mob/living/carbon/handle_status_effects()
 	..()
 
-	var/restingpwr = 1 + 4 * resting
-
-	//Dizziness
-	if(dizziness)
-		var/client/C = client
-		var/pixel_x_diff = 0
-		var/pixel_y_diff = 0
-		var/temp
-		var/saved_dizz = dizziness
-		if(C)
-			var/oldsrc = src
-			var/amplitude = dizziness*(sin(dizziness * world.time) + 1) // This shit is annoying at high strength
-			src = null
-			spawn(0)
-				if(C)
-					temp = amplitude * sin(saved_dizz * world.time)
-					pixel_x_diff += temp
-					C.pixel_x += temp
-					temp = amplitude * cos(saved_dizz * world.time)
-					pixel_y_diff += temp
-					C.pixel_y += temp
-					sleep(3)
-					if(C)
-						temp = amplitude * sin(saved_dizz * world.time)
-						pixel_x_diff += temp
-						C.pixel_x += temp
-						temp = amplitude * cos(saved_dizz * world.time)
-						pixel_y_diff += temp
-						C.pixel_y += temp
-					sleep(3)
-					if(C)
-						C.pixel_x -= pixel_x_diff
-						C.pixel_y -= pixel_y_diff
-			src = oldsrc
-		dizziness = max(dizziness - restingpwr, 0)
-
-	if(drowsyness)
-		drowsyness = max(drowsyness - restingpwr, 0)
-		blur_eyes(2)
-		if(prob(5))
-			AdjustSleeping(100)
-
-	//Jitteriness
-	if(jitteriness)
-		do_jitter_animation(jitteriness)
-		jitteriness = max(jitteriness - restingpwr, 0)
-		SEND_SIGNAL(src, COMSIG_ADD_MOOD_EVENT, "jittery", /datum/mood_event/jittery)
-	else
-		SEND_SIGNAL(src, COMSIG_CLEAR_MOOD_EVENT, "jittery")
+	// These should all be real status effects :)))))))))
 
 	if(stuttering)
 		stuttering = max(stuttering-1, 0)
@@ -372,47 +173,42 @@ GLOBAL_LIST_INIT(ballmer_windows_me_msg, list("Yo man, what if, we like, uh, put
 	if(cultslurring)
 		cultslurring = max(cultslurring-1, 0)
 
-	if(silent)
-		silent = max(silent-1, 0)
-
-	if(druggy)
-		adjust_drugginess(-1)
-
 	if(drunkenness)
 		drunkenness = max(drunkenness - (drunkenness * 0.04) - 0.01, 0)
 		if(drunkenness >= 1)
-			if(has_flaw(/datum/charflaw/addiction/alcoholic))
-				sate_addiction()
+			SEND_SIGNAL(src, COMSIG_DRUG_INDULGE)
+			if(has_quirk(/datum/quirk/vice/addiction/alcoholic))
+				sate_addiction(/datum/quirk/vice/addiction/alcoholic)
 		if(drunkenness >= 3)
 			if(prob(3))
 				slurring += 2
-			jitteriness = max(jitteriness - 3, 0)
+			adjust_jitter(-6 SECONDS)
 			apply_status_effect(/datum/status_effect/buff/drunk)
 		else
-			remove_stress(/datum/stressevent/drunk)
+			remove_stress(/datum/stress_event/drunk)
 		if(drunkenness >= 11 && slurring < 5)
 			slurring += 1.2
 		if(drunkenness >= 41)
 			if(prob(25))
-				confused += 2
-			Dizzy(10)
+				adjust_confusion(4 SECONDS)
+			set_dizzy(10 SECONDS)
 
 		if(drunkenness >= 51)
 			adjustToxLoss(1)
 			if(prob(3))
-				confused += 15
+				adjust_confusion(15 SECONDS)
 				vomit() // vomiting clears toxloss, consider this a blessing
-			Dizzy(25)
+			set_dizzy(25 SECONDS)
 
 		if(drunkenness >= 61)
 			adjustToxLoss(1)
 			if(prob(50))
-				blur_eyes(5)
+				set_eye_blur_if_lower(10 SECONDS)
 
 		if(drunkenness >= 71)
 			adjustToxLoss(1)
 			if(prob(10))
-				blur_eyes(5)
+				set_eye_blur_if_lower(10 SECONDS)
 
 		if(drunkenness >= 81)
 			adjustToxLoss(3)
@@ -441,31 +237,26 @@ GLOBAL_LIST_INIT(ballmer_windows_me_msg, list("Yo man, what if, we like, uh, put
 		if(BODYTEMP_HEAT_DAMAGE_LIMIT to INFINITY)
 			return min((body_temperature_difference / BODYTEMP_AUTORECOVERY_DIVISOR), -BODYTEMP_AUTORECOVERY_MINIMUM)	//We're dealing with negative numbers
 
-/////////
-//LIVER//
-/////////
+///////////
+//Stomach//
+///////////
 
-///Decides if the liver is failing or not.
-/mob/living/carbon/proc/handle_liver()
-	if(!dna)
-		return
-	var/obj/item/organ/liver/liver = getorganslot(ORGAN_SLOT_LIVER)
-	if(!liver)
-		liver_failure()
+/mob/living/carbon/get_fullness()
+	var/fullness = nutrition
 
-/mob/living/carbon/proc/undergoing_liver_failure()
-	var/obj/item/organ/liver/liver = getorganslot(ORGAN_SLOT_LIVER)
-	if(liver && (liver.organ_flags & ORGAN_FAILING))
-		return TRUE
+	var/obj/item/organ/stomach/belly = getorganslot(ORGAN_SLOT_STOMACH)
+	if(!belly) //nothing to see here if we do not have a stomach
+		return fullness
 
-/mob/living/carbon/proc/liver_failure()
-	reagents.end_metabolization(src, keep_liverless = TRUE) //Stops trait-based effects on reagents, to prevent permanent buffs
-	reagents.metabolize(src, can_overdose=FALSE, liverless = TRUE)
-	if(HAS_TRAIT(src, TRAIT_NOMETABOLISM))
-		return
-	adjustToxLoss(4, TRUE,  TRUE)
-//	if(prob(30))
-//		to_chat(src, "<span class='warning'>I feel a stabbing pain in your abdomen!</span>")
+	for(var/datum/reagent/bits as anything in belly.reagents.reagent_list)
+		if(istype(bits, /datum/reagent/consumable))
+			var/datum/reagent/consumable/goodbit = bits
+			fullness += goodbit.nutriment_factor * goodbit.volume / goodbit.metabolization_rate
+			continue
+		fullness += 0.6 * bits.volume / bits.metabolization_rate //not food takes up space
+
+	return fullness
+
 
 /////////////
 //CREMATION//
@@ -492,13 +283,11 @@ GLOBAL_LIST_INIT(ballmer_windows_me_msg, list("Yo man, what if, we like, uh, put
 		if(limb && !limb.skeletonized)
 			if(limb.get_damage() >= (limb.max_damage - 5))
 				limb.cremation_progress += rand(2,5)
-				if(dna && dna.species && !(NOBLOOD in dna.species.species_traits))
-					blood_volume = max(blood_volume - 10, 0)
+				if(CAN_HAVE_BLOOD(src))
+					adjust_blood_volume(-10)
 				if(limb.cremation_progress >= 50)
 					if(limb.status == BODYPART_ORGANIC) //Non-organic limbs don't burn
-						limb.skeletonize()
 						should_update_body = TRUE
-						limb.drop_limb()
 						limb.visible_message("<span class='warning'>[src]'s [limb.name] crumbles into ash!</span>")
 						qdel(limb)
 					else
@@ -512,9 +301,7 @@ GLOBAL_LIST_INIT(ballmer_windows_me_msg, list("Yo man, what if, we like, uh, put
 			head.cremation_progress += rand(1,4)
 			if(head.cremation_progress >= 50)
 				if(head.status == BODYPART_ORGANIC) //Non-organic limbs don't burn
-					head.skeletonize()
 					should_update_body = TRUE
-					head.drop_limb()
 					head.visible_message("<span class='warning'>[src]'s head crumbles into ash!</span>")
 					qdel(head)
 				else
@@ -534,9 +321,9 @@ GLOBAL_LIST_INIT(ballmer_windows_me_msg, list("Yo man, what if, we like, uh, put
 					H.underwear = "Nude"
 				should_update_body = TRUE
 				if(dna && dna.species)
-					if(dna && dna.species && !(NOBLOOD in dna.species.species_traits))
-						blood_volume = 0
-					dna.species.species_traits |= NOBLOOD
+					if(CAN_HAVE_BLOOD(src))
+						set_blood_volume(0)
+					ADD_TRAIT(src, TRAIT_NOBLOOD, TRAIT_GENERIC)
 
 	if(should_update_body)
 		update_body()
@@ -546,8 +333,7 @@ GLOBAL_LIST_INIT(ballmer_windows_me_msg, list("Yo man, what if, we like, uh, put
 ////////////////
 
 /mob/living/carbon/proc/handle_brain_damage()
-	for(var/T in get_traumas())
-		var/datum/brain_trauma/BT = T
+	for(var/datum/brain_trauma/BT as anything in get_traumas())
 		BT.on_life()
 
 /////////////////////////////////////
@@ -558,15 +344,17 @@ GLOBAL_LIST_INIT(ballmer_windows_me_msg, list("Yo man, what if, we like, uh, put
 	if(!needs_heart())
 		return FALSE
 	var/obj/item/organ/heart/heart = getorganslot(ORGAN_SLOT_HEART)
-	if(!heart || (heart.organ_flags & ORGAN_SYNTHETIC))
+	if(!heart || IS_ROBOTIC_ORGAN(heart))
 		return FALSE
 	return TRUE
 
 /mob/living/carbon/proc/needs_heart()
 	if(HAS_TRAIT(src, TRAIT_STABLEHEART))
 		return FALSE
-	if(dna && dna.species && (NOBLOOD in dna.species.species_traits)) //not all carbons have species!
+	if(!CAN_HAVE_BLOOD(src))
 		return FALSE
+	// if(dna && dna.species && isnull(dna.species.mutantheart)) //not all carbons have species!
+	// 	return FALSE
 	return TRUE
 
 /*
@@ -577,38 +365,63 @@ GLOBAL_LIST_INIT(ballmer_windows_me_msg, list("Yo man, what if, we like, uh, put
  * related situations (i.e not just cardiac arrest)
  */
 /mob/living/carbon/proc/undergoing_cardiac_arrest()
+	if(!needs_heart())
+		return FALSE
 	var/obj/item/organ/heart/heart = getorganslot(ORGAN_SLOT_HEART)
 	if(istype(heart) && heart.beating)
 		return FALSE
-	else if(!needs_heart())
-		return FALSE
 	return TRUE
 
-/mob/living/proc/set_heartattack(status)
-	return
-
-/mob/living/carbon/set_heartattack(status)
-	if(!can_heartattack())
+/**
+ * Causes the mob to either start or stop having a heart attack.
+ *
+ * status - Pass TRUE to start a heart attack, or FALSE to stop one.
+ *
+ * Returns TRUE if heart status was changed (heart attack -> no heart attack, or visa versa)
+ */
+/mob/living/carbon/proc/set_heartattack(status)
+	if(status && !can_heartattack())
 		return FALSE
 
-	var/obj/item/organ/heart/heart = getorganslot(ORGAN_SLOT_HEART)
-	if(!istype(heart))
-		return
+	var/list/hearts = getorganslotlist(ORGAN_SLOT_HEART)
+	if(!length(hearts))
+		return FALSE
 
-	heart.beating = !status
+	if(status)
+		pulse = PULSE_NONE
+		ADD_TRAIT(src, TRAIT_DEATHS_DOOR, ASYSTOLE_TRAIT)
+		for(var/obj/item/organ/heart/heart in hearts)
+			heart.Stop()
+	else
+		pulse = PULSE_NORM
+		REMOVE_TRAIT(src, TRAIT_DEATHS_DOOR, ASYSTOLE_TRAIT)
+		for(var/obj/item/organ/heart/heart in hearts)
+			heart.Restart()
+	return TRUE
+
+/// Brain is poopy (hardcrit)
+/mob/living/proc/undergoing_nervous_system_failure()
+	return FALSE
+
+/mob/living/carbon/undergoing_nervous_system_failure()
+	var/obj/item/organ/brain/brain = getorganslot(ORGAN_SLOT_BRAIN)
+	if(!brain)
+		return TRUE
+	if(brain.is_failing())
+		return TRUE
 
 /// Handles sleep. Mobs with no_sleep trait cannot sleep.
 /*
 *	The mob tries to go to sleep or IS sleeping
 *
 *	Accounts for...
-*	TRAIT_NOSLEEP
+*	TRAIT_SLEEPIMMUNE
 *	CANT_SLEEP_IN
 *	Hunger and Hydration.
 */
 
 /mob/living/carbon/proc/handle_sleep()
-	if(HAS_TRAIT(src, TRAIT_NOSLEEP))
+	if(HAS_TRAIT(src, TRAIT_SLEEPIMMUNE))
 		return
 	var/cant_fall_asleep = FALSE
 	var/cause = "I just can't..."
@@ -636,28 +449,39 @@ GLOBAL_LIST_INIT(ballmer_windows_me_msg, list("Yo man, what if, we like, uh, put
 			adjust_energy(sleepy_mod * (max_energy * 0.004))
 		if(hydration > 0 || yess)
 			if(!bleed_rate)
-				blood_volume = min(blood_volume + (4 * sleepy_mod), BLOOD_VOLUME_NORMAL)
+				adjust_blood_volume(4 * sleepy_mod, maximum = BLOOD_VOLUME_NORMAL)
 			for(var/obj/item/bodypart/affecting as anything in bodyparts)
 				//for context, it takes 5 small cuts (0.4 x 5) or 3 normal cuts (0.8 x 3) for a bodypart to not be able to heal itself
 				if(affecting.get_bleed_rate() >= 2)
 					continue
-				if(affecting.heal_damage(sleepy_mod * 1.5, sleepy_mod * 1.5, required_status = BODYPART_ORGANIC)) // multiplier due to removing healing from sleep effect
-					src.update_damage_overlays()
+				// if(affecting.heal_damage(sleepy_mod * 1.5, sleepy_mod * 1.5, required_status = BODYPART_ORGANIC, updating_health = FALSE)) // multiplier due to removing healing from sleep effect
+				// 	src.update_damage_overlays()
 				for(var/datum/wound/wound as anything in affecting.wounds)
 					if(!wound.sleep_healing)
 						continue
 					wound.heal_wound(wound.sleep_healing * sleepy_mod)
-			adjustToxLoss( - ( sleepy_mod * 0.5) )
-			if(eyesclosed && !HAS_TRAIT(src, TRAIT_NOSLEEP))
+			if(toxloss)
+				adjustToxLoss(-(sleepy_mod * 0.15), FALSE, TRUE)
+				. |= BODYPART_LIFE_UPDATE_HEALTH
+			if(eyesclosed && !HAS_TRAIT(src, TRAIT_SLEEPIMMUNE))
 				Sleeping(300)
 		tiredness = 0
-	else if(!IsSleeping() && !HAS_TRAIT(src, TRAIT_NOSLEEP))
+	else if(!IsSleeping() && !HAS_TRAIT(src, TRAIT_SLEEPIMMUNE))
 		// Resting on a bed or something
 		if(buckled?.sleepy)
 			if(eyesclosed && !cant_fall_asleep || (eyesclosed && !(fallingas >= 10 && cant_fall_asleep)))
 				if(!fallingas)
 					to_chat(src, span_warning("I'll fall asleep soon..."))
 				fallingas++
+				if(istype(buckled, /obj/structure/bed))
+					var/obj/structure/bed/bed_check = buckled
+					if(bed_check.sheet_tucked)
+						if(fallingas > 10)
+							to_chat(src, ("This bed is so cozy..."))
+							add_stress(/datum/stress_event/cozy_sleep)
+							Sleeping(30 SECONDS)
+							bed_check.sheet_tucked = FALSE
+
 				if(fallingas > 15)
 					Sleeping(300)
 			else if(eyesclosed && fallingas >= 10 && cant_fall_asleep)

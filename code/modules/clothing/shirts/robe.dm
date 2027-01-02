@@ -1,5 +1,5 @@
 /obj/item/clothing/shirt/robe
-	slot_flags = ITEM_SLOT_ARMOR
+	slot_flags = ITEM_SLOT_SHIRT|ITEM_SLOT_ARMOR
 	name = "robe"
 	desc = "A common robe, worn mostly by religious adepts."
 	body_parts_covered = CHEST|GROIN|ARMS|LEGS|VITALS
@@ -13,19 +13,32 @@
 	resistance_flags = FLAMMABLE
 	blocksound = SOFTHIT
 	blade_dulling = DULLING_BASHCHOP
+	slot_equipment_priority = list(
+		ITEM_SLOT_ARMOR,
+		ITEM_SLOT_SHIRT,
+	)
 
-	armor = ARMOR_MINIMAL
+	armor_type = /datum/armor/minimal
 	prevent_crits = list(BCLASS_TWIST)
-	max_integrity = INTEGRITY_POOR
+	max_integrity = INTEGRITY_OLD_POOR
 
-/obj/item/clothing/shirt/robe/plain
+/obj/item/clothing/shirt/robe/colored
+	misc_flags = CRAFTING_TEST_EXCLUDE
+
+/obj/item/clothing/shirt/robe/colored/linen
 	color = CLOTHING_LINEN
 
-/obj/item/clothing/shirt/robe/black
+/obj/item/clothing/shirt/robe/colored/plain
+	color = CLOTHING_LINEN
+
+/obj/item/clothing/shirt/robe/colored/black
 	color = CLOTHING_DARK_INK
 
-/obj/item/clothing/shirt/robe/white
+/obj/item/clothing/shirt/robe/colored/red
+	color = CLOTHING_WINESTAIN_RED
 
+/obj/item/clothing/shirt/robe/colored/purple
+	color = CLOTHING_PLUM_PURPLE
 
 //................ Temple Robes ............... //
 
@@ -49,18 +62,13 @@
 	name = "sun robe"
 	desc = "The cloth of a follower of Astrata."
 	icon_state = "astratarobe"
+
 	sleeved = null
 
 /obj/item/clothing/shirt/robe/noc
 	name = "moon robe"
 	desc = "The cloth of a follower of Noc."
 	icon_state = "nocrobe"
-	sleeved = null
-
-/obj/item/clothing/shirt/robe/necromancer
-	name = "necromancer robes"
-	desc = "Eerie black garb of death."
-	icon_state = "warlock"
 	sleeved = null
 
 /obj/item/clothing/shirt/robe/dendor
@@ -83,16 +91,22 @@
 	desc = "Black robes which cover the body not unlike those in depictions of the Carriageman himself."
 	icon_state = "necrarobe"
 
+/obj/item/clothing/shirt/robe/malum
+	name = "malumite robe"
+	desc = "Holy-duty work robes with an attached apron and rolled up sleeves, for those who toil endlessly."
+	icon_state = "malumrobe"
+
 /obj/item/clothing/shirt/robe/priest
 	name = "solar vestments"
 	desc = "Holy vestments sanctified by divine hands. Caution is advised if not a faithful."
 	icon_state = "priestrobe"
 	dropshrink = 0.8
+	examine_highlight_type = /datum/examine_highlight/divine/priest
 
 /obj/item/clothing/shirt/robe/priest/pickup(mob/living/user)
-	if((user.job != "Priest") && (user.job != "Priestess"))
+	if((user.job != JOB_PRIEST) && (user.job != JOB_PRIEST_FEM))
 		user.visible_message(span_reallybig("UNWORTHY HANDS TOUCH MY VISAGE, CEASE OR BE PUNISHED"))
-		playsound(user, 'sound/misc/astratascream.ogg', 80,  falloff = 0.2)
+		playsound(user, 'sound/misc/gods/astrata_omen.ogg', 80, extrarange = SHORT_RANGE_SOUND_EXTRARANGE)
 		spawn(30)
 			if(loc == user)
 				user.adjust_divine_fire_stacks(5)
@@ -102,45 +116,56 @@
 
 
 //................ Wizard Robes ............... //
-/obj/item/clothing/shirt/robe/courtmage
-	color = CLOTHING_ASH_GREY
+/obj/item/clothing/shirt/robe/colored/courtmage
+	color = CLOTHING_CHALK_WHITE
 
-/obj/item/clothing/shirt/robe/mage/Initialize()
-	color = pick( CLOTHING_PEASANT_BROWN, CLOTHING_SPRING_GREEN, CLOTHING_CHESTNUT, CLOTHING_YELLOW_OCHRE)
+/obj/item/clothing/shirt/robe/colored/mage/Initialize()
+	color = pick(CLOTHING_BERRY_BLUE, CLOTHING_SPRING_GREEN, CLOTHING_TARAXACUM_YELLOW, CLOTHING_WINESTAIN_RED)
 	. = ..()
+
+/obj/item/clothing/shirt/robe/colored/blood
+	color = COLOR_BLOOD_MAGIC
+
+/obj/item/clothing/shirt/robe/bloodweave
+	name = "bloodweave robe"
+	desc = "A seemingly plain robe woven with bloodsteel threads. It radiates a sinister aura."
+	armor_type = /datum/armor/robe/bloodweave
+	prevent_crits = CUT_AND_MINOR_CRITS
+	max_integrity = 250
+	color = COLOR_BLOOD_MAGIC
+	misc_flags = CRAFTING_TEST_EXCLUDE
+	examine_highlight_type = /datum/examine_highlight/heresy_suspicious/bloodmagic
+
+/obj/item/clothing/shirt/robe/bloodweave/Initialize(mapload)
+	. = ..()
+	enchant(/datum/enchantment/on_hit/bloodcurse)
 
 /obj/item/clothing/shirt/robe/wizard
 	name = "wizard's robe"
 	desc = "What wizard's ensemble would be complete without robes?"
 	icon_state = "wizardrobes"
-	allowed_sex = list(MALE)
-	allowed_race = list("human", "tiefling", "aasimar")
-	sellprice = 100
 
 /obj/item/clothing/shirt/robe/magus
-	name = "magus's robe"
-	desc = "A dark padded robe worn by only the most mysterious of mages, the magi."
+	name = "magus robe"
+	desc = "A dark padded robe gilded with golden thread. Worn by only the most mysterious of mages, the magi."
 	icon_state = "warlock"
-	allowed_sex = list(MALE)
-	allowed_race = list("human", "tiefling", "aasimar")
-	sellprice = 150
+	allowed_race = SPECIES_BASE_BODY
 
-	armor = list("blunt" = 40, "slash" = 40, "stab" = 40,  "piercing" = 15, "fire" = 0, "acid" = 0)
-	prevent_crits = list(BCLASS_CUT, BCLASS_TWIST)
+	armor_type = /datum/armor/robe/magus
+	prevent_crits = CUT_AND_MINOR_CRITS
 	max_integrity = 200
-
-
+	sleeved = null
 
 /obj/item/clothing/shirt/robe/merchant
 	name = "guilder jacket"
 	desc = "A fancy jacket common with members of the Mercator Guild."
 	icon_state = "merrobe"
-	sellprice = 30
 
 /obj/item/clothing/shirt/robe/nun
+	name = "nun habit"
 	icon_state = "nun"
 	item_state = "nun"
-	allowed_race = list("human", "tiefling", "dark elf", "elf", "half-elf", "dwarf", "aasimar")
+	allowed_race = SPECIES_BASE_BODY
 	allowed_sex = list(FEMALE)
 
 /obj/item/clothing/shirt/robe/feld
@@ -155,6 +180,15 @@
 	icon_state = "surgrobe"
 	item_state = "surgrobe"
 
+/obj/item/clothing/shirt/robe/courtphysician
+	name = "court physician's robe"
+	desc = "The dark red helps hide blood stains, and is elegant."
+	icon_state = "courtrobe"
+	item_state = "courtrobe"
+	icon = 'icons/roguetown/clothing/courtphys.dmi'
+	mob_overlay_icon = 'icons/roguetown/clothing/onmob/courtphys.dmi'
+	sleeved = 'icons/roguetown/clothing/onmob/helpers/sleeves_courtphys.dmi'
+
 /obj/item/clothing/shirt/robe/archivist
 	name = "archivist's robe"
 	desc = "Robes belonging to seekers of knowledge."
@@ -164,12 +198,8 @@
 	sleeved = 'icons/roguetown/clothing/onmob/helpers/sleeves_shirts.dmi'
 	boobed = TRUE
 	flags_inv = HIDEBOOB
-	r_sleeve_status = SLEEVE_NORMAL
-	l_sleeve_status = SLEEVE_NORMAL
-	allowed_sex = list(MALE, FEMALE)
-	allowed_race = list("human", "tiefling", "aasimar", "elf")
+	allowed_race = SPECIES_BASE_BODY
 	color = null
-	sellprice = 100
 
 /obj/item/clothing/shirt/robe/newmage
 	name = "mage robe"
@@ -182,11 +212,8 @@
 	prevent_crits = list(BCLASS_CUT, BCLASS_BLUNT)
 	mob_overlay_icon = 'icons/roguetown/clothing/onmob/shirts.dmi'
 	sleeved = 'icons/roguetown/clothing/onmob/shirts.dmi'
-	r_sleeve_status = SLEEVE_NORMAL
-	l_sleeve_status = SLEEVE_NORMAL
-	allowed_sex = list(MALE, FEMALE)
 	toggle_icon_state = TRUE
-	armor = ARMOR_PADDED_BAD
+	armor_type = /datum/armor/robe/mage
 	max_integrity = 200
 	color = null
 	hoodtype = /obj/item/clothing/head/hooded/magehood
@@ -194,23 +221,24 @@
 	var/picked
 	var/newicon
 	var/robe_count = 0	/// This var basicly counts the numbers of times this robe has changes its appearence
+	abstract_type = /obj/item/clothing/shirt/robe/newmage
 
 /obj/item/clothing/shirt/robe/newmage/ToggleHood()
 	if(!hoodtoggled)
 		if(ishuman(src.loc))
 			var/mob/living/carbon/human/H = src.loc
-			if(slot_flags == ITEM_SLOT_ARMOR)
+			if(slot_flags & ITEM_SLOT_ARMOR)
 				if(H.wear_armor != src)
 					to_chat(H, span_warning("I should put that on first."))
 					return
-			if(slot_flags == ITEM_SLOT_CLOAK)
+			if(slot_flags & ITEM_SLOT_CLOAK)
 				if(H.cloak != src)
 					to_chat(H, span_warning("I should put that on first."))
 					return
 			if(H.head)
 				to_chat(H, span_warning("I'm already wearing something on my head."))
 				return
-			else if(H.equip_to_slot_if_possible(hood,SLOT_HEAD,0,0,1))
+			else if(H.equip_to_slot_if_possible(hood,ITEM_SLOT_HEAD,0,0,1))
 				hoodtoggled = TRUE
 				if(!picked)
 					if(toggle_icon_state)
@@ -247,20 +275,17 @@
 		H.update_fov_angles()
 	else
 		hood.moveToNullspace()
-	for(var/X in actions)
-		var/datum/action/A = X
-		A.UpdateButtonIcon()
 
 /obj/item/clothing/shirt/robe/newmage/adept
 	name = "adept robe"
-	desc = "Standard robes for an arcane adept."
+	desc = "Standard robes for an arcyne adept."
 	icon = 'icons/roguetown/clothing/shirts.dmi'
 	icon_state = "adept-red"
 	item_state = "adept-red"
 	hoodtype = /obj/item/clothing/head/hooded/magehood/adept
 
 
-/obj/item/clothing/shirt/robe/newmage/adept/MiddleClick(mob/user, params)
+/obj/item/clothing/shirt/robe/newmage/adept/MiddleClick(mob/user, list/modifiers)
 	. = ..()
 	if(!do_after(user, 20, target = user))
 		return
@@ -291,13 +316,13 @@
 
 /obj/item/clothing/shirt/robe/newmage/sorcerer
 	name = "sorcerer robe"
-	desc = "Standard robes for an arcane sorcerer."
+	desc = "Standard robes for an arcyne sorcerer."
 	icon = 'icons/roguetown/clothing/shirts.dmi'
 	icon_state = "sorcerer-red"
 	item_state = "sorcerer-red"
 	hoodtype = /obj/item/clothing/head/hooded/magehood/sorcerer
 
-/obj/item/clothing/shirt/robe/newmage/sorcerer/MiddleClick(mob/user, params)
+/obj/item/clothing/shirt/robe/newmage/sorcerer/MiddleClick(mob/user, list/modifiers)
 	. = ..()
 	if(!do_after(user, 20, target = user))
 		return
@@ -328,14 +353,14 @@
 
 /obj/item/clothing/shirt/robe/newmage/warlock
 	name = "warlock robe"
-	desc = "Standard robes for an arcane sorcerer."
+	desc = "Standard robes for an arcyne sorcerer."
 	icon = 'icons/roguetown/clothing/shirts.dmi'
 	icon_state = "vizier-red"
 	item_state = "vizier-red"
 	sleevetype = "shirt"
 	hoodtype = null
 
-/obj/item/clothing/shirt/robe/newmage/warlock/MiddleClick(mob/user, params)
+/obj/item/clothing/shirt/robe/newmage/warlock/MiddleClick(mob/user, list/modifiers)
 	. = ..()
 	if(!do_after(user, 20, target = user))
 		return
@@ -358,3 +383,61 @@
 	picked = TRUE
 	to_chat(user, span_info("[src] magically changes it's colours!"))
 	playsound(src, 'sound/magic/swap.ogg', 50, TRUE)
+
+/obj/item/clothing/shirt/robe/faceless
+	desc = "A slimmed down, fitting robe made of fine silks and fabrics."
+	color = null
+	icon_state = "facelesscloth" //Credit goes to Cre
+	item_state = "facelesscloth"
+
+/obj/item/clothing/shirt/robe/kimono
+	name = "kimono"
+	desc = "A flowing garment worn by faraway merchants."
+	color = null
+	icon_state = "kimono"
+	item_state = "kimono"
+	sleeved = null
+	sleevetype = null
+	item_flags = ABSTRACT
+
+/obj/item/clothing/shirt/robe/bogwitch
+	name = "bog witch robe"
+	desc = "A robe of unusual design, derived from Osslandic attire, it has become something unique to a hermit in the terrorbog."
+	icon_state = "bogwitch"
+	color = null
+	sleeved = null
+	sleevetype = null
+	misc_flags = CRAFTING_TEST_EXCLUDE
+
+/obj/item/clothing/shirt/robe/bared
+	name = "bared robe"
+	desc = "A robe of basic cloth, it's chest bared open to expose what lay underneath."
+	icon_state = "openrobe"
+	item_state = "openrobe"
+	icon = 'icons/roguetown/clothing/armor.dmi'
+	mob_overlay_icon = 'icons/roguetown/clothing/onmob/armor.dmi'
+	color = CLOTHING_WHITE
+
+/obj/item/clothing/shirt/robe/shepherdvest
+	name = "shepherd vest"
+	desc = "A vest of basic cloth, it's chest bared open to expose what lay underneath."
+	icon_state = "shepherdvest"
+	item_state = "shepherdvest"
+	icon = 'icons/roguetown/clothing/armor.dmi'
+	mob_overlay_icon = 'icons/roguetown/clothing/onmob/armor.dmi'
+	color = CLOTHING_WHITE
+
+/obj/item/clothing/shirt/robe/hag //Not a boon item, but nonetheless something they have
+	slot_flags = ITEM_SLOT_ARMOR|ITEM_SLOT_SHIRT|ITEM_SLOT_CLOAK
+	name = "wyrd robe"
+	desc = "A robe with an ancient design, unknown to tailors and sewers here."
+	body_parts_covered = CHEST|GROIN|ARMS|LEGS|VITALS
+	icon_state = "hag"
+	icon = 'icons/roguetown/clothing/armor.dmi'
+	mob_overlay_icon = 'icons/roguetown/clothing/onmob/armor.dmi'
+	sleeved = 'icons/roguetown/clothing/onmob/helpers/sleeves_armor.dmi'
+	boobed = TRUE
+	color = null
+	r_sleeve_status = SLEEVE_NORMAL
+	l_sleeve_status = SLEEVE_NORMAL
+

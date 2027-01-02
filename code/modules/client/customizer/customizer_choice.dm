@@ -40,26 +40,28 @@
 		set_accessory_type(prefs, default_accessory, entry)
 	return entry
 
-/datum/customizer_choice/proc/randomize_entry(datum/customizer_entry/entry, datum/preferences/prefs)
-	var/random_accessory
-	if(generic_random_pick && sprite_accessories)
-		random_accessory = pick(sprite_accessories)
-	else
-		random_accessory = get_random_accessory(entry, prefs)
-	if(random_accessory)
-		set_accessory_type(prefs, random_accessory, entry)
-	var/random_color = get_random_color(entry, prefs, entry?.accessory_type)
-	if(random_color)
-		entry.accessory_colors = random_color
+/datum/customizer_choice/proc/randomize_entry(datum/customizer_entry/entry, datum/preferences/prefs, color = TRUE, accessory = TRUE)
+	if(accessory)
+		var/random_accessory
+		if(generic_random_pick && sprite_accessories)
+			random_accessory = pick(sprite_accessories)
+		else
+			random_accessory = get_random_accessory(entry, prefs)
+		if(random_accessory)
+			set_accessory_type(prefs, random_accessory, entry)
+	if(color)
+		var/random_color = get_random_color(entry, prefs, entry?.accessory_type)
+		if(random_color)
+			set_accessory_colors(prefs, entry, random_color)
 	on_randomize_entry(entry, prefs)
 
 /datum/customizer_choice/proc/on_randomize_entry(datum/customizer_entry/entry, datum/preferences/prefs)
 	return
 
-/datum/customizer_choice/proc/get_random_accessory(datum/customizer_entry/entry, datum/preferences/prefs)
+/datum/customizer_choice/proc/get_random_accessory(datum/customizer_entry/entry, mob/living/carbon/human/human)
 	return
 
-/datum/customizer_choice/proc/get_random_color(datum/customizer_entry/entry, datum/preferences/prefs, accessory_type)
+/datum/customizer_choice/proc/get_random_color(datum/customizer_entry/entry, mob/living/carbon/human/human, accessory_type)
 	return
 
 /datum/customizer_choice/proc/show_pref_choices(datum/preferences/prefs, datum/customizer_entry/entry, customizer_type)
@@ -75,24 +77,97 @@
 	if(accessory)
 		var/accessory_link
 		var/arrows_string
+		var/dropdown_button
+
 		if(length(sprite_accessories) > 1)
-			accessory_link = "href='?_src_=prefs;task=change_customizer;customizer=[customizer_type];customizer_task=choose_acc'"
-			arrows_string = "<a href='?_src_=prefs;task=change_customizer;customizer=[customizer_type];customizer_task=rotate;rotate=prev''><</a><a href='?_src_=prefs;task=change_customizer;customizer=[customizer_type];customizer_task=rotate;rotate=next''>></a>"
+			accessory_link = "href='byond://?_src_=prefs;task=change_customizer;customizer=[customizer_type];customizer_task=choose_acc'"
+			arrows_string = "<a href='byond://?_src_=prefs;task=change_customizer;customizer=[customizer_type];customizer_task=rotate;rotate=prev' style='font-size:16px; padding:0 5px;'><</a><a href='byond://?_src_=prefs;task=change_customizer;customizer=[customizer_type];customizer_task=rotate;rotate=next' style='font-size:16px; padding:0 5px;'>></a>"
+			dropdown_button = "<a href='byond://?_src_=prefs;task=change_customizer;customizer=[customizer_type];customizer_task=toggle_dropdown' style='font-size:12px; padding:0 5px;'>View All</a>"
 		else
 			accessory_link = "class='linkOff'"
-			arrows_string = "<a class='linkOff'><</a><a class='linkOff'>></a>"
-		if(length(sprite_accessories) > 1)
-			dat += "<br>[arrows_string]<a [accessory_link]>[accessory.name]</a>"
+			arrows_string = "<a class='linkOff' style='font-size:16px; padding:0 5px;'><</a><a class='linkOff' style='font-size:16px; padding:0 5px;'>></a>"
+			dropdown_button = ""
+
+		dat += "<div style='text-align:center; margin:10px 0;'>"
+		dat += "<div style='background-color:#0a0a0a; padding:10px; border-radius:5px; display:inline-block;'>"
+
+		dat += "<div style='margin-bottom:5px;'>"
+		dat += "<img id='accessory_preview' src='\ref[initial(accessory.icon)]?state=[initial(accessory.icon_state)]'/>"
+		dat += "</div>"
+
+		dat += "<div style='margin:5px 0;'>"
+		dat += "[arrows_string] <a [accessory_link]>[accessory.name]</a> [dropdown_button]"
+		dat += "</div>"
+
+		dat += "</div>"
+		dat += "</div>"
+
+		// Dropdown grid (hidden by default, toggled via href)
+		if(entry.show_dropdown && length(sprite_accessories) > 1)
+			dat += "<div style='background-color:#1a1a1a; padding:10px; border-radius:5px; margin:10px 0;'>"
+			dat += "<div style='display:grid; grid-template-columns:repeat(auto-fill, minmax(80px, 1fr)); gap:8px; max-height:300px; overflow-y:auto;'>"
+
+			var/grid_index = 0
+			for(var/acc_type in sprite_accessories)
+				var/datum/sprite_accessory/acc = SPRITE_ACCESSORY(acc_type)
+				var/is_selected = (acc_type == entry.accessory_type)
+				var/border_style = is_selected ? "border:2px solid #4a9eff;" : "border:1px solid #333;"
+				grid_index++
+
+				dat += "<a href='byond://?_src_=prefs;task=change_customizer;customizer=[customizer_type];customizer_task=select_acc;acc_type=[acc_type]' style='text-decoration:none;'>"
+				dat += "<div id='grid_container_[grid_index]' style='background-color:#0a0a0a; padding:5px; border-radius:3px; [border_style] text-align:center; cursor:pointer;'>"
+				dat += "<img id='grid_preview_[grid_index]' src='\ref[initial(acc.icon)]?state=[initial(acc.icon_state)]' style='display:block; margin:0 auto;'/>"
+				dat += "<div style='font-size:10px; margin-top:3px; color:[is_selected ? "#4a9eff" : "#ffffff"];'>[acc.name]</div>"
+				dat += "<script>"
+				dat += "(function() {"
+				dat += "  var container = document.getElementById('grid_container_[grid_index]');"
+				dat += "  var img = document.getElementById('grid_preview_[grid_index]');"
+				dat += "  var baseUrl = '\ref[initial(acc.icon)]';"
+				dat += "  var directions = \['', '&dir=4', '&dir=8', '&dir=1'\];"
+				dat += "  var currentDir = 0;"
+				dat += "  var animInterval;"
+				dat += "  container.addEventListener('mouseenter', function() {"
+				dat += "    animInterval = setInterval(function() {"
+				dat += "      currentDir = (currentDir + 1) % directions.length;"
+				dat += "      img.src = baseUrl + '?state=[initial(acc.icon_state)]' + directions\[currentDir\];"
+				dat += "    }, 200);"
+				dat += "  });"
+				dat += "  container.addEventListener('mouseleave', function() {"
+				dat += "    clearInterval(animInterval);"
+				dat += "    currentDir = 0;"
+				dat += "    img.src = baseUrl + '?state=[initial(acc.icon_state)]';"
+				dat += "  });"
+				dat += "})();"
+				dat += "</script>"
+				dat += "</div>"
+				dat += "</a>"
+
+			dat += "</div>"
+			dat += "</div>"
 
 		if(allows_accessory_color_customization)
-			dat += "<br><a href='?_src_=prefs;task=change_customizer;customizer=[customizer_type];customizer_task=reset_colors'>Reset colors</a>"
+			dat += "<br><a href='byond://?_src_=prefs;task=change_customizer;customizer=[customizer_type];customizer_task=reset_colors'>Reset colors</a>"
 			var/list/color_list = color_string_to_list(entry.accessory_colors)
 			for(var/index in 1 to accessory.color_keys)
 				var/named_index = (accessory.color_keys == 1) ? accessory.color_key_name : accessory.color_key_names[index]
-				dat += "<br>[named_index]: <a href='?_src_=prefs;task=change_customizer;customizer=[customizer_type];customizer_task=acc_color;color_index=[index]''><span class='color_holder_box' style='background-color:[color_list[index]]'></span></a>"
+				dat += "<br>[named_index]: <a href='byond://?_src_=prefs;task=change_customizer;customizer=[customizer_type];customizer_task=acc_color;color_index=[index]''><span class='color_holder_box' style='background-color:[color_list[index]]'></span></a>"
 
 /datum/customizer_choice/proc/handle_topic(mob/user, list/href_list, datum/preferences/prefs, datum/customizer_entry/entry, customizer_type)
 	switch(href_list["customizer_task"])
+		if("toggle_dropdown")
+			if(!sprite_accessories)
+				return
+			entry.show_dropdown = !entry.show_dropdown
+
+		if("select_acc")
+			if(!sprite_accessories)
+				return
+			var/acc_type = text2path(href_list["acc_type"])
+			if(!(acc_type in sprite_accessories))
+				return
+			set_accessory_type(prefs, acc_type, entry)
+			entry.show_dropdown = FALSE // Close dropdown after selection
+
 		if("choose_acc")
 			if(!sprite_accessories)
 				return
@@ -100,7 +175,7 @@
 			for(var/choice_type in sprite_accessories)
 				var/datum/sprite_accessory/accessory = SPRITE_ACCESSORY(choice_type)
 				choice_list[accessory.name] = choice_type
-			var/chosen_input = browser_input_list(user, "Choose your [lowertext(name)] appearance:", "Character Preference", choice_list)
+			var/chosen_input = browser_input_list(user, "Choose your [LOWER_TEXT(name)] appearance:", "Character Preference", choice_list)
 			if(!chosen_input)
 				return
 			var/choice_type = choice_list[chosen_input]
@@ -142,7 +217,7 @@
 			var/new_color = color_pick_sanitized_lumi(user, "Choose your accessory color:", "Character Preference","[color_list[index]]")
 			if(!new_color)
 				return
-			color_list[index] = sanitize_hexcolor(new_color, 6, TRUE)
+			color_list[index] = sanitize_hexcolor(new_color)
 			entry.accessory_colors = color_list_to_string(color_list)
 		if("reset_colors")
 			if(!sprite_accessories || !allows_accessory_color_customization)
@@ -181,6 +256,9 @@
 	entry?.accessory_type = new_accessory_type
 	var/datum/sprite_accessory/accessory = SPRITE_ACCESSORY(entry?.accessory_type)
 	entry.accessory_colors = accessory.get_default_colors(color_key_source_list_from_prefs(prefs))
+
+/datum/customizer_choice/proc/set_accessory_colors(datum/preferences/prefs, datum/customizer_entry/entry, color)
+	entry.accessory_colors = color
 
 /datum/customizer_choice/proc/reset_accessory_colors(datum/preferences/prefs, datum/customizer_entry/entry)
 	if(!entry?.accessory_type)

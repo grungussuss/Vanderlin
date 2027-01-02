@@ -1,15 +1,16 @@
 
 /mob/living/simple_animal/hostile/retaliate/cow
-	icon = 'icons/roguetown/mob/monster/cow.dmi'
 	name = "moo-beast"
 	desc = "The grail of many farmers. Commonfolk associate the motherly sow with Eora, and the raging bull with Ravox."
+	icon = 'icons/roguetown/mob/monster/cow.dmi'
 	icon_state = "cow"
 	icon_living = "cow"
 	icon_dead = "cow_dead"
 	icon_gib = "cow_gib"
+	indexed = TRUE
 
 	animal_species = /mob/living/simple_animal/hostile/retaliate/bull
-	faction = list("cows")
+	faction = list(FACTION_NEUTRAL)
 	gender = FEMALE
 	footstep_type = FOOTSTEP_MOB_SHOE
 	emote_hear = list("brays.")
@@ -20,10 +21,12 @@
 						/obj/item/alch/sinew = 1,
 						/obj/item/alch/bone = 1)
 	butcher_results = list(/obj/item/reagent_containers/food/snacks/meat/steak = 6,
+						/obj/item/reagent_containers/food/snacks/meat/ribs = 1,
 						/obj/item/natural/hide = 2,
 						/obj/item/alch/sinew = 2,
 						/obj/item/alch/bone = 1)
 	perfect_butcher_results = list(/obj/item/reagent_containers/food/snacks/meat/steak = 8,
+						/obj/item/reagent_containers/food/snacks/meat/ribs = 3,
 						/obj/item/natural/hide = 3,
 						/obj/item/alch/sinew = 2,
 						/obj/item/alch/bone = 1)
@@ -35,7 +38,6 @@
 					/obj/item/reagent_containers/food/snacks/produce/vegetable/turnip,
 					/obj/item/reagent_containers/food/snacks/produce/vegetable/cabbage)
 	pooptype = /obj/item/natural/poo/cow
-	milk_reagent = /datum/reagent/consumable/milk
 	tame_chance = 25
 	bonus_tame_chance = 15
 
@@ -47,18 +49,16 @@
 	base_speed = 4
 	base_constitution = 4
 	base_strength = 4
-	childtype = list(/mob/living/simple_animal/hostile/retaliate/cow/cowlet = 95,
-					/mob/living/simple_animal/hostile/retaliate/cow/cowlet/bullet = 5)
 	remains_type = /obj/effect/decal/remains/cow
-
-
+	happy_funtime_mob = TRUE
+	generate_genetics = TRUE
 
 	ai_controller = /datum/ai_controller/basic_controller/cow
 	var/can_breed = TRUE
 	var/can_tip = TRUE
 
 /mob/living/simple_animal/hostile/retaliate/cow/Initialize()
-	..()
+	. = ..()
 	if(can_tip)
 		AddComponent(/datum/component/tippable, \
 			0.5 SECONDS, \
@@ -66,17 +66,22 @@
 			rand(25 SECONDS, 50 SECONDS), \
 			null,\
 			CALLBACK(src, PROC_REF(after_cow_tipped)),\
-			CALLBACK(src, PROC_REF(after_cow_untipped)))
-
+			CALLBACK(src, PROC_REF(after_cow_untipped)),\
+		)
 
 	if(can_breed)
 		AddComponent(\
 			/datum/component/breed,\
 			list(/mob/living/simple_animal/hostile/retaliate/cow, /mob/living/simple_animal/hostile/retaliate/bull),\
 			3 MINUTES,\
-			list(/mob/living/simple_animal/hostile/retaliate/cow/cowlet = 95, /mob/living/simple_animal/hostile/retaliate/cow/cowlet/bullet = 5),\
+			list(/mob/living/simple_animal/hostile/retaliate/cow/cowlet = 90, /mob/living/simple_animal/hostile/retaliate/cow/cowlet/bullet = 10),\
 			CALLBACK(src, PROC_REF(after_birth)),\
 		)
+	udder_component()
+
+///wrapper for the udder component addition so you can have uniquely uddered cow subtypes
+/mob/living/simple_animal/hostile/retaliate/cow/proc/udder_component()
+	AddComponent(/datum/component/udder)
 
 /obj/effect/decal/remains/cow
 	name = "remains"
@@ -95,48 +100,10 @@
 		if("idle")
 			return pick('sound/vo/mobs/cow/idle (1).ogg','sound/vo/mobs/cow/idle (2).ogg','sound/vo/mobs/cow/idle (3).ogg','sound/vo/mobs/cow/idle (4).ogg','sound/vo/mobs/cow/idle (5).ogg')
 
-/mob/living/simple_animal/hostile/retaliate/cow/proc/after_birth(mob/living/simple_animal/hostile/retaliate/cow/cowlet/baby, mob/living/partner)
-	return
-
 /mob/living/simple_animal/hostile/retaliate/cow/simple_limb_hit(zone)
-	if(!zone)
-		return ""
 	switch(zone)
-		if(BODY_ZONE_PRECISE_R_EYE)
-			return "head"
-		if(BODY_ZONE_PRECISE_L_EYE)
-			return "head"
-		if(BODY_ZONE_PRECISE_NOSE)
+		if(BODY_ZONE_PRECISE_NOSE, BODY_ZONE_PRECISE_MOUTH)
 			return "snout"
-		if(BODY_ZONE_PRECISE_MOUTH)
-			return "snout"
-		if(BODY_ZONE_PRECISE_SKULL)
-			return "head"
-		if(BODY_ZONE_PRECISE_EARS)
-			return "head"
-		if(BODY_ZONE_PRECISE_NECK)
-			return "neck"
-		if(BODY_ZONE_PRECISE_L_HAND)
-			return "foreleg"
-		if(BODY_ZONE_PRECISE_R_HAND)
-			return "foreleg"
-		if(BODY_ZONE_PRECISE_L_FOOT)
-			return "leg"
-		if(BODY_ZONE_PRECISE_R_FOOT)
-			return "leg"
-		if(BODY_ZONE_PRECISE_STOMACH)
-			return "stomach"
-		if(BODY_ZONE_HEAD)
-			return "head"
-		if(BODY_ZONE_R_LEG)
-			return "leg"
-		if(BODY_ZONE_L_LEG)
-			return "leg"
-		if(BODY_ZONE_R_ARM)
-			return "foreleg"
-		if(BODY_ZONE_L_ARM)
-			return "foreleg"
-
 	return ..()
 
 /*
@@ -164,15 +131,15 @@
 	ai_controller.set_blackboard_key(BB_BASIC_MOB_TIPPER, tipper)
 
 /mob/living/simple_animal/hostile/retaliate/bull
-	icon = 'icons/roguetown/mob/monster/cow.dmi'
 	name = "moo-beast bull"
 	desc = "Rambunctious as the war-saint himself, a depiction of the moo-beast bull looms on the standard of the Valorian city-state called Andalvia."
+	icon = 'icons/roguetown/mob/monster/cow.dmi'
 	icon_state = "bull"
 	icon_living = "bull"
 	icon_dead = "bull_dead"
 	icon_gib = "bull_gib"
 
-	faction = list("cows")
+	faction = list(FACTION_NEUTRAL)
 	footstep_type = FOOTSTEP_MOB_SHOE
 	emote_hear = list("chews.")
 	emote_see = list("shakes his head.", "chews his cud.")
@@ -181,10 +148,12 @@
 						/obj/item/alch/sinew = 1,
 						/obj/item/alch/bone = 1)
 	butcher_results = list(/obj/item/reagent_containers/food/snacks/meat/steak = 7,
+						/obj/item/reagent_containers/food/snacks/meat/ribs = 1,
 						/obj/item/natural/hide = 3,
 						/obj/item/alch/sinew = 2,
 						/obj/item/alch/bone = 1)
 	perfect_butcher_results = list(/obj/item/reagent_containers/food/snacks/meat/steak = 9,
+						/obj/item/reagent_containers/food/snacks/meat/ribs = 3,
 						/obj/item/natural/hide = 4,
 						/obj/item/alch/sinew = 2,
 						/obj/item/alch/bone = 1)
@@ -208,9 +177,8 @@
 	base_strength = 12
 	base_speed = 2
 	remains_type = /obj/effect/decal/remains/cow
-
-
-
+	happy_funtime_mob = TRUE
+	generate_genetics = TRUE
 	ai_controller = /datum/ai_controller/basic_controller/cow
 
 /mob/living/simple_animal/hostile/retaliate/bull/Initialize()
@@ -218,15 +186,9 @@
 
 	AddComponent(\
 		/datum/component/breed,\
-		list(/mob/living/simple_animal/hostile/retaliate/cow, /mob/living/simple_animal/hostile/retaliate/bull),\
-		3 MINUTES,\
-		list(/mob/living/simple_animal/hostile/retaliate/cow/cowlet = 95, /mob/living/simple_animal/hostile/retaliate/cow/cowlet/bullet = 5),\
-		CALLBACK(src, PROC_REF(after_birth)),\
+		can_breed_with = list(/mob/living/simple_animal/hostile/retaliate/cow, /mob/living/simple_animal/hostile/retaliate/bull),\
+		breed_timer = 2 MINUTES\
 	)
-
-/mob/living/simple_animal/hostile/retaliate/bull/proc/after_birth(mob/living/simple_animal/hostile/retaliate/cow/cowlet/baby, mob/living/partner)
-	return
-
 
 /mob/living/simple_animal/hostile/retaliate/bull/get_sound(input)
 	switch(input)
@@ -244,43 +206,9 @@
 	return
 
 /mob/living/simple_animal/hostile/retaliate/bull/simple_limb_hit(zone)
-	if(!zone)
-		return ""
 	switch(zone)
-		if(BODY_ZONE_PRECISE_R_EYE)
-			return "head"
-		if(BODY_ZONE_PRECISE_L_EYE)
-			return "head"
-		if(BODY_ZONE_PRECISE_NOSE)
+		if(BODY_ZONE_PRECISE_NOSE, BODY_ZONE_PRECISE_MOUTH)
 			return "snout"
-		if(BODY_ZONE_PRECISE_MOUTH)
-			return "snout"
-		if(BODY_ZONE_PRECISE_SKULL)
-			return "head"
-		if(BODY_ZONE_PRECISE_EARS)
-			return "head"
-		if(BODY_ZONE_PRECISE_NECK)
-			return "neck"
-		if(BODY_ZONE_PRECISE_L_HAND)
-			return "foreleg"
-		if(BODY_ZONE_PRECISE_R_HAND)
-			return "foreleg"
-		if(BODY_ZONE_PRECISE_L_FOOT)
-			return "leg"
-		if(BODY_ZONE_PRECISE_R_FOOT)
-			return "leg"
-		if(BODY_ZONE_PRECISE_STOMACH)
-			return "stomach"
-		if(BODY_ZONE_HEAD)
-			return "head"
-		if(BODY_ZONE_R_LEG)
-			return "leg"
-		if(BODY_ZONE_L_LEG)
-			return "leg"
-		if(BODY_ZONE_R_ARM)
-			return "foreleg"
-		if(BODY_ZONE_L_ARM)
-			return "foreleg"
 	return ..()
 
 /mob/living/simple_animal/hostile/retaliate/cow/cowlet
@@ -293,7 +221,7 @@
 
 	animal_species = null
 	mob_size = MOB_SIZE_SMALL
-	pass_flags = PASSTABLE | PASSMOB
+	pass_flags = PASSMOB
 
 	botched_butcher_results = list(/obj/item/reagent_containers/food/snacks/meat/mince/beef = 1)
 	butcher_results = list(/obj/item/reagent_containers/food/snacks/meat/steak = 1)
@@ -302,7 +230,6 @@
 
 	health = CALF_HEALTH
 	maxHealth = CALF_HEALTH
-	milk_reagent = null
 
 	base_intents = list(/datum/intent/simple/headbutt)
 	melee_damage_lower = 1
@@ -316,7 +243,10 @@
 	ai_controller = /datum/ai_controller/basic_controller/cow/baby
 	can_breed = FALSE
 	can_tip = FALSE
+	generate_genetics = FALSE
 
+/mob/living/simple_animal/hostile/retaliate/cow/cowlet/udder_component()
+	return
 
 /mob/living/simple_animal/hostile/retaliate/cow/cowlet/bullet
 	desc = "So cute! Be careful of those horns, though."

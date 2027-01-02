@@ -1,157 +1,61 @@
 #define POPCOUNT_SURVIVORS "survivors"					//Not dead at roundend
 #define POPCOUNT_ESCAPEES "escapees"					//Not dead and on centcom/shuttles marked as escaped
 
-/datum/controller/subsystem/ticker/proc/gather_roundend_feedback()
-	gather_antag_data()
-	var/json_file = file("[GLOB.log_directory]/round_end_data.json")
-	var/list/file_data = list("escapees" = list("humans" = list(), "silicons" = list(), "others" = list(), "npcs" = list()), "abandoned" = list("humans" = list(), "silicons" = list(), "others" = list(), "npcs" = list()), "ghosts" = list(), "additional data" = list())
-	var/num_survivors = 0
-	var/num_escapees = 0
-	for(var/mob/m in GLOB.mob_list)
-		var/escaped
-		var/category
-		var/list/mob_data = list()
-		if(isnewplayer(m))
-			continue
-		if(m.mind)
-			if(m.stat != DEAD && !isbrain(m) && !iscameramob(m))
-				num_survivors++
-			mob_data += list("name" = m.name, "ckey" = ckey(m.mind.key))
-			if(isobserver(m))
-				escaped = "ghosts"
-			else if(isliving(m))
-				var/mob/living/L = m
-				mob_data += list("location" = get_area(L), "health" = L.health)
-				if(ishuman(L))
-					var/mob/living/carbon/human/H = L
-					category = "humans"
-					mob_data += list("job" = H.mind.assigned_role.title, "species" = H.dna.species.name)
-			else
-				category = "others"
-				mob_data += list("typepath" = m.type)
-		if(!escaped)
-			if((m.onCentCom()))
-				escaped = "escapees"
-				num_escapees++
-			else
-				escaped = "abandoned"
-		if(!m.mind && (!ishuman(m)))
-			var/list/npc_nest = file_data["[escaped]"]["npcs"]
-			if(npc_nest.Find(initial(m.name)))
-				file_data["[escaped]"]["npcs"]["[initial(m.name)]"] += 1
-			else
-				file_data["[escaped]"]["npcs"]["[initial(m.name)]"] = 1
-		else
-			if(isobserver(m))
-				var/pos = length(file_data["[escaped]"]) + 1
-				file_data["[escaped]"]["[pos]"] = mob_data
-			else
-				if(!category)
-					category = "others"
-					mob_data += list("name" = m.name, "typepath" = m.type)
-				var/pos = length(file_data["[escaped]"]["[category]"]) + 1
-				file_data["[escaped]"]["[category]"]["[pos]"] = mob_data
-	WRITE_FILE(json_file, json_encode(file_data))
-	SSblackbox.record_feedback("nested tally", "round_end_stats", num_survivors, list("survivors", "total"))
-	SSblackbox.record_feedback("nested tally", "round_end_stats", num_escapees, list("escapees", "total"))
-	SSblackbox.record_feedback("nested tally", "round_end_stats", GLOB.joined_player_list.len, list("players", "total"))
-	SSblackbox.record_feedback("nested tally", "round_end_stats", GLOB.joined_player_list.len - num_survivors, list("players", "dead"))
-	. = list()
-	.[POPCOUNT_SURVIVORS] = num_survivors
-	.[POPCOUNT_ESCAPEES] = num_escapees
-
-/datum/controller/subsystem/ticker/proc/gather_antag_data()
-	var/team_gid = 1
-	var/list/team_ids = list()
-
-	for(var/datum/antagonist/A in GLOB.antagonists)
-		if(!A.owner)
-			continue
-
-		var/list/antag_info = list()
-		antag_info["key"] = A.owner.key
-		antag_info["name"] = A.owner.name
-		antag_info["antagonist_type"] = A.type
-		antag_info["antagonist_name"] = A.name //For auto and custom roles
-		antag_info["objectives"] = list()
-		antag_info["team"] = list()
-		var/datum/team/T = A.get_team()
-		if(T)
-			antag_info["team"]["type"] = T.type
-			antag_info["team"]["name"] = T.name
-			if(!team_ids[T])
-				team_ids[T] = team_gid++
-			antag_info["team"]["id"] = team_ids[T]
-
-		if(A.objectives.len)
-			for(var/datum/objective/O in A.objectives)
-				var/result = O.check_completion() ? "SUCCESS" : "FAIL"
-				antag_info["objectives"] += list(list("objective_type"=O.type,"text"=O.explanation_text,"result"=result))
-		SSblackbox.record_feedback("associative", "antagonists", 1, antag_info)
-
 /mob/proc/do_game_over()
 	if(SSticker.current_state != GAME_STATE_FINISHED)
 		return
-	status_flags |= GODMODE
+	add_traits(list(TRAIT_GODMODE, TRAIT_NO_TRANSFORM), ROUNDSTART_TRAIT)
 	ai_controller?.set_ai_status(AI_STATUS_OFF)
 	if(client)
-		client.verbs |= /client/proc/lobbyooc
-		client.verbs |= /client/proc/view_stats
+		add_verb(client, /client/proc/lobbyooc)
+		add_verb(client, /client/proc/view_stats)
 		client.show_game_over()
 
 /mob/living/do_game_over()
 	..()
-	adjustEarDamage(0, 6000)
+	ADD_TRAIT(src, TRAIT_DEAF, TRAIT_GENERIC)
 	Stun(6000, 1, 1)
 	ADD_TRAIT(src, TRAIT_MUTE, TRAIT_GENERIC)
 	walk(src, 0) //stops them mid pathing even if they're stunimmune
 	if(client)
-		client.verbs |= /client/proc/commendsomeone
+		add_verb(client, /client/proc/commendsomeone)
 
 /client/proc/show_game_over()
-	var/atom/movable/screen/splash/credits/S = new(src, FALSE)
+	var/atom/movable/screen/splash/credits/S = new(null, null, src, FALSE, FALSE)
 	S.Fade(FALSE,FALSE)
 	RollCredits()
-//	if(GLOB.credits_icons.len)
-//		for(var/i=0, i<=GLOB.credits_icons.len, i++)
-//			var/atom/movable/screen/P = new()
-//			P.layer = SPLASHSCREEN_LAYER+1
-//			P.appearance = GLOB.credits_icons
-//			screen += P
 
 /datum/controller/subsystem/ticker/proc/declare_completion()
 	set waitfor = FALSE
 
 	log_game("The round has ended.")
 
-	INVOKE_ASYNC(world, TYPE_PROC_REF(/world, flush_byond_tracy))
-
-	to_chat(world, "<BR><BR><BR><span class='reallybig'>So ends this tale of Vanderlin.</span>")
+	to_chat(world, "<BR><BR><BR><span class='reallybig'>So ends this tale of [SSmapping.config?.map_name || "Vanderlin"].</span>")
 	get_end_reason()
 
 	var/list/key_list = list()
 	for(var/client/C in GLOB.clients)
 		if(C.mob)
-			SSdroning.kill_droning(C)
+			C.mob.cancel_looping_ambience()
 			C.mob.playsound_local(C.mob, 'sound/misc/roundend.ogg', 100, FALSE)
 		if(isliving(C.mob) && C.ckey)
 			key_list += C.ckey
-//	if(key_list.len)
-//		add_roundplayed(key_list)
+
 	for(var/mob/living/carbon/human/H in GLOB.player_list)
 		if(H.stat != DEAD)
 			if(H.get_triumphs() < 0)
 				H.adjust_triumphs(1)
-	add_roundplayed(key_list)
-//	SEND_SOUND(world, sound(pick('sound/misc/roundend1.ogg','sound/misc/roundend2.ogg')))
-//	SEND_SOUND(world, sound('sound/misc/roundend.ogg'))
 
+	add_roundplayed(key_list)
+
+	update_god_rankings()
+
+	var/outro_song = pick('sound/music/credits.ogg', /*'sound/music/credits2.ogg'*/)
 	for(var/mob/M in GLOB.mob_list)
 		M.do_game_over()
-		M.playsound_local(M, 'sound/music/credits.ogg', 100, FALSE)
+		M.playsound_local(M, outro_song, 100, FALSE)
 
-	for(var/I in round_end_events)
-		var/datum/callback/cb = I
+	for(var/datum/callback/cb as anything in round_end_events)
 		cb.InvokeAsync()
 	LAZYCLEARLIST(round_end_events)
 
@@ -163,13 +67,17 @@
 
 	gamemode_report()
 
-	to_chat(world, personal_objectives_report())
+	sleep(8 SECONDS)
 
-	sleep(10 SECONDS)
+	var/datum/triumph_buy/communal/psydon_retirement_fund/fund = locate() in SStriumphs.triumph_buy_datums
+	if(fund && SStriumphs.communal_pools[fund.type] > 0)
+		fund.on_activate()
+
+	sleep(6 SECONDS)
 
 	players_report()
 
-	SSvote.initiate_vote("map", "Psydon")
+	SSvote.initiate_vote("map", "Psydon", TRUE)
 
 	CHECK_TICK
 
@@ -212,18 +120,14 @@
 	var/end_reason
 
 	if(!check_for_lord(TRUE)) //TRUE forces the check, otherwise it will autofail.
-		end_reason = pick("Without a Monarch, they were doomed to become slaves of Zizo.",
-						"Without a Monarch, they were doomed to be eaten by nite creachers.",
-						"Without a Monarch, they were doomed to become victims of Gehenna.",
-						"Without a Monarch, they were doomed to enjoy a mass-suicide.",
-						"Without a Monarch, the Lich made them his playthings.",
-						"Without a Monarch, some jealous rival reigned in tyranny.",
-						"Without a Monarch, the town was abandoned.")
+		end_reason = pick("Without a Monarch, the forces of Zizo grew ever bolder.",
+						"Without a Monarch, [SSmapping.config?.map_name || "the settlement"] fell into turmoil.",
+						"Without a Monarch, some jealous rival reigned in tyranny.")
 
 	if(vampire_werewolf() == "vampire")
-		end_reason = "When the Vampires finished sucking the town dry, they moved on to the next one."
+		end_reason = "When the Vampires finished sucking [SSmapping.config?.map_name || "the town"] dry, they moved on to the next one."
 	if(vampire_werewolf() == "werewolf")
-		end_reason = "The Werevolves formed an unholy clan, marauding Rockhill until the end of its daes."
+		end_reason = "The Werevolves formed an unholy clan, marauding [SSmapping.config?.map_name || "the town"] until the end of its daes."
 
 	if(SSmapping.retainer.cult_ascended)
 		end_reason = "ZIZOZIZOZIZOZIZO"
@@ -233,9 +137,9 @@
 
 
 	if(end_reason)
-		to_chat(world, "<span class='big bold'>[end_reason].</span>")
+		to_chat(world, span_bigbold("[end_reason]."))
 	else
-		to_chat(world, "<span class='big bold'>The town has managed to survive another week.</span>")
+		to_chat(world, span_bigbold("[SSmapping.config?.map_name || "The town"] has managed to survive another week."))
 
 /datum/controller/subsystem/ticker/proc/gamemode_report()
 	//TODO: This is a copypaste of antag_report(), this should be deleted
@@ -292,8 +196,7 @@
 		if(last.show_in_roundend)
 			last.roundend_report_footer()
 
-
-	return
+	to_chat(world, personal_objectives_report())
 
 /datum/controller/subsystem/ticker/proc/standard_reboot()
 	if(ready_for_reboot)
@@ -319,24 +222,21 @@
 	//Medals
 	parts += medal_report()
 
-	listclearnulls(parts)
+	list_clear_nulls(parts)
 
 	return parts.Join()
 
 /datum/controller/subsystem/ticker/proc/survivor_report(popcount)
 	var/list/parts = list()
-	var/station_evacuated = round_end
 
 	if(GLOB.round_id)
 		var/statspage = CONFIG_GET(string/roundstatsurl)
-		var/info = statspage ? "<a href='?action=openLink&link=[url_encode(statspage)][GLOB.round_id]'>[GLOB.round_id]</a>" : GLOB.round_id
+		var/info = statspage ? "<a href='byond://?action=openLink&link=[url_encode(statspage)][GLOB.round_id]'>[GLOB.round_id]</a>" : GLOB.round_id
 		parts += "[FOURSPACES]Round ID: <b>[info]</b>"
 	parts += "[FOURSPACES]Shift Duration: <B>[DisplayTimeText(world.time - SSticker.round_start_time)]</B>"
 	var/total_players = GLOB.joined_player_list.len
 	if(total_players)
 		parts+= "[FOURSPACES]Total Population: <B>[total_players]</B>"
-		if(station_evacuated)
-			parts += "<BR>[FOURSPACES]Evacuation Rate: <B>[popcount[POPCOUNT_ESCAPEES]] ([PERCENT(popcount[POPCOUNT_ESCAPEES]/total_players)]%)</B>"
 		parts += "[FOURSPACES]Survival Rate: <B>[popcount[POPCOUNT_SURVIVORS]] ([PERCENT(popcount[POPCOUNT_SURVIVORS]/total_players)]%)</B>"
 		if(SSblackbox.first_death)
 			var/list/ded = SSblackbox.first_death
@@ -359,7 +259,7 @@
 	if(!previous)
 		var/list/report_parts = list(personal_report(C), GLOB.common_report)
 		content = report_parts.Join()
-		C.verbs -= /client/proc/show_previous_roundend_report
+		remove_verb(C, /client/proc/show_previous_roundend_report)
 		fdel(filename)
 		text2file(content, filename)
 	else
@@ -374,12 +274,8 @@
 	var/mob/M = C.mob
 	if(M.mind && !isnewplayer(M))
 		if(M.stat != DEAD && !isbrain(M))
-			if(round_end)
-				parts += "<div class='panel greenborder'>"
-				parts += "<span class='greentext'>I managed to survive the events on [station_name()] as [M.real_name].</span>"
-			else
-				parts += "<div class='panel greenborder'>"
-				parts += "<span class='greentext'>I managed to survive the events on [station_name()] as [M.real_name].</span>"
+			parts += "<div class='panel greenborder'>"
+			parts += "<span class='greentext'>I managed to survive the events on [station_name()] as [M.real_name].</span>"
 
 		else
 			parts += "<div class='panel redborder'>"
@@ -393,8 +289,41 @@
 	return parts.Join()
 
 /datum/controller/subsystem/ticker/proc/players_report()
+	reward_notables()
 	for(var/client/C in GLOB.clients)
 		give_show_playerlist_button(C)
+
+/datum/controller/subsystem/ticker/proc/reward_notables()
+	var/list/notable_minds = list()
+
+	for(var/stat_type in SSgamemode.chosen_chronicle_stats)
+		var/list/stat_data = GLOB.chronicle_stats[stat_type]
+		if(!stat_data)
+			continue
+
+		var/datum/weakref/holder_ref = stat_data["holder"]
+		var/mob/living/carbon/human/notable = holder_ref?.resolve()
+		if(!notable.client || !notable.mind || notable.stat == DEAD)
+			continue
+
+		if(!notable_minds[notable.mind])
+			notable_minds[notable.mind] = list()
+
+		notable_minds[notable.mind] += stat_data["title"]
+
+	if(length(notable_minds) > 0)
+		var/list/shuffled_minds = shuffle(notable_minds)
+		var/recipients_given = 0
+
+		for(var/datum/mind/selected_mind as anything in shuffled_minds)
+			if(recipients_given >= MAX_CHRONICLE_STATS)
+				break
+
+			var/list/titles = notable_minds[selected_mind]
+			var/reason = "Being a notable person ([english_list(titles)])"
+			selected_mind.adjust_triumphs(1, TRUE, reason)
+			to_chat(selected_mind, "<br>")
+			recipients_given++
 
 /datum/controller/subsystem/ticker/proc/display_report(popcount)
 	GLOB.common_report = build_roundend_report()
@@ -422,7 +351,7 @@
 	// Header
 	parts += "<div class='panel stationborder'>"
 	if(GLOB.personal_objective_minds.len)
-		parts += "<div style='text-align: center; font-size: 1.2em;'>GODS' CHAMPIONS:</div>"
+		parts += "<div style='text-align: center; font-size: 1.2em;'>HEROES:</div>"
 		parts += "<hr class='paneldivider'>"
 
 	var/list/successful_champions = list()
@@ -432,7 +361,7 @@
 
 		has_any_objectives = TRUE
 		var/any_success = FALSE
-		for(var/datum/objective/objective as anything in mind.personal_objectives)
+		for(var/datum/objective/personal/objective as anything in mind.personal_objectives)
 			if(objective.check_completion())
 				any_success = TRUE
 				break
@@ -447,11 +376,11 @@
 	for(var/datum/mind/mind as anything in successful_champions)
 		current_index++
 		showed_any_champions = TRUE
-		var/name_with_title = mind.current ? printplayer(mind) : "<b>Unknown Champion</b>"
+		var/name_with_title = mind.current ? printplayer(mind) : "<b>Unknown Hero</b>"
 		parts += name_with_title
 
 		var/obj_count = 1
-		for(var/datum/objective/objective as anything in mind.personal_objectives)
+		for(var/datum/objective/personal/objective as anything in mind.personal_objectives)
 			var/result = objective.check_completion() ? span_greentext("TRIUMPH!") : span_redtext("FAIL")
 			parts += "<B>Goal #[obj_count]</B>: [objective.explanation_text] - [result]"
 			obj_count++
@@ -461,11 +390,11 @@
 		CHECK_TICK
 
 	if(!has_any_objectives)
-		parts += "<div style='text-align: center;'>No personal objectives were assigned this round.</div>"
+		parts += "<div style='text-align: center;'>No heroes were chosen this round</div>"
 	else if(failed_chosen > 0)
 		if(showed_any_champions)
 			parts += "<br>"
-		parts += "<div style='text-align: center;'>[failed_chosen] god's chosen [failed_chosen == 1 ? "has" : "have"] failed to become [failed_chosen == 1 ? "a champion" : "champions"].</div>"
+		parts += "<div style='text-align: center;'>[failed_chosen] [failed_chosen == 1 ? "hero" : "heroes"] [failed_chosen == 1 ? "has" : "have"] failed to complete their calling.</div>"
 
 	parts += "</div>"
 	return parts.Join("<br>")
@@ -544,7 +473,7 @@
 	name = "Show roundend report"
 	button_icon_state = "round_end"
 
-/datum/action/report/Trigger()
+/datum/action/report/Trigger(trigger_flags)
 	if(owner && GLOB.common_report && SSticker.current_state == GAME_STATE_FINISHED)
 		SSticker.show_roundend_report(owner.client, FALSE)
 
@@ -567,13 +496,12 @@
 	var/usede = get_display_ckey(ply.key)
 	var/text = "<b>[usede]</b> was <b>[ply.name]</b>[jobtext] and"
 	if(ply.current)
-		if(ply.current.real_name != ply.name)
+		if(ply.current.stat == DEAD)
 			text += span_redtext(" died.")
 		else
-			if(ply.current.stat == DEAD)
-				text += span_redtext(" died.")
-			else
-				text += span_greentext(" survived.")
+			text += span_greentext(" survived.")
+	else
+		text += span_redtext(" died.")
 	return text
 
 /proc/printplayerlist(list/datum/mind/players,fleecheck)

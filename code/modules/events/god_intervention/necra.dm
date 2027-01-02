@@ -4,9 +4,25 @@
 	typepath = /datum/round_event/necra_requiem
 	weight = 8
 	earliest_start = 15 MINUTES
+	latest_start = 1.5 HOURS
 	max_occurrences = 2
 	min_players = 20
-	allowed_storytellers = list(/datum/storyteller/necra)
+	dedicated_storytellers = list(/datum/storyteller/necra)
+	allowed_storytellers = DIVINE_STORYTELLERS
+
+	tags = list(
+		TAG_NECRA,
+	)
 
 /datum/round_event/necra_requiem/start()
-	SSmapping.add_world_trait(/datum/world_trait/necra_requiem, 15 MINUTES)
+	SSmapping.add_world_trait(/datum/world_trait/necra_requiem, 20 MINUTES)
+
+	if(is_ascendant(NECRA))
+		for(var/mob/living/carbon/human/potential_zombie as anything in GLOB.human_list)
+			if(!IS_DEADITE(potential_zombie))
+				continue
+			bordered_message(potential_zombie, list(
+				span_danger("An overwhelming power of Necra purifies your body and puts you to an eternal rest!")
+			))
+			potential_zombie.mind.remove_antag_datum(/datum/antagonist/zombie)
+			potential_zombie.death()

@@ -40,27 +40,33 @@ All foods are distributed among various categories. Use common sense.
 	grind_results = list() //To let them be ground up to transfer their reagents
 	possible_item_intents = list(/datum/intent/food)
 	foodtype = GRAIN
-	list_reagents = list(/datum/reagent/consumable/nutriment = 1)
+	list_reagents = list()
+	indexed = TRUE
+	var/nutrition = 1
+	var/vitamin = 0.25
 	w_class = WEIGHT_CLASS_SMALL
 	var/transfers_tastes = FALSE
 	var/bitesize = 3 // how many times you need to bite to consume it fully
 	var/bitecount = 0
 	var/trash = null
-	var/slice_path    // for sliceable food. path of the item resulting from the slicing
+	var/slice_path // for sliceable food. path of the item resulting from the slicing
+	var/slice_skill
 	var/slice_bclass = BCLASS_CUT
 	var/slices_num
 	var/slice_batch = TRUE
 	var/eatverb
 	var/dried_type = null
 	var/dry = 0
+	var/should_dry = FALSE
 	var/dunkable = FALSE // for dunkable food, make true
 	var/dunk_amount = 10 // how much reagent is transferred per dunk
 	var/filling_color = "#FFFFFF" //color to use when added to custom food.
-	var/custom_food_type = null  //for food customizing. path of the custom food to create
-	var/junkiness = 0  //for junk food. used to lower human satiety.
+	var/custom_food_type = null //for food customizing. path of the custom food to create
+	var/junkiness = 0 //for junk food. used to lower human satiety.
 	var/list/bonus_reagents //the amount of reagents (usually nutriment and vitamin) added to crafted/cooked snacks, on top of the ingredients reagents.
 	var/customfoodfilling = 1 // whether it can be used as filling in custom food
-	var/list/tastes  // for example list("crisps" = 2, "salt" = 1)
+	var/list/tastes // for example list("crisps" = 2, "salt" = 1)
+	var/naturalist = FALSE
 
 	var/cooking = 0
 	var/cooktime = 25 SECONDS
@@ -76,12 +82,12 @@ All foods are distributed among various categories. Use common sense.
 	var/rotprocess = FALSE
 	var/become_rot_type = null
 
-	var/mill_result = null
+	var/atom/mill_result = null
 
 	var/fertamount = 50
 
 	drop_sound = 'sound/foley/dropsound/food_drop.ogg'
-	smeltresult = /obj/item/ash
+	smeltresult = /obj/item/fertilizer/ash
 	//Placeholder for effect that trigger on eating that aren't tied to reagents.
 
 	var/chopping_sound = FALSE // does it play a choppy sound when batch sliced?
@@ -92,16 +98,125 @@ All foods are distributed among various categories. Use common sense.
 	var/list/sizemod = null
 	var/list/raritymod = null
 
-	var/plateable = FALSE //if it can be plated or not
-	var/foodbuff_skillcheck // is the cook good enough to add buff?
 	var/modified = FALSE // for tracking if food has been changed
-	var/quality = 1  // used to track foodbuffs and such. Somewhat basic, could be combined with the foodbuff system directly perhaps
 
-	var/plating_alt_icon // for food items not sprited in a way that fits the plating underlay, you can instead have a alt sprite specifically for its plated version.
-	var/plated_iconstate // used in afterattack to switch the above on or off
-	var/base_icon_state // used for procs manipulating icons when sliced and the like
 	var/biting // if TRUE changes the icon state to the bitecount, for stuff like handpies. Will break unless you also set a base_icon_state
 	var/rot_away_timer
+
+	///the percent of a food item that needs to be this item to get the buff
+	var/ingredient_buff_composition = 20
+	///the ingredient buff datum we have for this, assembled and passed into created foods with the snapshotted quality
+	var/datum/ingredient_buff/given_ingredient_buff
+	/// Final buffs this cooked food grants when eaten
+	var/list/datum/ingredient_buff/assembled_buffs = list()
+	///if this is set we grab the ingredient effect from the parent instead.
+	var/obj/item/reagent_containers/food/snacks/ingredient_buff_from
+	/// Overlay states of toppings already applied, so each topping only goes on once
+	var/list/applied_toppings = list()
+	/// Display names of toppings applied, in order
+	var/list/topping_names = list()
+	/// The exact suffix we last appended to name, so we can strip it before rebuilding
+	var/topping_suffix
+
+/obj/item/reagent_containers/food/snacks/Initialize(mapload)
+	. = ..()
+	if(rotprocess)
+		SSticker.OnRoundstart(CALLBACK(src, PROC_REF(begin_rotting)))
+
+/obj/item/reagent_containers/food/snacks/Destroy()
+	if(reagents)
+		QDEL_NULL(reagents)
+	deltimer(rot_away_timer)
+	return ..()
+
+/obj/item/reagent_containers/food/snacks/return_recipe_data()
+	var/has_mill = !isnull(mill_result)
+	var/has_grind = length(grind_results)
+	var/has_juice = length(juice_results)
+	var/has_slice = !isnull(slice_path)
+	var/has_list_reagents = length(list_reagents)
+	var/list/milled_from_paths = GLOB.snack_mill_reverse[type]
+	var/list/sliced_from_paths = GLOB.snack_slice_reverse[type]
+
+	if(!has_mill && !has_grind && !has_list_reagents && !has_juice && !has_slice && !length(milled_from_paths) && !length(sliced_from_paths))
+		return null
+
+	var/list/data = list()
+	data["type"] = "snack_processing"
+	data["name"] = name
+	data["category"] = "Processing"
+	data["_output_path"] = "[type]"
+	data["output_name"] = name
+	data["output_icon"] = "[icon]"
+	data["output_state"] = "[icon_state]"
+
+	if(has_mill)
+		data["mill_name"] = initial(mill_result.name)
+		data["mill_icon"] = "[initial(mill_result.icon)]"
+		data["mill_state"] = "[initial(mill_result.icon_state)]"
+		data["mill_path"] = "[mill_result]"
+
+	if(has_grind)
+		var/list/grind = list()
+		for(var/datum/reagent/path as anything in grind_results)
+			grind += list(list("name" = initial(path.name), "amount" = grind_results[path]))
+		data["grind_results"] = grind
+
+	if(has_juice || has_list_reagents)
+		var/list/juice = list()
+		var/list/combined_path = juice_results + list_reagents
+		for(var/datum/reagent/path as anything in combined_path)
+			juice += list(list("name" = initial(path.name), "amount" = combined_path[path]))
+		data["juice_results"] = juice
+
+	if(has_slice)
+		var/atom/slicer = slice_path
+		data["slice_name"] = initial(slicer.name)
+		data["slice_icon"] = "[initial(slicer.icon)]"
+		data["slice_state"] = "[initial(slicer.icon_state)]"
+		data["slice_path"] = "[slice_path]"
+		data["slice_num"] = slices_num
+		if(slice_skill)
+			data["slice_skill"] = initial(slicer.name)
+
+	if(length(sliced_from_paths))
+		var/list/sliced_from = list()
+		for(var/atom/src_path as anything in sliced_from_paths)
+			sliced_from += list(list(
+				"name" = initial(src_path.name),
+				"icon" = "[initial(src_path.icon)]",
+				"icon_state" = "[initial(src_path.icon_state)]",
+				"_path" = "[src_path]",
+			))
+		data["sliced_from"] = sliced_from
+
+	if(length(milled_from_paths))
+		var/list/milled_from = list()
+		for(var/atom/src_path as anything in milled_from_paths)
+			milled_from += list(list(
+				"name" = initial(src_path.name),
+				"icon" = "[initial(src_path.icon)]",
+				"icon_state" = "[initial(src_path.icon_state)]",
+				"_path" = "[src_path]",
+			))
+		data["milled_from"] = milled_from
+
+	if(length(obtained_from))
+		var/list/sources = list()
+		for(var/list/entry as anything in obtained_from)
+			if(!islist(entry) || length(entry) < 2) continue
+			var/label = entry[1]
+			var/atom/src_path = entry[2]
+			sources += list(list(
+				"label" = label,
+				"_path" = "[src_path]",
+				"name" = initial(src_path.name),
+				"icon" = "[initial(src_path.icon)]",
+				"icon_state" = "[initial(src_path.icon_state)]",
+			))
+		data["sources"] = sources
+
+	return data
 
 /datum/intent/food
 	name = "feed"
@@ -114,30 +229,29 @@ All foods are distributed among various categories. Use common sense.
 	if(ismob(target))
 		var/mob/M = target
 		var/list/targetl = list(target)
-		user.visible_message("<span class='green'>[user] beckons [M] with [masteritem].</span>", "<span class='green'>I beckon [M] with [masteritem].</span>", ignored_mobs = targetl)
+		var/obj/item/master = get_master_item()
+		if(!master)
+			return
+		user.visible_message(span_green("[user] beckons [M] with [master]."), span_green("I beckon [M] with [master]."), ignored_mobs = targetl)
 		if(M.client)
 			if(M.can_see_cone(user))
-				to_chat(M, "<span class='green'>[user] beckons me with [masteritem].</span>")
-		M.food_tempted(masteritem, user)
-	return
+				to_chat(M, span_green("[user] beckons me with [master]."))
+		M.food_tempted(master, user)
 
 /obj/item/reagent_containers/food/snacks/fire_act(added, maxstacks)
 	burning(1 MINUTES)
-
-/obj/item/reagent_containers/food/snacks/Initialize()
-	if(rotprocess)
-		SSticker.OnRoundstart(CALLBACK(src, PROC_REF(begin_rotting)))
-	..()
 
 /obj/item/reagent_containers/food/snacks/proc/begin_rotting()
 	START_PROCESSING(SSobj, src)
 
 /obj/item/reagent_containers/food/snacks/process()
 	..()
-	if(rotprocess)
+	if(QDELETED(src))
+		return PROCESS_KILL
+	if(rotprocess && !HAS_TRAIT(src, TRAIT_NO_ROT))
 		var/turf/open/T = get_turf(src)
 		var/temp_modifier = 1.0
-		var/turf_temp =  T?.return_temperature()
+		var/turf_temp = T?.return_temperature()
 
 		var/obj/structure/closet/dirthole/dirtgrave = recursive_loc_check(src, /obj/structure/closet/dirthole)
 		var/obj/structure/closet/crate/chest/chest = recursive_loc_check(src, /obj/structure/closet/crate/chest)
@@ -157,9 +271,10 @@ All foods are distributed among various categories. Use common sense.
 				temp_modifier = max(0.2, 1.0 - ((20 -turf_temp) / 3) * 0.2)
 				// Minimum 0.2x speed (cold slows but doesn't completely stop rot)
 
-		var/obj/structure/fake_machine/vendor = locate(/obj/structure/fake_machine/vendor) in get_turf(src)
+		var/turf/location = get_turf(src)
+		var/obj/structure/fake_machine/vendor = locate(/obj/structure/fake_machine/vendor) in location
 		if(!istype(loc, /obj/item/storage/backpack/backpack/artibackpack))
-			var/obj/structure/table/located = locate(/obj/structure/table) in loc
+			var/obj/structure/table/located = locate(/obj/structure/table) in location
 			if(located || vendor || chest)
 				warming -= 4 * temp_modifier
 			else
@@ -167,46 +282,152 @@ All foods are distributed among various categories. Use common sense.
 			if(warming < (-1*rotprocess))
 				if(become_rotten())
 					STOP_PROCESSING(SSobj, src)
-
-/obj/item/reagent_containers/food/snacks/can_craft_with()
-	if(eat_effect == /datum/status_effect/debuff/rotfood)
-		return FALSE
-	return ..()
+					return PROCESS_KILL
 
 /obj/item/reagent_containers/food/snacks/proc/become_rotten()
 	if(QDELETED(src))
 		return
-	if(become_rot_type)
-		if(ismob(loc))
-			return FALSE
-		else
-			var/atom/movable/location = loc
-			var/obj/item/reagent_containers/NU = new become_rot_type(location)
-			NU.reagents.clear_reagents()
-			reagents.trans_to(NU.reagents, reagents.maximum_volume)
-			qdel(src)
-			if(!isturf(location))
-				if(!istype(location, /obj/structure/closet) && !SEND_SIGNAL(location, COMSIG_TRY_STORAGE_INSERT, NU, null, TRUE, TRUE))
-					NU.forceMove(get_turf(location))
-			GLOB.vanderlin_round_stats[STATS_FOOD_ROTTED]++
-			return TRUE
-	else
+	if(!become_rot_type)
 		color = "#6c6897"
 		var/mutable_appearance/rotflies = mutable_appearance('icons/roguetown/mob/rotten.dmi', "rotten")
 		add_overlay(rotflies)
 		name = "rotten [initial(name)]"
 		eat_effect = /datum/status_effect/debuff/rotfood
+		reagents.add_reagent(/datum/reagent/yuck, 5)
 		slices_num = 0
 		slice_path = null
 		cooktime = 0
 		modified = TRUE
-		rot_away_timer = QDEL_IN(src, 10 MINUTES)
-		GLOB.vanderlin_round_stats[STATS_FOOD_ROTTED]++
+		rot_away_timer = QDEL_IN_STOPPABLE(src, 15 MINUTES)
+		record_round_statistic(STATS_FOOD_ROTTED)
 		return TRUE
-
+	if(!ismob(loc) && loc)
+		var/obj/item/reagent_containers/NU = new become_rot_type(loc)
+		reagents.trans_to(NU.reagents, reagents.maximum_volume)
+		qdel(src)
+		record_round_statistic(STATS_FOOD_ROTTED)
+		return TRUE
+	return FALSE
 
 /obj/item/proc/cooking(input as num)
 	return
+
+/obj/item/reagent_containers/food/snacks/proc/get_ingredient_buff_datum()
+	RETURN_TYPE(/datum/ingredient_buff)
+	if(!given_ingredient_buff && !ingredient_buff_from)
+		return null
+	var/obj/item/reagent_containers/food/snacks/buff_from = ingredient_buff_from
+	if(buff_from)
+		given_ingredient_buff = initial(buff_from.given_ingredient_buff)
+
+	if(given_ingredient_buff == RANDOM_INGREDIENT_BUFF)
+		var/used_type = type
+		if(ingredient_buff_from)
+			used_type = ingredient_buff_from
+		if(!(used_type in GLOB.randomized_ingredient_buffs))
+			var/static/list/allowed_types = list()
+			if(!length(allowed_types))
+				for(var/datum/ingredient_buff/buff as anything in subtypesof(/datum/ingredient_buff))
+					if(!initial(buff.random_choice))
+						continue
+					allowed_types |= buff
+					allowed_types[buff] = initial(buff.random_choice)
+
+			GLOB.randomized_ingredient_buffs |= used_type
+			GLOB.randomized_ingredient_buffs[used_type] = pickweight(allowed_types)
+		var/datum/ingredient_buff/new_buff = GLOB.randomized_ingredient_buffs[used_type]
+		given_ingredient_buff = new new_buff()
+	if(!istype(given_ingredient_buff))
+		given_ingredient_buff = new given_ingredient_buff()
+	return given_ingredient_buff
+
+/// Rebuilds the "topped with a, b and c" suffix. Safe to call repeatedly.
+/obj/item/reagent_containers/food/snacks/proc/update_topping_name()
+	// Strip our previous suffix, if the name still ends with it
+	if(topping_suffix)
+		var/suffix_len = length(topping_suffix)
+		if(copytext(name, -suffix_len) == topping_suffix)
+			name = copytext(name, 1, length(name) - suffix_len + 1)
+	if(!length(topping_names))
+		topping_suffix = null
+		return
+	topping_suffix = " topped with [english_list(topping_names)]"
+	name += topping_suffix
+
+/// What this item contributes when used as an ingredient, snapshotted with its current quality.
+/// Cooked dishes pass along the buffs they already assembled.
+/obj/item/reagent_containers/food/snacks/proc/get_contributed_buffs()
+	. = list()
+	if(length(assembled_buffs))
+		return assembled_buffs
+	var/datum/ingredient_buff/base = get_ingredient_buff_datum()
+	if(!base)
+		return // no buff datum, skipped for composition
+	var/datum/ingredient_buff/snapshot = base.copy()
+	snapshot.quality = recipe_quality
+	snapshot.composition_required = ingredient_buff_composition
+	. += snapshot
+
+/// Applies every assembled buff to the eater.
+/obj/item/reagent_containers/food/snacks/proc/apply_ingredient_buffs(mob/living/eater, multiplier = 1)
+	for(var/datum/ingredient_buff/buff as anything in assembled_buffs)
+		buff.apply_to(eater, multiplier)
+
+/// Re-assembles this dish's buffs after extra ingredients are added to it (toppings, garnishes, etc).
+/// Call BEFORE the extra ingredients are deleted, since their buffs are read from the items themselves, will cause issues if you don't!.
+/obj/item/reagent_containers/food/snacks/proc/merge_ingredient_buffs(list/extra_ingredients)
+	var/list/pool = list(src)
+	pool += extra_ingredients
+	assembled_buffs = assemble_ingredient_buffs(pool)
+
+/**
+ * Takes the consumed ingredients and returns the list of buffs the result qualifies for.
+ * Ingredients without a buff datum don't count toward the total, so plain filler never dilutes a buff.
+ * Fuck Ass global since this saves processing for multi creation
+ */
+/proc/assemble_ingredient_buffs(list/ingredients, list/reagents)
+	. = list()
+	var/list/contributors = list() // each entry is one contributor's list of buffs
+
+	for(var/obj/item/reagent_containers/food/snacks/S in ingredients)
+		contributors += list(S.get_contributed_buffs())
+
+	var/total = 0
+	var/list/groups = list() // buff type -> list(weight, quality, potency, duration, required, buff)
+
+	for(var/list/contributed as anything in contributors)
+		if(!length(contributed))
+			continue
+		total++
+		for(var/datum/ingredient_buff/B as anything in contributed)
+			var/weight = B.composition_share / 100
+			var/list/entry = groups[B.type]
+			if(!entry)
+				entry = list("weight" = 0, "quality" = 0, "potency" = 0, "duration" = 0, "required" = 0, "buff" = B)
+				groups[B.type] = entry
+			entry["weight"] += weight
+			entry["quality"] += B.quality * weight
+			entry["potency"] += B.potency_mult * weight
+			entry["duration"] += B.duration_mult * weight
+			// strictest requirement among contributors wins
+			entry["required"] = max(entry["required"], B.composition_required)
+
+	if(!total)
+		return
+
+	for(var/buff_type in groups)
+		var/list/entry = groups[buff_type]
+		var/share = (entry["weight"] / total) * 100
+		if(share < entry["required"])
+			continue
+		var/datum/ingredient_buff/template = entry["buff"]
+		var/datum/ingredient_buff/result = template.copy()
+		result.quality = entry["quality"] / entry["weight"]
+		result.potency_mult = entry["potency"] / entry["weight"]
+		result.duration_mult = entry["duration"] / entry["weight"]
+		result.composition_required = entry["required"]
+		result.composition_share = share
+		. += result
 
 /obj/item/reagent_containers/food/snacks/cooking(input as num, atom/A)
 	if(!input)
@@ -222,7 +443,7 @@ All foods are distributed among various categories. Use common sense.
 
 /obj/item/reagent_containers/food/snacks/heating_act(atom/A)
 	var/obj/item/result = new /obj/item/reagent_containers/food/snacks/badrecipe(A)
-	initialize_cooked_food(result, 1)
+	initialize_cooked_food(list(result), 1)
 	return result
 
 /obj/item/proc/burning(input as num)
@@ -244,54 +465,94 @@ All foods are distributed among various categories. Use common sense.
 			burn()
 
 /obj/item/reagent_containers/food/snacks/add_initial_reagents()
-	create_reagents(volume)
-	if(tastes && tastes.len)
-		if(list_reagents)
-			for(var/rid in list_reagents)
-				var/amount = list_reagents[rid]
-				if(rid == /datum/reagent/consumable/nutriment || rid == /datum/reagent/consumable/nutriment/vitamin)
-					reagents.add_reagent(rid, amount, tastes.Copy())
-				else
-					reagents.add_reagent(rid, amount)
-	else
-		..()
+	if(nutrition)
+		if(vitamin)
+			reagents.add_reagent(/datum/reagent/consumable/nutriment, nutrition * (1-vitamin), length(tastes) ? list("tastes" = tastes) : null)
+			reagents.add_reagent(/datum/reagent/consumable/nutriment/vitamin, nutrition * vitamin, length(tastes) ? list("tastes" = tastes) : null)
+		else
+			reagents.add_reagent(/datum/reagent/consumable/nutriment, nutrition, length(tastes) ? list("tastes" = tastes) : null)
+	..()
 
 /obj/item/reagent_containers/food/snacks/on_consume(mob/living/eater)
+	. = ..()
 	if(!eater)
 		return
 
 	var/apply_effect = TRUE
-	// check to see if what we're eating is appropriate fare for our "social class" (aka nobles shouldn't be eating sticks of butter you troglodytes)
-	if (ishuman(eater))
+	var/loveness = 1
+	if(ishuman(eater))
 		var/mob/living/carbon/human/human_eater = eater
+
+		if(human_eater.culinary_preferences)
+			var/favorite_food_type = human_eater.culinary_preferences[CULINARY_FAVOURITE_FOOD]
+			if(favorite_food_type == type)
+				if(human_eater.add_stress(/datum/stress_event/favourite_food))
+					to_chat(human_eater, span_green("Yum! My favorite food!"))
+				loveness = 2
+			else if(ispath(type, favorite_food_type))
+				var/obj/item/reagent_containers/food/snacks/favorite_food_instance = favorite_food_type
+				var/favorite_food_name = initial(favorite_food_instance.name)
+				if(favorite_food_name == name)
+					if(human_eater.add_stress(/datum/stress_event/favourite_food))
+						to_chat(human_eater, span_green("Yum! My favorite food!"))
+					loveness = 2
+			else
+				var/obj/item/reagent_containers/food/snacks/favorite_food_instance = favorite_food_type
+				var/slice_path = initial(favorite_food_instance.slice_path)
+				if(slice_path && type == slice_path)
+					if(human_eater.add_stress(/datum/stress_event/favourite_food))
+						to_chat(human_eater, span_green("Yum! My favorite food!"))
+					loveness = 1
+
+			var/hated_food_type = human_eater.culinary_preferences[CULINARY_HATED_FOOD]
+			if(hated_food_type == type)
+				if(human_eater.add_stress(/datum/stress_event/hated_food))
+					to_chat(human_eater, span_red("Yuck! My hated food!"))
+				loveness = 0.5
+			else if(ispath(type, hated_food_type))
+				var/obj/item/reagent_containers/food/snacks/hated_food_instance = hated_food_type
+				var/hated_food_name = initial(hated_food_instance.name)
+				if(hated_food_name == name)
+					if(human_eater.add_stress(/datum/stress_event/hated_food))
+						to_chat(human_eater, span_red("Yuck! My hated food!"))
+					loveness = 0.5
+			else
+				var/obj/item/reagent_containers/food/snacks/hated_food_instance = hated_food_type
+				var/slice_path = initial(hated_food_instance.slice_path)
+				if(slice_path && type == slice_path)
+					if(human_eater.add_stress(/datum/stress_event/hated_food))
+						to_chat(human_eater, span_red("Yuck! My hated food!"))
+
 		if (!HAS_TRAIT(human_eater, TRAIT_NASTY_EATER))
 			if (human_eater.is_noble())
 				if (!portable)
 					if(!(locate(/obj/structure/table) in range(1, eater)))
-						eater.add_stress(/datum/stressevent/noble_ate_without_table) // look i just had to okay?
+						eater.add_stress(/datum/stress_event/noble_ate_without_table) // look i just had to okay?
 						if (prob(25))
 							to_chat(eater, span_red("I should really eat this at a table..."))
+					if(!(locate(/obj/item/plate) in range(1, eater)))
+						eater.add_stress(/datum/stress_event/noble_ate_without_plate)
 				switch (faretype)
 					if (FARE_IMPOVERISHED)
-						eater.add_stress(/datum/stressevent/noble_impoverished_food)
+						eater.add_stress(/datum/stress_event/noble_impoverished_food)
 						to_chat(eater, span_red("This is disgusting... how can anyone eat this?"))
 						if (eater.nutrition >= NUTRITION_LEVEL_STARVING)
 							eater.taste(reagents)
 							return
 						else
-							if (eater.has_stress(/datum/stressevent/noble_impoverished_food))
-								eater.add_stress(/datum/stressevent/noble_desperate)
+							if (eater.has_stress_type(/datum/stress_event/noble_impoverished_food))
+								eater.add_stress(/datum/stress_event/noble_desperate)
 							apply_effect = FALSE
 					if (FARE_POOR to FARE_NEUTRAL)
-						eater.add_stress(/datum/stressevent/noble_bland_food)
+						eater.add_stress(/datum/stress_event/noble_bland_food)
 						if (prob(25))
 							to_chat(eater, span_red("This is rather bland. I deserve better food than this..."))
 						apply_effect = FALSE
 					if (FARE_FINE)
-						eater.remove_stress(/datum/stressevent/noble_bland_food)
+						eater.remove_stress(/datum/stress_event/noble_bland_food)
 					if (FARE_LAVISH)
-						eater.remove_stress(/datum/stressevent/noble_bland_food)
-						eater.add_stress(/datum/stressevent/noble_lavish_food)
+						eater.remove_stress(/datum/stress_event/noble_bland_food)
+						eater.add_stress(/datum/stress_event/noble_lavish_food)
 						if (prob(25))
 							to_chat(eater, span_green("Ah, food fit for my title."))
 
@@ -299,12 +560,12 @@ All foods are distributed among various categories. Use common sense.
 			if (human_eater.is_yeoman() || human_eater.is_courtier())
 				switch (faretype)
 					if (FARE_IMPOVERISHED)
-						eater.add_stress(/datum/stressevent/noble_bland_food)
+						eater.add_stress(/datum/stress_event/noble_bland_food)
 						apply_effect = FALSE
 						if (prob(25))
 							to_chat(eater, span_red("This is rather bland. I deserve better food than this..."))
 					if (FARE_POOR to FARE_LAVISH)
-						eater.remove_stress(/datum/stressevent/noble_bland_food)
+						eater.remove_stress(/datum/stress_event/noble_bland_food)
 
 	if(eat_effect && apply_effect)
 		if(islist(eat_effect))
@@ -312,123 +573,171 @@ All foods are distributed among various categories. Use common sense.
 				eater.apply_status_effect(effect)
 		else
 			eater.apply_status_effect(eat_effect)
+	if(apply_effect)
+		apply_ingredient_buffs(eater, loveness)
 	eater.taste(reagents)
 
 	if(!reagents.total_volume)
 		record_featured_stat(FEATURED_STATS_EATERS, eater)
 		record_featured_object_stat(FEATURED_STATS_FOOD, name)
 		if(faretype == FARE_LAVISH || faretype == FARE_FINE)
-			GLOB.vanderlin_round_stats[STATS_LUXURIOUS_FOOD_EATEN]++
+			record_round_statistic(STATS_LUXURIOUS_FOOD_EATEN)
 		if(eat_effect == /datum/status_effect/debuff/rotfood)
 			SEND_SIGNAL(eater, COMSIG_ROTTEN_FOOD_EATEN, src)
-		var/atom/current_loc = loc
+		var/old_loc = loc
+		var/obj/item/trash = generate_trash(drop_location())
 		qdel(src)
-		if(isliving(current_loc))
-			var/mob/living/mob_location = current_loc
-			mob_location.put_in_hands(generate_trash(mob_location))
-		else
-			generate_trash(current_loc.drop_location())
-	update_icon()
+		if(trash && isliving(old_loc))
+			var/mob/living/L = old_loc
+			L.put_in_hands(trash)
 
-/obj/item/reagent_containers/food/snacks/attack_self(mob/user)
-	return
+	update_appearance(UPDATE_ICON_STATE)
 
-/obj/item/reagent_containers/food/snacks/attack(mob/living/M, mob/living/user, def_zone)
-	if(user.used_intent.type != /datum/intent/food)
-		return ..()
+/obj/item/reagent_containers/food/snacks/interact_with_atom(atom/interacting_with, mob/living/user, list/modifiers)
+	if(user.cmode || !istype(user.used_intent, INTENT_FEED))
+		return NONE
+
+	if(isanimal(interacting_with))
+		var/mob/living/simple_animal/animal = interacting_with
+		if(!animal.eat_food(src))
+			return ITEM_INTERACT_BLOCKING
+		animal.eat_food_after(src)
+		return ITEM_INTERACT_SUCCESS
+
+	if(!iscarbon(interacting_with))
+		return NONE
+
+	if(!canconsume(interacting_with, user))
+		return ITEM_INTERACT_BLOCKING
+
+	var/mob/living/carbon/eater = interacting_with
+
 	if(!eatverb)
-		eatverb = pick("bite","chew","nibble","gnaw","gobble","chomp")
-	if(iscarbon(M))
-		if(!canconsume(M, user))
-			return FALSE
+		eatverb = pick(list("bite", "chew", "nibble", "gnaw", "gobble", "chomp"))
 
-		var/fullness = M.nutrition + 10
-		for(var/datum/reagent/consumable/C in M.reagents.reagent_list) //we add the nutrition value of what we're currently digesting
-			fullness += C.nutriment_factor * C.volume / C.metabolization_rate
+	var/obj/item/kitchen/fork/fork_check = user.get_active_held_item()
 
-		if(M == user)								//If you're eating it myself.
-/*			if(junkiness && M.satiety < -150 && M.nutrition > NUTRITION_LEVEL_STARVING + 50 && !HAS_TRAIT(user, TRAIT_VORACIOUS))
-				to_chat(M, "<span class='warning'>I don't feel like eating any more junk food at the moment!</span>")
-				return FALSE
-			else if(fullness <= 50)
-				user.visible_message("<span class='notice'>[user] hungrily [eatverb]s \the [src], gobbling it down!</span>", "<span class='notice'>I hungrily [eatverb] \the [src], gobbling it down!</span>")
-			else if(fullness > 50 && fullness < 150)
-				user.visible_message("<span class='notice'>[user] hungrily [eatverb]s \the [src].</span>", "<span class='notice'>I hungrily [eatverb] \the [src].</span>")
-			else if(fullness > 150 && fullness < 500)
-				user.visible_message("<span class='notice'>[user] [eatverb]s \the [src].</span>", "<span class='notice'>I [eatverb] \the [src].</span>")
-			else if(fullness > 500 && fullness < 600)
-				user.visible_message("<span class='notice'>[user] unwillingly [eatverb]s a bit of \the [src].</span>", "<span class='notice'>I unwillingly [eatverb] a bit of \the [src].</span>")
-			else if(fullness > (600 * (1 + M.overeatduration / 2000)))	// The more you eat - the more you can eat
-				user.visible_message("<span class='warning'>[user] cannot force any more of \the [src] to go down [user.p_their()] throat!</span>", "<span class='warning'>I cannot force any more of \the [src] to go down your throat!</span>")
-				return FALSE
-			if(HAS_TRAIT(M, TRAIT_VORACIOUS))
-				M.changeNext_move(CLICK_CD_MELEE * 0.5)*/
-			switch(M.nutrition)
-				if(NUTRITION_LEVEL_FAT to INFINITY)
-					user.visible_message("<span class='notice'>[user] forces [M.p_them()]self to eat \the [src].</span>", "<span class='notice'>I force myself to eat \the [src].</span>")
-				if(NUTRITION_LEVEL_STARVING to NUTRITION_LEVEL_FAT)
-					user.visible_message("<span class='notice'>[user] [eatverb]s \the [src].</span>", "<span class='notice'>I [eatverb] \the [src].</span>")
-				if(0 to NUTRITION_LEVEL_STARVING)
-					user.visible_message("<span class='notice'>[user] hungrily [eatverb]s \the [src], gobbling it down!</span>", "<span class='notice'>I hungrily [eatverb] \the [src], gobbling it down!</span>")
-					M.changeNext_move(CLICK_CD_MELEE * 0.5)
-/*			if(M.energy <= 50)
-				user.visible_message("<span class='notice'>[user] hungrily [eatverb]s \the [src], gobbling it down!</span>", "<span class='notice'>I hungrily [eatverb] \the [src], gobbling it down!</span>")
-			else if(M.energy > 50 && M.energy < 500)
-				user.visible_message("<span class='notice'>[user] hungrily [eatverb]s \the [src].</span>", "<span class='notice'>I hungrily [eatverb] \the [src].</span>")
-			else if(M.energy > 500 && M.energy < 1000)
-				user.visible_message("<span class='notice'>[user] [eatverb]s \the [src].</span>", "<span class='notice'>I [eatverb] \the [src].</span>")
-			if(HAS_TRAIT(M, TRAIT_VORACIOUS))
-			M.changeNext_move(CLICK_CD_MELEE * 0.5) nom nom nom*/
+	if(fork_check.tool_behaviour == TOOL_FORK)
+		var/obj/item/plate/plate_check
+		if(istype(loc, /obj/item/plate))
+			plate_check = loc
+
+		if(!plate_check)
+			if(HAS_TRAIT(eater, TRAIT_NOBLE_BLOOD))
+				eater.add_stress(/datum/stress_event/noble_ate_with_just_a_fork)
 		else
-			if(!isbrain(M))		//If you're feeding it to someone else.
-//				if(fullness <= (600 * (1 + M.overeatduration / 1000)))
-				if(M.nutrition in NUTRITION_LEVEL_FAT to INFINITY)
-					M.visible_message("<span class='warning'>[user] cannot force any more of [src] down [M]'s throat!</span>", \
-										"<span class='warning'>[user] cannot force any more of [src] down your throat!</span>")
-					return FALSE
-				else
-					M.visible_message("<span class='danger'>[user] tries to feed [M] [src].</span>", \
-										"<span class='danger'>[user] tries to feed me [src].</span>")
-				if(iscarbon(M))
-					var/mob/living/carbon/C = M
-					var/obj/item/bodypart/CH = C.get_bodypart(BODY_ZONE_HEAD)
-					if(C.cmode)
-						if(!CH.grabbedby)
-							to_chat(user, "<span class='info'>[C.p_they(TRUE)] steals [C.p_their()] face from it.</span>")
-							return FALSE
-				if(!do_after(user, 3 SECONDS, M))
-					return
-				log_combat(user, M, "fed", reagents.log_list())
-//				M.visible_message("<span class='danger'>[user] forces [M] to eat [src]!</span>", "<span class='danger'>[user] forces you to eat [src]!</span>")
-			else
-				to_chat(user, "<span class='warning'>[M] doesn't seem to have a mouth!</span>")
-				return
+			if(plate_check.dirty)
+				eater.add_stress(/datum/stress_event/dirty_platter)
+			else if(faretype != FARE_LAVISH)
+				faretype += 1
+			plate_check.fork_usages +=1
+			if(plate_check.fork_usages >= plate_check.max_fork_usages && !plate_check.dirty)
+				plate_check.dirty = TRUE
+				var/datum/component/particle_spewer = plate_check.GetComponent(/datum/component/particle_spewer/sparkle)
+				if(particle_spewer)
+					qdel(particle_spewer)
+				plate_check.update_appearance(UPDATE_OVERLAYS)
 
-		if(reagents)								//Handle ingestion of the reagent.
-			if(M.satiety > -200)
-				M.satiety -= junkiness
-			playsound(M.loc,'sound/misc/eat.ogg', rand(30,60), TRUE)
-			if(reagents.total_volume)
-				SEND_SIGNAL(src, COMSIG_FOOD_EATEN, M, user)
-				var/fraction = min(bitesize / reagents.total_volume, 1)
-				var/amt2take = reagents.total_volume / (bitesize - bitecount)
-				if((bitecount >= bitesize) || (bitesize == 1))
-					amt2take = reagents.total_volume
-				reagents.trans_to(M, amt2take, transfered_by = user, method = INGEST)
-				bitecount++
-				on_consume(M)
-				checkLiked(fraction, M)
-				if(bitecount >= bitesize && !QDELETED(src))
-					qdel(src)
-				return TRUE
-		playsound(M.loc,'sound/misc/eat.ogg', rand(30,60), TRUE)
+	if(eater == user)
+		switch(eater.nutrition)
+			if(NUTRITION_LEVEL_FAT to INFINITY)
+				user.visible_message("<span class='notice'>[user] forces [eater.p_them()]self to eat \the [src].</span>", "<span class='notice'>I force myself to eat \the [src].</span>")
+			if(NUTRITION_LEVEL_STARVING to NUTRITION_LEVEL_FAT)
+				user.visible_message("<span class='notice'>[user] [eatverb]s \the [src].</span>", "<span class='notice'>I [eatverb] \the [src].</span>")
+			if(0 to NUTRITION_LEVEL_STARVING)
+				user.visible_message("<span class='notice'>[user] hungrily [eatverb]s \the [src], gobbling it down!</span>", "<span class='notice'>I hungrily [eatverb] \the [src], gobbling it down!</span>")
+				eater.changeNext_move(CLICK_CD_MELEE * 0.5)
+	else
+		if(isbrain(eater))
+			to_chat(user, "<span class='warning'>[eater] doesn't seem to have a mouth!</span>")
+			return ITEM_INTERACT_BLOCKING
+
+		if(eater.nutrition in NUTRITION_LEVEL_FAT to INFINITY)
+			eater.visible_message("<span class='warning'>[user] cannot force any more of [src] down [eater]'s throat!</span>", \
+								"<span class='warning'>[user] cannot force any more of [src] down your throat!</span>")
+			return ITEM_INTERACT_BLOCKING
+		else
+			eater.visible_message("<span class='danger'>[user] tries to feed [eater] [src].</span>", \
+								"<span class='danger'>[user] tries to feed me [src].</span>")
+		if(iscarbon(eater))
+			var/mob/living/carbon/C = eater
+			var/obj/item/bodypart/CH = C.get_bodypart(BODY_ZONE_HEAD)
+			if(C.cmode)
+				if(!length(CH.grabbedby))
+					to_chat(user, "<span class='info'>[C.p_they(TRUE)] steals [C.p_their()] face from it.</span>")
+					return ITEM_INTERACT_BLOCKING
+
+		if(!do_after(user, 3 SECONDS, eater))
+			return ITEM_INTERACT_BLOCKING
+		log_combat(user, eater, "fed", reagents?.log_list())
+
+	if(!reagents || !reagents.total_volume)
+		if(eater.satiety > -200)
+			eater.satiety -= junkiness
+
+		SEND_SIGNAL(src, COMSIG_FOOD_EATEN, eater, user)
+		SEND_SIGNAL(eater, COMSIG_MOB_FOOD_EAT, src)
+
+		checkLiked(1, eater)
+
+		playsound(eater,'sound/misc/eat.ogg', rand(30, 60), TRUE)
+		user.changeNext_move(CLICK_CD_FAST)
+
+		on_consume(eater)
+
+		if(!QDELETED(src))
+			qdel(src)
+
+		return ITEM_INTERACT_SUCCESS
+
+	var/jaw_efficiency = LIMB_EFFICIENCY_OPTIMAL
+
+	var/obj/item/bodypart/jaw = eater.get_bodypart(BODY_ZONE_PRECISE_MOUTH)
+	if(jaw)
+		jaw_efficiency = jaw.limb_efficiency
+	else
+		jaw_efficiency = LIMB_EFFICIENCY_DISABLING
+
+	if(jaw_efficiency <= LIMB_EFFICIENCY_DISABLING)
+		to_chat(user, span_warning("[eater == user ? "Your" : "[eater]'s"] jaw disabled and can't bite!"))
+		return ITEM_INTERACT_BLOCKING
+
+	if(jaw_efficiency < LIMB_EFFICIENCY_OPTIMAL)
+		var/chew_time = lerp(3 SECONDS, 1 SECONDS, jaw_efficiency / LIMB_EFFICIENCY_OPTIMAL)
+		if(!do_after(eater == user ? user : eater, chew_time, eater))
+			return ITEM_INTERACT_BLOCKING
+
+	if(eater.satiety > -200)
+		eater.satiety -= junkiness
+
+	var/fraction = min(bitesize / reagents.total_volume, 1)
+	var/amt2take = reagents.total_volume / (bitesize - bitecount)
+	if(bitecount >= bitesize || bitesize == 1)
+		amt2take = reagents.total_volume
+
+	checkLiked(fraction, eater)
+
+	reagents.trans_to(eater, CEILING(amt2take * (jaw_efficiency / LIMB_EFFICIENCY_OPTIMAL), 1), transfered_by = user, method = INGEST)
+
+	bitecount++
+
+	SEND_SIGNAL(src, COMSIG_FOOD_EATEN, eater, user)
+	SEND_SIGNAL(eater, COMSIG_MOB_FOOD_EAT, src)
+
+	playsound(eater,'sound/misc/eat.ogg', rand(30, 60), TRUE)
+	user.changeNext_move(CLICK_CD_FAST)
+
+	on_consume(eater)
+
+	if(bitecount >= bitesize && !QDELETED(src))
 		qdel(src)
-		return FALSE
 
-	return ..()
+	return ITEM_INTERACT_SUCCESS
 
 /obj/item/reagent_containers/food/snacks/examine(mob/user)
 	. = ..()
+	if(HAS_TRAIT(user, TRAIT_INGREDIENT_INSIGHT))
+		. += get_ingredient_buff_datum()?.examine_string()
 	if(!in_container)
 		switch (bitecount)
 			if (0)
@@ -440,96 +749,42 @@ All foods are distributed among various categories. Use common sense.
 			else
 				. += "[src] was bitten multiple times!"
 
+/obj/item/reagent_containers/food/snacks/item_interaction(mob/living/user, obj/item/tool, list/modifiers)
+	if(!tool.get_sharpness() || tool.wlength != WLENGTH_SHORT)
+		return NONE
 
-/obj/item/reagent_containers/food/snacks/attackby(obj/item/W, mob/user, params)
-	. = ..()
-	if(istype(W, /obj/item/storage))
-		..() // -> item/attackby()
-		return 0
+	if((slices_num <= 0 || !slices_num) || !slice_path) //is the food sliceable?
+		return NONE
 
-	if(W.get_sharpness() && W.wlength == WLENGTH_SHORT)
-		if((slices_num <= 0 || !slices_num) || !slice_path) //is the food sliceable?
-			return FALSE
-		if(slice_bclass == BCLASS_CHOP)
-			user.visible_message("<span class='notice'>[user] chops [src]!</span>")
-			slice(W, user)
-			return TRUE
-		if(slice_bclass == BCLASS_CUT)
-			user.visible_message("<span class='notice'>[user] slices [src]!</span>")
-			slice(W, user)
-			return TRUE
-		else if(slice(W, user))
-			return TRUE
+	if(slice_bclass == BCLASS_CHOP)
+		user.visible_message(span_notice("[user] chops [src]!"))
+		slice(tool, user)
+		user.nobles_seen_servant_work()
+		return ITEM_INTERACT_SUCCESS
 
-	if(user.mind)
-		if(foodbuff_skillcheck)		// cooks with less than 3 skill don´t add bonus buff
-			if(user.get_skill_level(/datum/skill/craft/cooking) <= 1) // cooks with 0 skill make shitty meals when trying to be fancy
-				tastes = list("blandness" = 1)
-				quality = 0
-				switch(rand(1,6))
-					if(1)
-						name = "unappealing [name]"
-						desc = "It is made without love or care."
-					if(2)
-						name = "sloppy [name]"
-						desc = "It barely looks like food."
-					if(3)
-						name = "failed [name]"
-						desc = "It is a disgrace to cooking."
-					if(4)
-						name = "woeful [name]"
-						desc = "Cooking that might cause a divorce."
-					if(5)
-						name = "soggy [name]"
-						desc = "If there be gods of cooking they must be dead."
-					if(6)
-						name = "bland [name]"
-						desc = "Is this food?"
-			if(user.get_skill_level(/datum/skill/craft/cooking) >= 2)
-				eat_effect = /datum/status_effect/buff/foodbuff
-				quality = 2
-			if(user.get_skill_level(/datum/skill/craft/cooking) == 4)
-				quality = 3
-				switch(rand(1,7))
-					if(1)
-						name = "fine [name]"
-						desc = "[desc] It looks tasty."
-					if(2)
-						name = "tasty [name]"
-						desc = "[desc] It smells good."
-					if(3)
-						name = "well-made [name]"
-						desc = "[desc] This is fine cooking."
-					if(4)
-						name = "appealing [name]"
-						desc = "[desc] It seem to call out to you."
-					if(5)
-						name = "appetising [name]"
-						desc = "[desc] Your mouth waters at the sight."
-					if(6)
-						name = "savory [name]"
-						desc = "[desc] It will make a fine meal."
-					if(7)
-						name = "flavorful [name]"
-						desc = "[desc] It looks like good eating."
-			if(user.get_skill_level(/datum/skill/craft/cooking) >= 5)
-				quality = 4
-				switch(rand(1,5))
-					if(1)
-						name = "masterful [name]"
-						desc = "[desc] It looks perfect."
-					if(2)
-						name = "exquisite [name]"
-						desc = "[desc] It smells like heaven."
-					if(3)
-						name = "perfected [name]"
-						desc = "[desc] It is a triumph of cooking."
-					if(4)
-						name = "gourmet [name]"
-						desc = "[desc] It is fit for royalty."
-					if(5)
-						name = "delicious [name]"
-						desc = "[desc] It is a masterwork."
+	if(slice_bclass == BCLASS_CUT)
+		user.visible_message(span_notice("[user] slices [src]!"))
+		slice(tool, user)
+		user.nobles_seen_servant_work()
+		return ITEM_INTERACT_SUCCESS
+
+	if(slice(tool, user))
+		user.nobles_seen_servant_work()
+		return ITEM_INTERACT_SUCCESS
+
+/// Copies this item's buff data onto a child item (slice, portion, etc).
+/// Cooked dishes pass their frozen assembled buffs; otherwise a lone given_ingredient_buff template is passed down.
+/obj/item/reagent_containers/food/snacks/proc/pass_buffs_to(obj/item/reagent_containers/food/snacks/child)
+	if(!istype(child))
+		return
+	if(length(assembled_buffs))
+		child.assembled_buffs = list()
+		for(var/datum/ingredient_buff/frozen as anything in assembled_buffs)
+			child.assembled_buffs += frozen.copy()
+		return
+	if(get_ingredient_buff_datum())
+		child.given_ingredient_buff = given_ingredient_buff.copy()
+		child.ingredient_buff_composition = ingredient_buff_composition
 
 /obj/item/reagent_containers/food/snacks/proc/slice(obj/item/W, mob/user)
 	if((slices_num <= 0 || !slices_num) || !slice_path) //is the food sliceable?
@@ -541,21 +796,27 @@ All foods are distributed among various categories. Use common sense.
 			!(locate(/obj/structure/table/optable) in src.loc) && \
 			!(locate(/obj/item/plate) in src.loc)) \
 		)
-		to_chat(user, "<span class='warning'>I need to use a table.</span>")
+		to_chat(user, span_warning("I need to use a table."))
 		return FALSE
 
 	if(slice_sound)
-		playsound(get_turf(user), 'sound/foley/slicing.ogg', 60, TRUE, -1) // added some choppy sound
+		playsound(user, 'sound/foley/slicing.ogg', 60, TRUE, -1) // added some choppy sound
 	if(chopping_sound)
-		playsound(get_turf(user), 'sound/foley/chopping_block.ogg', 60, TRUE, -1) // added some choppy sound
+		playsound(user, 'sound/foley/chopping_block.ogg', 60, TRUE, -1) // added some choppy sound
 	if(slice_batch)
+		var/batch_time = 3 SECONDS
+		if(slice_skill)
+			batch_time *= GET_MOB_SKILL_SPEED_MOD(user, slice_skill)
 		if(!do_after(user, 3 SECONDS, src))
 			return FALSE
 		var/reagents_per_slice = reagents.total_volume/slices_num
+		if(slice_skill)
+			user.adjust_experience(slice_skill, (GET_MOB_ATTRIBUTE_VALUE(user, STAT_INTELLIGENCE)*0.5))
 		for(var/i in 1 to slices_num)
 			var/obj/item/reagent_containers/food/snacks/slice = new slice_path(loc)
 			slice.filling_color = filling_color
 			initialize_slice(slice, reagents_per_slice)
+			pass_buffs_to(slice)
 		qdel(src)
 	else
 		var/reagents_per_slice = reagents.total_volume/slices_num
@@ -564,15 +825,18 @@ All foods are distributed among various categories. Use common sense.
 		initialize_slice(slice, reagents_per_slice)
 		slices_num--
 		if(slices_num == 1)
+			if(slice_skill)
+				user.adjust_experience(slice_skill, (GET_MOB_ATTRIBUTE_VALUE(user, STAT_INTELLIGENCE)*0.5))
 			slice = new slice_path(loc)
 			slice.filling_color = filling_color
 			initialize_slice(slice, reagents_per_slice)
+			pass_buffs_to(slice)
 			qdel(src)
 			return TRUE
 		if(slices_num <= 0)
 			qdel(src)
 			return TRUE
-		update_icon()
+		update_appearance(UPDATE_ICON_STATE)
 	return TRUE
 
 /obj/item/reagent_containers/food/snacks/proc/initialize_slice(obj/item/reagent_containers/food/snacks/slice, reagents_per_slice)
@@ -580,25 +844,18 @@ All foods are distributed among various categories. Use common sense.
 	reagents.trans_to(slice,reagents_per_slice)
 	slice.filling_color = filling_color
 	slice.update_snack_overlays(src)
-//	if(name != initial(name))
-//		slice.name = "slice of [name]"
-//	if(desc != initial(desc))
-//		slice.desc = ""
-//	if(foodtype != initial(foodtype))
-//		slice.foodtype = foodtype //if something happens that overrode our food type, make sure the slice carries that over
+	slice.set_quality(recipe_quality)
 
 /obj/item/reagent_containers/food/snacks/proc/generate_trash(atom/location)
 	if(trash)
 		if(ispath(trash, /obj/item))
 			. = new trash(location)
 			trash = null
-			return
 		else if(isitem(trash))
 			var/obj/item/trash_item = trash
 			trash_item.forceMove(location)
 			. = trash
 			trash = null
-			return
 
 /obj/item/reagent_containers/food/snacks/proc/update_snack_overlays(obj/item/reagent_containers/food/snacks/S)
 	cut_overlays()
@@ -608,40 +865,32 @@ All foods are distributed among various categories. Use common sense.
 	add_overlay(filling)
 
 // initialize_cooked_food() is called when microwaving the food
-/obj/item/reagent_containers/food/snacks/proc/initialize_cooked_food(obj/item/reagent_containers/food/snacks/S, cooking_efficiency = 1)
-	if(reagents)
-		reagents.trans_to(S, reagents.total_volume)
-	if(S.bonus_reagents && S.bonus_reagents.len)
-		for(var/r_id in S.bonus_reagents)
-			var/amount = S.bonus_reagents[r_id] * cooking_efficiency
-			if(r_id == /datum/reagent/consumable/nutriment || r_id == /datum/reagent/consumable/nutriment/vitamin)
+/obj/item/reagent_containers/food/snacks/proc/initialize_cooked_food(list/obj/item/reagent_containers/food/snacks/outputs, cooking_efficiency = 1)
+	if(istype(outputs, /obj/item/reagent_containers/food/snacks))
+		outputs = list(outputs)
+	for(var/obj/item/reagent_containers/food/snacks/S in outputs)
+		if(reagents)
+			for(var/datum/reagent/R in reagents.reagent_list)
+				if(istype(R, /datum/reagent/consumable/nutriment))
+					continue
+				reagents.trans_id_to(S, R.type, R.volume / outputs.len)
+			for(var/r_id in bonus_reagents)
+				var/amount = bonus_reagents[r_id] * cooking_efficiency / outputs.len
 				S.reagents.add_reagent(r_id, amount)
-			else
-				S.reagents.add_reagent(r_id, amount)
-
-	if(transfers_tastes)
-		S.foodtype |= foodtype
-		S.tastes |= tastes
-
-	S.filling_color = filling_color
-	S.update_snack_overlays(src)
+		if(transfers_tastes)
+			S.foodtype |= foodtype
+			S.tastes |= tastes
+		S.filling_color = filling_color
+		S.update_snack_overlays(src)
 
 /obj/item/reagent_containers/food/snacks/proc/changefood(path, mob/living/eater)
 	if(!path || !eater)
 		return
 	var/turf/T = get_turf(eater)
-	if(eater.dropItemToGround(src))
+	if(!QDELETED(src) && eater.dropItemToGround(src))
 		qdel(src)
 	var/obj/item/I = new path(T)
 	eater.put_in_active_hand(I, ignore_animation = TRUE)
-
-/obj/item/reagent_containers/food/snacks/Destroy()
-	STOP_PROCESSING(SSobj, src)
-	if(contents)
-		for(var/atom/movable/something in contents)
-			something.forceMove(drop_location())
-	deltimer(rot_away_timer)
-	return ..()
 
 /obj/item/reagent_containers/food/snacks/attack_animal(mob/M)
 	if(isanimal(M))
@@ -650,54 +899,14 @@ All foods are distributed among various categories. Use common sense.
 			if(bitecount == 0 || prob(50))
 				M.emote("me", 1, "nibbles away at \the [src]")
 			bitecount++
-			L.food = min(L.food + 30, L.food_max)
+			SEND_SIGNAL(L, COMSIG_MOB_FEED, src, 30)
+			playsound(L, 'sound/misc/eat.ogg', 25, TRUE)
 			L.taste(reagents) // why should carbons get all the fun?
 			if(bitecount >= 5)
 				var/sattisfaction_text = pick("burps from enjoyment", "meows for more", "looks at the area where \the [src] was")
 				if(sattisfaction_text)
 					M.emote("me", 1, "[sattisfaction_text]")
 				qdel(src)
-
-/obj/item/reagent_containers/food/snacks/afterattack(obj/item/reagent_containers/M, mob/user, proximity)
-	. = ..()
-	if(!dunkable || !proximity)
-		return
-	if(istype(M, /obj/item/reagent_containers/glass))	//you can dunk dunkable snacks into beakers or drinks
-		if(!M.is_drainable())
-			to_chat(user, "<span class='warning'>[M] is unable to be dunked in!</span>")
-			return
-		if(M.reagents.trans_to(src, dunk_amount, transfered_by = user))	//if reagents were transfered, show the message
-			to_chat(user, "<span class='notice'>I dunk \the [src] into \the [M].</span>")
-			return
-		if(!M.reagents.total_volume)
-			to_chat(user, "<span class='warning'>[M] is empty!</span>")
-		else
-			to_chat(user, "<span class='warning'>[src] is full!</span>")
-
-// //////////////////////////////////////////////Store////////////////////////////////////////
-/// All the food items that can store an item inside itself, like bread or cake.
-/obj/item/reagent_containers/food/snacks/store
-	w_class = WEIGHT_CLASS_NORMAL
-	var/stored_item = 0
-
-/obj/item/reagent_containers/food/snacks/store/attackby(obj/item/W, mob/living/user, params)
-	..()
-	if(W.w_class <= WEIGHT_CLASS_SMALL & !istype(W, /obj/item/reagent_containers/food/snacks)) //can't slip snacks inside, they're used for custom foods.
-		if(W.get_sharpness())
-			return 0
-		if(stored_item)
-			return 0
-		if(!iscarbon(user))
-			return 0
-		if(contents.len >= 20)
-			to_chat(user, "<span class='warning'>[src] is full.</span>")
-			return 0
-		to_chat(user, "<span class='notice'>I slip [W] inside [src].</span>")
-		user.transferItemToLoc(W, src)
-		add_fingerprint(user)
-		contents += W
-		stored_item = 1
-		return 1 // no afterattack here
 
 /obj/item/reagent_containers/food/snacks/MouseDrop(atom/over)
 	var/turf/T = get_turf(src)
@@ -707,7 +916,7 @@ All foods are distributed among various categories. Use common sense.
 	else
 		return ..()
 
-/obj/item/reagent_containers/food/snacks/update_icon()
+/obj/item/reagent_containers/food/snacks/update_icon_state()
 	. = ..()
 	if(biting && bitecount)
 		icon_state = "[base_icon_state][bitecount]"
@@ -717,8 +926,10 @@ All foods are distributed among various categories. Use common sense.
 	name = "burned mess"
 	desc = ""
 	icon_state = "badrecipe"
-	list_reagents = list(/datum/reagent/toxin/bad_food = 30)
+	nutrition = SNACK_POOR
+	list_reagents = list(/datum/reagent/toxin/bad_food = 10)
 	filling_color = "#8B4513"
+	faretype = FARE_IMPOVERISHED
 	foodtype = GROSS
 	burntime = 0
 	cooktime = 0
@@ -732,14 +943,10 @@ All foods are distributed among various categories. Use common sense.
 	inhand_x_dimension = 32
 	inhand_y_dimension = 32
 	drop_sound = 'sound/foley/dropsound/wooden_drop.ogg'
-	if(plating_alt_icon)
-		icon_state = plated_iconstate
 
 // Proc for important vars when reaching meal level
 /obj/item/reagent_containers/food/snacks/proc/meal_properties()
-	plateable = TRUE
 	modified = TRUE
-	foodbuff_skillcheck = TRUE
 	rotprocess = SHELFLIFE_DECENT
 	bitesize = 5
 
@@ -757,5 +964,17 @@ All foods are distributed among various categories. Use common sense.
 	filling_color = filling_color
 	update_snack_overlays(src)
 
-
-
+/obj/item/reagent_containers/food/snacks/poisonglands
+	name = "venom sac"
+	desc = "A swollen venom sac drawn from a foul beast, heavy with bitter humors. Its contents are sought by alchemists for the brewing of deadly draughts."
+	icon_state = "venomgland"
+	nutrition = SNACK_POOR
+	list_reagents = list(
+		/datum/reagent/toxin/venom = 20,
+		/datum/reagent/medicine/soporpot = 20,
+		)
+	filling_color = "#8B4513"
+	faretype = FARE_IMPOVERISHED
+	foodtype = GROSS
+	burntime = 0
+	cooktime = 0

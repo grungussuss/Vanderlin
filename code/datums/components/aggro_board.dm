@@ -1,16 +1,12 @@
 /datum/component/ai_aggro_system
 	/// Default threat threshold before a mob is considered hostile
-	var/default_threat_threshold = 10
+	var/default_threat_threshold = 5
 	/// Default range at which mobs detect and add threats
 	var/default_aggro_range = 9
 	/// Default range at which mobs maintain aggro before dropping target
 	var/default_maintain_range = 12
 	/// Default decay rate per second
 	var/default_decay_rate = 2
-	/// Decay timer interval in seconds
-	var/decay_timer_interval = 1
-	/// Timer ID for the decay process
-	var/decay_timer
 
 /datum/component/ai_aggro_system/Initialize(threat_threshold, aggro_range, maintain_range, decay_rate)
 	. = ..()
@@ -30,24 +26,18 @@
 	living_mob.ai_controller.set_blackboard_key(BB_AGGRO_RANGE, aggro_range || default_aggro_range)
 	living_mob.ai_controller.set_blackboard_key(BB_AGGRO_MAINTAIN_RANGE, maintain_range || default_maintain_range)
 
-	// Set up decay timer
-	var/decay = decay_rate || default_decay_rate
-	decay_timer = addtimer(CALLBACK(src, PROC_REF(decay_aggro), decay), decay_timer_interval SECONDS, TIMER_LOOP | TIMER_STOPPABLE)
-
+	START_PROCESSING(SSaggro, src)
 	// Register signals
 	RegisterSignal(parent, COMSIG_ATOM_WAS_ATTACKED, PROC_REF(on_attacked))
-	RegisterSignal(parent, COMSIG_MOB_DEATH, PROC_REF(on_death))
+	RegisterSignal(parent, COMSIG_LIVING_DEATH, PROC_REF(on_death))
 
-/datum/component/ai_aggro_system/Destroy(force, silent)
-	// Clean up timer
-	if(decay_timer)
-		deltimer(decay_timer)
-		decay_timer = null
+/datum/component/ai_aggro_system/Destroy(force)
+	STOP_PROCESSING(SSaggro, src)
 
 	// Unregister signals
 	UnregisterSignal(parent, list(
 		COMSIG_ATOM_WAS_ATTACKED,
-		COMSIG_MOB_DEATH
+		COMSIG_LIVING_DEATH
 	))
 
 	return ..()
@@ -68,7 +58,7 @@
 	var/list/aggro_table = living_mob.ai_controller.blackboard[BB_MOB_AGGRO_TABLE]
 	if(!length(aggro_table))
 		add_threat(living_mob, target, amount)
-	var/aggro = aggro_table[living_mob]
+	var/aggro = aggro_table[target]
 	if(aggro >= cap)
 		return
 	amount -= aggro
@@ -83,6 +73,11 @@
 
 	if(!ismob(attacker))
 		return
+
+	var/mob/living/living_attacker = attacker
+	if(living_attacker.m_intent == MOVE_INTENT_SNEAK)
+		var/mob/living/living_mob = victim
+		living_mob.npc_detect_sneak(living_attacker, 250)
 
 	// Base threat from being attacked
 	var/threat_to_add = 5
@@ -126,11 +121,15 @@
 	// Update the aggro table
 	victim.ai_controller.blackboard[BB_MOB_AGGRO_TABLE] = aggro_table
 
+	if(!victim.ai_controller.blackboard[BB_BASIC_MOB_CURRENT_TARGET])
+		victim.ai_controller.set_blackboard_key(BB_BASIC_MOB_CURRENT_TARGET, attacker)
+
 	// Update highest threat mob
 	update_highest_threat(victim)
 
 /// Periodically decays threat levels
-/datum/component/ai_aggro_system/proc/decay_aggro(decay_amount)
+/datum/component/ai_aggro_system/process()
+	var/decay_amount = default_decay_rate
 	var/mob/living/living_mob = parent
 	if(!living_mob?.ai_controller)
 		return

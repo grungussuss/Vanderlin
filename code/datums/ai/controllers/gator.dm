@@ -28,13 +28,9 @@
 	var/ambush_pose_time = 10 SECONDS // How long to stay in ambush pose
 
 /datum/idle_behavior/gator_idle/perform_idle_behavior(delta_time, datum/ai_controller/controller)
-	if(!controller.able_to_run())
-		return
 	if(controller.blackboard[BB_BASIC_MOB_FOOD_TARGET]) // this means we are likely eating a corpse
 		return
 	if(controller.blackboard[BB_RESISTING]) //we are trying to resist
-		return
-	if(controller.blackboard[BB_IS_BEING_RIDDEN])
 		return
 
 	var/mob/living/simple_animal/hostile/retaliate/gator/gator_pawn = controller.pawn
@@ -110,6 +106,32 @@
 
 	if(!has_target && !in_water && prob(return_to_water_chance))
 		var/atom/water_target = controller.blackboard[BB_GATOR_PREFERRED_TERRITORY]
+		if(QDELETED(water_target))
+			return
+		if(water_target.z != gator_pawn.z)
+			controller.set_blackboard_key(BB_GATOR_PREFERRED_TERRITORY, null)
+			water_target = null
 		if(water_target)
 			controller.queue_behavior(/datum/ai_behavior/return_to_water, BB_GATOR_PREFERRED_TERRITORY)
 			return SUBTREE_RETURN_FINISH_PLANNING
+
+/datum/ai_controller/gator/corpse_gator
+	movement_delay = 0.4 SECONDS
+	ai_movement = /datum/ai_movement/hybrid_pathing
+	blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic/allow_items(),
+		BB_GATOR_IN_WATER = FALSE,
+		BB_GATOR_AMBUSH_COOLDOWN = 0,
+		BB_GATOR_DEATH_ROLL_COOLDOWN = 0,
+		BB_GATOR_PREFERRED_TERRITORY = null
+	)
+	planning_subtrees = list(
+		/datum/ai_planning_subtree/simple_find_target/gator,
+		/datum/ai_planning_subtree/find_food/gator,
+		/datum/ai_planning_subtree/gator_behavior,
+		/datum/ai_planning_subtree/basic_melee_attack_subtree/gator_attack/corpse_gator,
+		/datum/ai_planning_subtree/find_dead_bodies,
+		/datum/ai_planning_subtree/eat_dead_body,
+		/datum/ai_planning_subtree/find_water,
+	)
+	idle_behavior = /datum/idle_behavior/gator_idle

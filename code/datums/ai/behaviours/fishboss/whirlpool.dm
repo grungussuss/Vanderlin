@@ -32,10 +32,9 @@
 /obj/effect/whirlpool
 	name = "swirling vortex"
 	desc = "A powerful whirlpool pulling everything toward its center."
-	icon = 'icons/obj/whirlpool.dmi'  // Replace with appropriate icon
-	icon_state = "whirlpool"  // Replace with appropriate icon_state
-	pixel_x = -96
-	pixel_y = -96
+	icon = 'icons/obj/whirlpool.dmi'  //! Replace with appropriate icon (coder sprite used)
+	icon_state = "whirlpool"  //! Replace with appropriate icon_state (coder sprite used)
+	SET_BASE_PIXEL(-96, -96)
 	anchored = TRUE
 	layer = ABOVE_MOB_LAYER
 	var/mob/creator
@@ -57,7 +56,7 @@
 
 /obj/effect/whirlpool/process()
 	for(var/mob/living/L in range(pull_range, src))
-		if(creator && creator.faction_check_mob(L))
+		if(creator && creator.faction_check_atom(L))
 			continue
 
 		var/dist = get_dist(src, L)
@@ -77,5 +76,5 @@
 				to_chat(L, "<span class='danger'>The whirlpool's currents slice into you!</span>")
 
 			// Slow down movement
-			L.add_movespeed_modifier("whirlpool", 1.5)
-			addtimer(CALLBACK(L, TYPE_PROC_REF(/mob/living, remove_movespeed_modifier), "whirlpool"), 1 SECONDS)
+			L.add_movespeed_modifier(MOVESPEED_ID_WHIRLPOOL, multiplicative_slowdown = 1.5)
+			addtimer(CALLBACK(L, TYPE_PROC_REF(/mob/living, remove_movespeed_modifier), MOVESPEED_ID_WHIRLPOOL), 1 SECONDS)

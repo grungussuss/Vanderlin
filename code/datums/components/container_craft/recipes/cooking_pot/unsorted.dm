@@ -1,10 +1,20 @@
+/datum/container_craft/cooking/drugs
+	abstract_type = /datum/container_craft/cooking/drugs
+	category = "Boiling"
+
+/datum/container_craft/cooking/arcyne
+	abstract_type = /datum/container_craft/cooking/arcyne
+	category = "Boiling"
+
 /datum/container_craft/cooking/sugar
 	name = "Sugar"
+	category = "Boiling"
 	created_reagent = /datum/reagent/consumable/sugar
 	requirements = list(/obj/item/reagent_containers/food/snacks/sugar = 1)
 	max_optionals = 0
 	finished_smell = /datum/pollutant/food/sugar
-	crafting_time = 90 SECONDS
+	crafting_time = 10 SECONDS
+	required_chem_temp = 300 // it's sugar water
 
 /datum/container_craft/cooking/drugs/drukqs
 	name = "Drukqs"
@@ -78,3 +88,25 @@
 	crafting_time = 50 SECONDS
 	pollute_amount = 100
 	water_conversion = 0.6
+
+/datum/container_craft/cooking/rice
+	name = "Cooked Rice"
+	water_conversion = 0
+	created_reagent = null
+	crafting_time = 50 SECONDS
+	requirements = list(
+		/obj/item/reagent_containers/food/snacks/ricewet = 1,
+	)
+	output = /obj/item/reagent_containers/food/snacks/rice_cooked
+
+/datum/container_craft/cooking/soaked_rice
+	name = "Washed Rice"
+	water_conversion = 0
+	required_chem_temp = 0
+	created_reagent = null
+	reagent_consume_mod = 0
+	craft_verb = "soaking "
+	requirements = list(
+		/obj/item/reagent_containers/food/snacks/produce/grain/rice = 1,
+	)
+	output = /obj/item/reagent_containers/food/snacks/ricewet

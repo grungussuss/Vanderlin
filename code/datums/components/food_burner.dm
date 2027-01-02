@@ -27,7 +27,7 @@
 	src.can_burn = can_burn
 
 	START_PROCESSING(SSprocessing, src)
-	RegisterSignal(parent, COMSIG_PARENT_EXAMINE, PROC_REF(on_examine))
+	RegisterSignal(parent, COMSIG_ATOM_EXAMINE, PROC_REF(on_examine))
 	RegisterSignal(parent, COMSIG_STORAGE_REMOVED, PROC_REF(on_item_removed))
 	RegisterSignal(parent, COMSIG_CONTAINER_CRAFT_COMPLETE, PROC_REF(on_craft_complete))
 
@@ -36,7 +36,7 @@
  */
 /datum/component/food_burner/Destroy()
 	STOP_PROCESSING(SSprocessing, src)
-	QDEL_NULL(can_burn)
+	can_burn = null
 	tracked_foods.Cut()
 	processed_items.Cut()
 	return ..()
@@ -131,13 +131,13 @@
 			container.visible_message(span_warning("Something inside [container] is getting very hot!"))
 		if(BURN_STAGE_SMOKING)
 			container.visible_message(span_warning("Something inside [container] is starting to smoke!"))
-			playsound(get_turf(container), 'sound/foley/dropsound/food_drop.ogg', 30, TRUE)
+			playsound(container, 'sound/foley/dropsound/food_drop.ogg', 30, TRUE)
 			if(create_smoke)
 				var/turf/turf = get_turf(container)
 				turf.pollute_turf(/datum/pollutant/smoke, 50)
 		if(BURN_STAGE_CRITICAL)
 			container.visible_message(span_danger("Something inside [container] is burning!"))
-			playsound(get_turf(container), 'sound/foley/dropsound/food_drop.ogg', 50, TRUE)
+			playsound(container, 'sound/foley/dropsound/food_drop.ogg', 50, TRUE)
 			if(create_smoke)
 				var/turf/turf = get_turf(container)
 				turf.pollute_turf(/datum/pollutant/smoke, 75)
@@ -201,3 +201,7 @@
 	var/obj/item/container = parent
 	if(!QDELETED(food) && (food in container.contents) && !(food in tracked_foods))
 		tracked_foods[food] = list("time" = world.time, "progress" = 0)
+
+#undef BURN_STAGE_WARNING
+#undef BURN_STAGE_SMOKING
+#undef BURN_STAGE_CRITICAL

@@ -12,6 +12,47 @@
 	desc = "I am knocked off balance!"
 	icon_state = "off_balanced"
 
+/datum/status_effect/aasimar_stasis
+	id = "aasimar_stasis"
+	examine_text = span_notice("SUBJECTPRONOUN is as still as a statue.")
+
+/datum/status_effect/aasimar_stasis/on_apply()
+	. = ..()
+	ADD_TRAIT(owner, TRAIT_IMMOBILIZED, "stasis")
+	ADD_TRAIT(owner, TRAIT_PREVENT_BLINKING, "stasis")
+	to_chat(owner, span_notice("My stone settles into stillness."))
+
+/datum/status_effect/aasimar_stasis/on_remove()
+	. = ..()
+	REMOVE_TRAIT(owner, TRAIT_IMMOBILIZED, "stasis")
+	REMOVE_TRAIT(owner, TRAIT_PREVENT_BLINKING, "stasis")
+	to_chat(owner, span_notice("It's time to serve once more."))
+
+/datum/status_effect/aasimar_stasis/deep
+	id = "aasimar_stasis_deep"
+	duration = 60 SECONDS
+
+/datum/status_effect/aasimar_stasis/deep/on_apply()
+	. = ..()
+	to_chat(owner, span_notice("I let my 'self' sink deep."))
+	ADD_TRAIT(owner, TRAIT_DEAF, "stasis")
+	ADD_TRAIT(owner, TRAIT_MUTE, "stasis")
+	owner.adjust_temp_blindness(55 SECONDS) // 5 seconds shoter so you can look around a bit
+	owner.remove_status_effect(/datum/status_effect/debuff/sleepytime) // Removes the debuff, but no sleep Triumph or dream XP boost
+
+/datum/status_effect/aasimar_stasis/deep/on_remove()
+	. = ..()
+	to_chat(owner, span_notice("I return to the surface."))
+	REMOVE_TRAIT(owner, TRAIT_DEAF, "stasis")
+	REMOVE_TRAIT(owner, TRAIT_MUTE, "stasis")
+
+/datum/status_effect/aasimar_stasis/deep/tick()
+	. = ..()
+	owner.adjust_energy((owner.max_energy * 0.02))
+	if(!(owner.blood_volume == BLOOD_VOLUME_MAXIMUM))
+		owner.blood_volume = min(owner.blood_volume + 2, BLOOD_VOLUME_NORMAL)
+	owner.heal_overall_damage(1, 1, BODYPART_ORGANIC, TRUE)
+
 //ENDROGUE
 
 /datum/status_effect/sigil_mark //allows the affected target to always trigger sigils while mindless
@@ -43,7 +84,7 @@
 	alert_type = /atom/movable/screen/alert/status_effect/in_love
 	var/mob/living/date
 
-/datum/status_effect/in_love/on_creation(mob/living/new_owner, mob/living/love_interest)
+/datum/status_effect/in_love/on_creation(mob/living/new_owner, duration_override, mob/living/love_interest)
 	. = ..()
 	if(.)
 		date = love_interest
@@ -62,25 +103,24 @@
 
 /datum/status_effect/throat_soothed/on_apply()
 	. = ..()
-	ADD_TRAIT(owner, TRAIT_SOOTHED_THROAT, "[STATUS_EFFECT_TRAIT]_[id]")
+	ADD_TRAIT(owner, TRAIT_SOOTHED_THROAT, TRAIT_STATUS_EFFECT(id))
 
 /datum/status_effect/throat_soothed/on_remove()
 	. = ..()
-	REMOVE_TRAIT(owner, TRAIT_SOOTHED_THROAT, "[STATUS_EFFECT_TRAIT]_[id]")
+	REMOVE_TRAIT(owner, TRAIT_SOOTHED_THROAT, TRAIT_STATUS_EFFECT(id))
 
 /datum/status_effect/bounty
 	id = "bounty"
 	status_type = STATUS_EFFECT_UNIQUE
 	var/mob/living/rewarded
 
-/datum/status_effect/bounty/on_creation(mob/living/new_owner, mob/living/caster)
+/datum/status_effect/bounty/on_creation(mob/living/new_owner, duration_override, mob/living/caster)
 	. = ..()
 	if(.)
 		rewarded = caster
 
 /datum/status_effect/bounty/on_apply()
-	to_chat(owner, "<span class='boldnotice'>I hear something behind you talking...</span> <span class='notice'>I have been marked for death by [rewarded]. If you die, they will be rewarded.</span>")
-	playsound(owner, 'sound/blank.ogg', 75, FALSE)
+	to_chat(owner, span_boldnotice("You hear something behind you talking... \"You have been marked for death by [rewarded]. If you die, they will be rewarded.\""))
 	return ..()
 
 /datum/status_effect/bounty/tick()
@@ -90,13 +130,10 @@
 
 /datum/status_effect/bounty/proc/rewards()
 	if(rewarded && rewarded.mind && rewarded.stat != DEAD)
-		to_chat(owner, "<span class='boldnotice'>I hear something behind you talking...</span> <span class='notice'>Bounty claimed.</span>")
-		playsound(owner, 'sound/blank.ogg', 75, FALSE)
-		to_chat(rewarded, "<span class='greentext'>I feel a surge of mana flow into you!</span>")
-		for(var/obj/effect/proc_holder/spell/spell in rewarded.mind.spell_list)
-			spell.charge_counter = spell.recharge_time
-			spell.recharging = FALSE
-			spell.update_icon()
+		to_chat(owner, span_boldnotice("You hear something behind you talking... \"Bounty claimed.\""))
+		to_chat(rewarded, span_greentext("You feel a surge of mana flow into you!"))
+		for(var/datum/action/cooldown/spell/spell in rewarded.actions)
+			spell.reset_spell_cooldown()
 		rewarded.adjustBruteLoss(-25)
 		rewarded.adjustFireLoss(-25)
 		rewarded.adjustToxLoss(-25)
@@ -107,22 +144,48 @@
 	id = "bugged"
 	duration = -1
 	status_type = STATUS_EFFECT_MULTIPLE
-	alert_type = null
-	var/mob/living/listening_in
+	alert_type = /atom/movable/screen/alert/bugged
+	var/obj/item/listeningdevice/inq/device
 
-/datum/status_effect/bugged/on_apply(mob/living/new_owner, mob/living/tracker)
+/datum/status_effect/bugged/on_apply(mob/living/new_owner, obj/item/listeningdevice/tracker)
 	. = ..()
 	if (.)
 		RegisterSignal(new_owner, COMSIG_MOVABLE_HEAR, PROC_REF(handle_hearing))
 
+/datum/status_effect/bugged/get_examine_text(mob/user, list/P)
+	if(HAS_TRAIT(user, TRAIT_INQUISITION))
+		var/str = span_warning("[P[THEYVE]] [device.get_examine_name()] implanted.")
+		return "<A href='byond://?src=[REF(owner)];item=[device]'>][str]</A>"
+
+
 /datum/status_effect/bugged/on_remove()
-	. = ..()
+	..()
+
 	UnregisterSignal(owner, COMSIG_MOVABLE_HEAR)
+	if(device)
+		owner.contents.Remove(device)
+		device.forceMove(owner.loc)
+		owner.put_in_hands(device)
+
 
 /datum/status_effect/bugged/proc/handle_hearing(datum/source, list/hearing_args)
-	listening_in.show_message(hearing_args[HEARING_MESSAGE])
+//	listening_in.show_message(hearing_args[HEARING_MESSAGE])
+	device.Hear(hearing_args[HEARING_MESSAGE], hearing_args[HEARING_SPEAKER], raw_message = hearing_args[HEARING_RAW_MESSAGE])
 
-/datum/status_effect/bugged/on_creation(mob/living/new_owner, mob/living/tracker)
-	. = ..()
-	if(.)
-		listening_in = tracker
+/atom/movable/screen/alert/bugged
+	name = "BUGGED"
+	desc = "AN AUDIO-PARASITE ON ME."
+	icon_state = "blackeye"
+
+/atom/movable/screen/alert/bugged/Click()
+	var/mob/living/L = usr
+
+	if(!L.has_status_effect(/datum/status_effect/bugged))
+		return FALSE
+
+	to_chat(L, span_notice("I tug and rip out the parasite."))
+	playsound(L, 'sound/foley/flesh_rem.ogg', 100, TRUE, -2)
+
+	L.remove_status_effect(/datum/status_effect/bugged)
+
+	return TRUE

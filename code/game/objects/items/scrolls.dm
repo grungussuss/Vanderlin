@@ -9,6 +9,8 @@
 	throw_speed = 1
 	throw_range = 7
 	resistance_flags = FLAMMABLE
+	item_weight = 65 GRAMS
+	pickpocket_difficulty = SKILL_RANK_EXPERT
 
 /obj/item/teleportation_scroll/apprentice
 	name = "lesser scroll of teleportation"
@@ -16,7 +18,7 @@
 
 
 
-/obj/item/teleportation_scroll/attack_self(mob/user)
+/obj/item/teleportation_scroll/attack_self(mob/user, list/modifiers)
 	user.set_machine(src)
 	var/dat = "<B>Teleportation Scroll:</B><BR>"
 	dat += "Number of uses: [src.uses]<BR>"
@@ -49,7 +51,7 @@
 	var/A
 
 	A = input(user, "Area to jump to", "BOOYEA", A) as null|anything in GLOB.teleportlocs
-	if(!src || QDELETED(src) || !user || !user.is_holding(src) || user.incapacitated(ignore_grab = TRUE) || !A || !uses)
+	if(!src || QDELETED(src) || !user || !user.is_holding(src) || user.incapacitated(IGNORE_GRAB) || !A || !uses)
 		return
 	var/area/thearea = GLOB.teleportlocs[A]
 
@@ -59,7 +61,7 @@
 	smoke.start()
 	var/list/L = list()
 	for(var/turf/T in get_area_turfs(thearea.type))
-		if(!is_blocked_turf(T))
+		if(!T.is_blocked_turf())
 			L += T
 
 	if(!L.len)

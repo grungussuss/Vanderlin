@@ -67,7 +67,7 @@ SUBSYSTEM_DEF(soundloopers)
 		if(!our_sound)
 			continue //something fucked up and the loop has no cursound, wups. this should basically never happen
 
-		mob.playsound_local(parent_turf, PS.cursound, PS.volume, PS.vary, PS.frequency, PS.falloff, PS.channel, FALSE, our_sound, repeat = PS)
+		mob.playsound_local(parent_turf, PS.cursound, PS.volume, PS.vary, PS.frequency, PS.falloff_exponent, PS.channel, FALSE, our_sound, falloff_distance = PS.falloff_distance, repeat = PS)
 
 	//Now we check how far away etc we are
 	for(var/datum/looping_sound/loop as anything in played_loops)
@@ -130,7 +130,7 @@ SUBSYSTEM_DEF(soundloopers)
 			else if (source_turf.z == mob.z + 2 || source_turf.z == mob.z - 2)
 				new_volume = new_volume / 4
 
-			new_volume = new_volume * (prefs.mastervol * 0.01) //Modify it at the end by the player's volume setting
+			new_volume = new_volume * (prefs.read_preference(/datum/preference/numeric/mastervol) * 0.01) //Modify it at the end by the player's volume setting
 
 			if(old_volume != new_volume)
 				var/turf/T = get_turf(mob)

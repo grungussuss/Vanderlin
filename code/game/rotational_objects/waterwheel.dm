@@ -19,7 +19,7 @@
 		water = get_turf(src)
 	if(!istype(water))
 		return
-	if(water.water_volume < 10)
+	if(water.volume_status == WATER_VOLUME_DRY)
 		return
 	var/wheel_rotation_dir = water.dir
 	if(!(wheel_rotation_dir & ALL_CARDINALS))
@@ -31,6 +31,7 @@
 		wheel_rotation_dir = EWDIRFLIP(wheel_rotation_dir)
 	else // northern water is EAST rotation, southern water is WEST rotation
 		wheel_rotation_dir = turn(wheel_rotation_dir, -90)
+	last_stress_generation = 0
 	set_stress_generation(1024)
 	set_rotational_direction_and_speed(wheel_rotation_dir, 8)
 	return TRUE

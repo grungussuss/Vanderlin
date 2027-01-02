@@ -5,28 +5,51 @@
 	var/list/stored_access
 	var/update_id_name = FALSE //If the name of the human is same as the name on the id they're wearing we'll update provided id when equipping
 
-/datum/outfit/varedit/pre_equip(mob/living/carbon/human/H, visualsOnly)
+/datum/outfit/varedit/pre_equip(mob/living/carbon/human/H, visuals_only)
 	H.delete_equipment() //Applying VV to wrong objects is not reccomended.
 	. = ..()
 
-/datum/outfit/varedit/proc/set_equipement_by_slot(slot,item_path)
+/datum/outfit/varedit/proc/set_equipment_by_slot(slot, item_path)
 	switch(slot)
-		if(SLOT_ARMOR)
-			suit = item_path
-		if(SLOT_BELT)
-			belt = item_path
-		if(SLOT_GLOVES)
-			gloves = item_path
-		if(SLOT_SHOES)
+		if(ITEM_SLOT_PANTS)
+			pants = item_path
+		if(ITEM_SLOT_SHIRT)
+			shirt = item_path
+		if(ITEM_SLOT_ARMOR)
+			armor = item_path
+		if(ITEM_SLOT_SHOES)
 			shoes = item_path
-		if(SLOT_HEAD)
-			head = item_path
-		if(SLOT_WEAR_MASK)
-			mask = item_path
-		if(SLOT_NECK)
-			neck = item_path
-		if(SLOT_RING)
+		if(ITEM_SLOT_GLOVES)
+			gloves = item_path
+		if(ITEM_SLOT_RING)
 			ring = item_path
+		if(ITEM_SLOT_MASK)
+			mask = item_path
+		if(ITEM_SLOT_MOUTH)
+			mouth = item_path
+		if(ITEM_SLOT_HEAD)
+			head = item_path
+		if(ITEM_SLOT_CLOAK)
+			cloak = item_path
+		if(ITEM_SLOT_NECK)
+			neck = item_path
+		if(ITEM_SLOT_HANDS)
+			gloves = item_path
+		if(ITEM_SLOT_BELT)
+			belt = item_path
+		if(ITEM_SLOT_BACK_R)
+			backr = item_path
+		if(ITEM_SLOT_BACK_L)
+			backl = item_path
+		if(ITEM_SLOT_WRISTS)
+			wrists = item_path
+		if(ITEM_SLOT_BELT_L)
+			beltl = item_path
+		if(ITEM_SLOT_BELT_R)
+			beltr = item_path
+
+/datum/outfit/varedit/proc/add_scabbard(scabbard_path)
+	LAZYADD(scabbards, scabbard_path)
 
 /proc/collect_vv(obj/item/I)
 	//Temporary/Internal stuff, do not copy these.
@@ -54,14 +77,20 @@
 
 	//Copy equipment
 	var/list/result = list()
-	var/list/slots_to_check = list(SLOT_PANTS,SLOT_ARMOR,SLOT_BELT,SLOT_GLOVES,SLOT_SHOES,SLOT_HEAD,SLOT_WEAR_MASK,SLOT_NECK,SLOT_HEAD,SLOT_RING,SLOT_WRISTS)
+	var/list/slots_to_check = DEFAULT_SLOT_PRIORITY
 	for(var/s in slots_to_check)
 		var/obj/item/I = get_item_by_slot(s)
 		var/vedits = collect_vv(I)
 		if(vedits)
 			result["[s]"] = vedits
 		if(istype(I))
-			O.set_equipement_by_slot(s,I.type)
+			if(isscabbard(I)) // dogshit.
+				O.add_scabbard(I.type)
+				var/obj/item/thing_inside_scabbard = I.contents[length(I.contents)]
+				if(istype(thing_inside_scabbard))
+					O.set_equipment_by_slot(s, thing_inside_scabbard.type)
+			else
+				O.set_equipment_by_slot(s,I.type)
 
 	//Copy hands
 	if(held_items.len >= 2) //Not in the mood to let outfits transfer amputees
@@ -81,10 +110,11 @@
 	//Copy to outfit cache
 	var/outfit_name = stripped_input(usr,"Enter the outfit name")
 	O.name = outfit_name
-	GLOB.custom_outfits += O
-	to_chat(usr,"Outfit registered, use select equipment to equip it.")
+	O.id = "[O.name]_[world.time]"
+	GLOB.custom_outfits[O.id] = O
+	to_chat(usr,"Outfit [O.id] registered, use select equipment to equip it.")
 
-/datum/outfit/varedit/post_equip(mob/living/carbon/human/H, visualsOnly)
+/datum/outfit/varedit/post_equip(mob/living/carbon/human/H, visuals_only)
 	. = ..()
 	//Apply VV
 	for(var/slot in vv_values)

@@ -7,12 +7,12 @@
 	max_integrity = 1200
 	sheet_type = /obj/item/natural/stone
 	break_sound = 'sound/combat/hits/onstone/stonedeath.ogg'
-	attacked_sound = list('sound/combat/hits/onstone/wallhit.ogg', 'sound/combat/hits/onstone/wallhit2.ogg', 'sound/combat/hits/onstone/wallhit3.ogg')
+	attacked_sound = /datum/sound_effect/stone_wallhit
 	smoothing_flags = SMOOTH_BITMASK
 	smoothing_groups = SMOOTH_GROUP_CLOSED_WALL + SMOOTH_GROUP_WALLS_STONE
 	smoothing_list = SMOOTH_GROUP_DOOR_SECRET + SMOOTH_GROUP_WALLS_STONE
 	above_floor = /turf/open/floor/blocks
-	baseturfs = list(/turf/open/floor/blocks)
+	baseturfs = /turf/open/floor/blocks
 	neighborlay = "dirtedge"
 	climbdiff = 1
 	damage_deflection = 10
@@ -26,11 +26,7 @@
 	opacity = FALSE
 	max_integrity = 800
 	explosion_block = 2
-
-/turf/closed/wall/mineral/stone/window/CanPass(atom/movable/mover, turf/target)
-	if(istype(mover) && ((mover.pass_flags & PASSTABLE) || (mover.pass_flags & PASSGRILLE)) )
-		return 1
-	return ..()
+	pass_flags_self = PASSGRILLE|LETPASSTHROW|NOTLETPASSTHROWNMOB
 
 /turf/closed/wall/mineral/stone/window/Initialize()
 	. = ..()
@@ -69,16 +65,31 @@
 	max_integrity = 2200
 	sheet_type = /obj/item/natural/stone
 	break_sound = 'sound/combat/hits/onstone/stonedeath.ogg'
-	attacked_sound = list('sound/combat/hits/onstone/wallhit.ogg', 'sound/combat/hits/onstone/wallhit2.ogg', 'sound/combat/hits/onstone/wallhit3.ogg')
+	attacked_sound = /datum/sound_effect/stone_wallhit
 	smoothing_flags = SMOOTH_BITMASK_CARDINALS
 	smoothing_groups = SMOOTH_GROUP_CLOSED_WALL + SMOOTH_GROUP_WALLS_STONE_DECO
 	smoothing_list = SMOOTH_GROUP_DOOR_SECRET + SMOOTH_GROUP_WALLS_STONE_DECO
 	above_floor = /turf/open/floor/blocks
-	baseturfs = list(/turf/open/floor/blocks)
+	baseturfs = /turf/open/floor/blocks
 	neighborlay = "dirtedge"
 	climbdiff = 1
 	damage_deflection = 10
 	hardness = 2
+
+/turf/closed/wall/mineral/decorstone/window
+	name = "stone murder hole"
+	desc = "A wall of decorated stone with convenient small indents on it, perfect to let loose arrows against invaders."
+	icon = MAP_SWITCH('icons/turf/smooth/walls/stone_deco.dmi', 'icons/turf/window.dmi')
+	icon_state = "stone_deco"
+	opacity = FALSE
+	max_integrity = 1800
+	explosion_block = 2
+	pass_flags_self = PASSGRILLE|LETPASSTHROW|NOTLETPASSTHROWNMOB
+
+/turf/closed/wall/mineral/decorstone/window/Initialize()
+	. = ..()
+	var/mutable_appearance/M = mutable_appearance('icons/turf/window.dmi', "stonehole", layer = ABOVE_NORMAL_TURF_LAYER)
+	add_overlay(M)
 
 /turf/closed/wall/mineral/decorstone/moss
 	icon = 'icons/turf/smooth/walls/stone_d_moss.dmi'
@@ -98,12 +109,12 @@
 	max_integrity = 2200
 	sheet_type = /obj/item/natural/stone
 	break_sound = 'sound/combat/hits/onstone/stonedeath.ogg'
-	attacked_sound = list('sound/combat/hits/onstone/wallhit.ogg', 'sound/combat/hits/onstone/wallhit2.ogg', 'sound/combat/hits/onstone/wallhit3.ogg')
+	attacked_sound = /datum/sound_effect/stone_wallhit
 	smoothing_flags = SMOOTH_BITMASK
 	smoothing_groups = SMOOTH_GROUP_CLOSED_WALL + SMOOTH_GROUP_WALLS_STONE_CRAFT
 	smoothing_list = SMOOTH_GROUP_DOOR_SECRET + SMOOTH_GROUP_WALLS_STONE_CRAFT
 	above_floor = /turf/open/floor/blocks
-	baseturfs = list(/turf/open/floor/blocks)
+	baseturfs = /turf/open/floor/blocks
 	neighborlay = "dirtedge"
 	climbdiff = 1
 	damage_deflection = 10
@@ -114,17 +125,16 @@
 	icon = 'icons/turf/smooth/walls/stone_brick.dmi'
 	icon_state = MAP_SWITCH("stone_brick", "stone_brick-0")
 
-	wallclimb = FALSE
 	blade_dulling = DULLING_BASH
 	max_integrity = 1500
 	sheet_type = /obj/item/natural/stone
 	break_sound = 'sound/combat/hits/onstone/stonedeath.ogg'
-	attacked_sound = list('sound/combat/hits/onstone/wallhit.ogg', 'sound/combat/hits/onstone/wallhit2.ogg', 'sound/combat/hits/onstone/wallhit3.ogg')
+	attacked_sound = /datum/sound_effect/stone_wallhit
 	smoothing_flags = SMOOTH_BITMASK
 	smoothing_groups = SMOOTH_GROUP_CLOSED_WALL + SMOOTH_GROUP_WALLS_STONE_BRICK
 	smoothing_list = SMOOTH_GROUP_DOOR_SECRET + SMOOTH_GROUP_WALLS_STONE_BRICK
 	above_floor = /turf/open/floor/blocks
-	baseturfs = list(/turf/open/floor/blocks)
+	baseturfs = /turf/open/floor/blocks
 	neighborlay = "dirtedge"
 	climbdiff = 4
 	damage_deflection = 20
@@ -144,6 +154,7 @@
 	color = "#ffddd7"
 
 /turf/closed/wall/mineral/wood
+	embed_protection = 0
 	name = "wooden wall"
 	desc = "A rough-hewn wall of wood."
 	icon = 'icons/turf/smooth/walls/wood.dmi'
@@ -151,19 +162,19 @@
 	blade_dulling = DULLING_BASHCHOP
 	max_integrity = 1100
 	break_sound = 'sound/combat/hits/onwood/destroywalldoor.ogg'
-	attacked_sound = list('sound/combat/hits/onwood/woodimpact (1).ogg','sound/combat/hits/onwood/woodimpact (2).ogg')
+	attacked_sound = /datum/sound_effect/woodimpact
 	smoothing_flags = SMOOTH_BITMASK
 	smoothing_groups = SMOOTH_GROUP_CLOSED_WALL + SMOOTH_GROUP_WALLS_WOOD
 	smoothing_list = SMOOTH_GROUP_DOOR_SECRET + SMOOTH_GROUP_WALLS_WOOD
 	neighborlay = "dirtedge"
 	above_floor = /turf/open/floor/ruinedwood
-	baseturfs = list(/turf/open/floor/ruinedwood)
+	baseturfs = /turf/open/floor/ruinedwood
 	climbdiff = 3
 	explosion_block = 4
 	hardness = 7
 
-	burn_power = 200
-	spread_chance = 0.8
+	burn_power = 100
+	spread_chance = 1.8
 
 /turf/closed/wall/mineral/wood/window
 	name = "wooden window"
@@ -172,11 +183,7 @@
 	icon_state = "wood"
 	opacity = FALSE
 	max_integrity = 550
-
-/turf/closed/wall/mineral/wood/window/CanPass(atom/movable/mover, turf/target)
-	if(istype(mover) && ((mover.pass_flags & PASSTABLE) || (mover.pass_flags & PASSGRILLE)) )
-		return 1
-	return ..()
+	pass_flags_self = PASSGRILLE
 
 /turf/closed/wall/mineral/wood/window/Initialize()
 	. = ..()
@@ -184,6 +191,7 @@
 	add_overlay(M)
 
 /turf/closed/wall/mineral/tent
+	embed_protection = 0
 	name = "tent"
 	desc = "Made from durable fabric and wooden branches."
 	icon = 'icons/turf/walls.dmi'
@@ -191,15 +199,15 @@
 	blade_dulling = DULLING_BASHCHOP
 	max_integrity = 300
 	break_sound = 'sound/combat/hits/onwood/destroywalldoor.ogg'
-	attacked_sound = list('sound/combat/hits/onwood/woodimpact (1).ogg','sound/combat/hits/onwood/woodimpact (2).ogg')
+	attacked_sound = /datum/sound_effect/woodimpact
 	above_floor = /turf/open/floor/twig
-	baseturfs = list(/turf/open/floor/twig)
+	baseturfs = /turf/open/floor/twig
 	neighborlay = "dirtedge"
 	climbdiff = 1
 	explosion_block = 0
 	hardness = 70
 
-	burn_power = 200
+	burn_power = 100
 	spread_chance = 1.8
 
 
@@ -207,7 +215,73 @@
 	dir = dirin
 	return ..()
 
+/turf/closed/wall/mineral/tent/blue
+	icon_state = "tent_blue"
+	name = "blue tent wall"
+	desc = "A colourful tent wall."
+
+/turf/closed/wall/mineral/tent/cyan
+	icon_state = "tent_cyan"
+	name = "cyan tent wall"
+	desc = "A colourful tent wall."
+
+/turf/closed/wall/mineral/tent/brown
+	icon_state = "tent_brown"
+	name = "brown tent wall"
+	desc = "A colourful tent wall."
+
+/turf/closed/wall/mineral/tent/green
+	icon_state = "tent_green"
+	name = "green tent wall"
+	desc = "A colourful tent wall."
+
+/turf/closed/wall/mineral/tent/purple
+	icon_state = "tent_purple"
+	name = "purple tent wall"
+	desc = "A colourful tent wall."
+
+/turf/closed/wall/mineral/tent/red
+	icon_state = "tent_red"
+	name = "red tent wall"
+	desc = "A colourful tent wall."
+
+/turf/closed/wall/mineral/tent/reddeco
+	icon_state = "tent_red_deco"
+	name = "decorated red tent wall"
+	desc = "A colourful tent wall embossed with gold."
+
+/turf/closed/wall/mineral/tent/purpledeco
+	icon_state = "tent_purple_deco"
+	name = "decorated purple tent wall"
+	desc = "A colourful tent wall embossed with gold."
+
+/turf/closed/wall/mineral/tent/greendeco
+	icon_state = "tent_green_deco"
+	name = "decorated green tent wall"
+	desc = "A colourful tent wall embossed with gold."
+
+/turf/closed/wall/mineral/tent/browndeco
+	icon_state = "tent_brown_deco"
+	name = "decorated brown tent wall"
+	desc = "A colourful tent wall embossed with gold."
+
+/turf/closed/wall/mineral/tent/cyandeco
+	icon_state = "tent_cyan_deco"
+	name = "decorated cyan tent wall"
+	desc = "A colourful tent wall embossed with gold."
+
+/turf/closed/wall/mineral/tent/bluedeco
+	icon_state = "tent_blue_deco"
+	name = "decorated blue tent wall"
+	desc = "A colourful tent wall embossed with gold."
+
+/turf/closed/wall/mineral/tent/noc
+	icon_state = "tent_noc"
+	name = "decorated navy tent wall"
+	desc = "A colourful tent wall embossed with silver, popular amongst Noccites."
+
 /turf/closed/wall/mineral/wooddark
+	embed_protection = 0
 	name = "dark wood wall"
 	desc = "Made from durable, somewhat darker wood."
 	icon = 'icons/turf/walls.dmi'
@@ -215,22 +289,15 @@
 	blade_dulling = DULLING_BASHCHOP
 	max_integrity = 1500
 	break_sound = 'sound/combat/hits/onwood/destroywalldoor.ogg'
-	attacked_sound = list('sound/combat/hits/onwood/woodimpact (1).ogg','sound/combat/hits/onwood/woodimpact (2).ogg')
+	attacked_sound = /datum/sound_effect/woodimpact
 	above_floor = /turf/open/floor/ruinedwood
-	baseturfs = list(/turf/open/floor/ruinedwood)
+	baseturfs = /turf/open/floor/ruinedwood
 	neighborlay = "dirtedge"
 	climbdiff = 3
 	explosion_block = 4
 	hardness = 7
-	burn_power = 200
-	spread_chance = 0.8
-
-/turf/closed/wall/mineral/wooddark/OnCrafted(dirin, mob/user)
-	if(dirin == NORTH || dirin == SOUTH)
-		icon_state = "vertwooddark"
-	else
-		icon_state = "horizwooddark"
-	. = ..()
+	burn_power = 100
+	spread_chance = 1.8
 
 /turf/closed/wall/mineral/wooddark/horizontal
 	icon_state = "horizwooddark"
@@ -249,36 +316,33 @@
 	icon_state = "subwindow"
 	opacity = FALSE
 	explosion_block = 1
+	pass_flags_self = PASSGRILLE
 
 /turf/closed/wall/mineral/wooddark/window/OnCrafted(dirin, mob/user)
 	SHOULD_CALL_PARENT(FALSE)
 	SEND_SIGNAL(user, COMSIG_ITEM_CRAFTED, user, type)
 	record_featured_stat(FEATURED_STATS_CRAFTERS, user)
 	record_featured_object_stat(FEATURED_STATS_CRAFTED_ITEMS, name)
-	add_abstract_elastic_data(ELASCAT_CRAFTING, "[name]", 1)
+	add_abstract_elastic_data(ELASCAT_CRAFTING, "[initial(name)]", 1)
 	return
 
-/turf/closed/wall/mineral/wooddark/window/CanPass(atom/movable/mover, turf/target)
-	if(istype(mover) && ((mover.pass_flags & PASSTABLE) || (mover.pass_flags & PASSGRILLE)) )
-		return 1
-	return ..()
-
 /turf/closed/wall/mineral/roofwall
+	embed_protection = 0
 	name = "wall"
 	icon = 'icons/turf/walls.dmi'
 	icon_state = ""
 	blade_dulling = DULLING_BASHCHOP
 	max_integrity = 1100
 	break_sound = 'sound/combat/hits/onwood/destroywalldoor.ogg'
-	attacked_sound = list('sound/combat/hits/onwood/woodimpact (1).ogg','sound/combat/hits/onwood/woodimpact (2).ogg')
+	attacked_sound = /datum/sound_effect/woodimpact
 	above_floor = /turf/open/floor/rooftop
-	baseturfs = list(/turf/open/floor/ruinedwood)
+	baseturfs = /turf/open/floor/ruinedwood
 	neighborlay = "dirtedge"
 	climbdiff = 3
 	hardness = 7
 
-	burn_power = 200
-	spread_chance = 0.4
+	burn_power = 100
+	spread_chance = 1.4
 
 
 /turf/closed/wall/mineral/roofwall/center
@@ -294,24 +358,25 @@
 	icon_state = "roofTurf_IC"
 
 /turf/closed/wall/mineral/decowood
+	embed_protection = 0
 	name = "daub wall"
 	desc = "A wattle and daub wall."
 	icon = 'icons/turf/walls.dmi'
 	icon_state = "decowood"
 	blade_dulling = DULLING_BASHCHOP
-	max_integrity = 1100
+	max_integrity = 900
 	break_sound = 'sound/combat/hits/onwood/destroywalldoor.ogg'
-	attacked_sound = list('sound/combat/hits/onwood/woodimpact (1).ogg','sound/combat/hits/onwood/woodimpact (2).ogg')
+	attacked_sound = /datum/sound_effect/woodimpact
 //	sheet_type = /obj/item/grown/log/tree/lumber
 	above_floor = /turf/open/floor/ruinedwood
-	baseturfs = list(/turf/open/floor/ruinedwood)
+	baseturfs = /turf/open/floor/ruinedwood
 	neighborlay = "dirtedge"
 	climbdiff = 3
 	explosion_block = 4
 	hardness = 7
 
-	burn_power = 200
-	spread_chance = 0.8
+	burn_power = 100
+	spread_chance = 1.8
 
 /turf/closed/wall/mineral/decowood/Initialize()
 	. = ..()
@@ -330,9 +395,9 @@
 	max_integrity = 2200
 	sheet_type = /obj/item/natural/stone
 	break_sound = 'sound/combat/hits/onstone/stonedeath.ogg'
-	attacked_sound = list('sound/combat/hits/onstone/wallhit.ogg', 'sound/combat/hits/onstone/wallhit2.ogg', 'sound/combat/hits/onstone/wallhit3.ogg')
+	attacked_sound = /datum/sound_effect/stone_wallhit
 	above_floor = /turf/open/floor/blocks
-	baseturfs = list(/turf/open/floor/blocks)
+	baseturfs = /turf/open/floor/blocks
 	neighborlay = "dirtedge"
 	climbdiff = 1
 	hardness = 2
@@ -343,8 +408,8 @@
 /obj/structure/thronething
 	name = "stone wall"
 	icon = 'icons/turf/walls.dmi'
-	max_integrity = 0
-	opacity = 0
+	resistance_flags = INDESTRUCTIBLE
+	opacity = FALSE
 	icon_state = "decostone-l"
 
 /turf/closed/wall/mineral/decostone/center
@@ -403,7 +468,16 @@
 	icon = 'icons/turf/walls.dmi'
 	icon_state = "shroud1"
 
+/turf/closed/sea_fog
+	name = "thick sea fog"
+	icon = 'icons/effects/effects.dmi'
+	density = TRUE
+	opacity = TRUE
+	icon_state = "mfoam"
+	plane = FLOOR_PLANE
+
 /turf/closed/wall/mineral/pipe
+	embed_protection = INFINITY
 	name = "metal wall"
 	icon = 'icons/turf/smooth/walls/pipe_used.dmi'
 	icon_state = MAP_SWITCH("pipe", "pipe-0")
@@ -411,12 +485,12 @@
 	max_integrity = 10000
 	sheet_type = null
 	break_sound = 'sound/combat/hits/onmetal/sheet (1).ogg'
-	attacked_sound = list('sound/combat/hits/onmetal/attackpipewall (1).ogg','sound/combat/hits/onmetal/attackpipewall (2).ogg')
+	attacked_sound = /datum/sound_effect/pipewall
 	smoothing_flags = SMOOTH_BITMASK_CARDINALS
 	smoothing_groups = SMOOTH_GROUP_CLOSED_WALL + SMOOTH_GROUP_WALLS_PIPE
 	smoothing_list = SMOOTH_GROUP_DOOR_SECRET + SMOOTH_GROUP_WALLS_PIPE
 	above_floor = /turf/open/floor/concrete
-	baseturfs = list(/turf/open/floor/concrete)
+	baseturfs = /turf/open/floor/concrete
 	climbdiff = 1
 	damage_deflection = 20
 	hardness = 10
@@ -431,12 +505,12 @@
 	max_integrity = 99999
 	sheet_type = null
 	break_sound = 'sound/combat/hits/onstone/stonedeath.ogg'
-	attacked_sound = list('sound/combat/hits/onstone/wallhit.ogg', 'sound/combat/hits/onstone/wallhit2.ogg', 'sound/combat/hits/onstone/wallhit3.ogg')
+	attacked_sound = /datum/sound_effect/stone_wallhit
 	smoothing_flags = SMOOTH_BITMASK_CARDINALS
 	smoothing_groups = SMOOTH_GROUP_CLOSED_WALL + SMOOTH_GROUP_WALLS_EREBUS
 	smoothing_list = SMOOTH_GROUP_DOOR_SECRET + SMOOTH_GROUP_WALLS_EREBUS
 	above_floor = /turf/open/floor/church
-	baseturfs = list(/turf/open/floor/church)
+	baseturfs = /turf/open/floor/church
 	neighborlay = "dirtedge"
 	climbdiff = 6
 
@@ -450,3 +524,90 @@
 /turf/closed/wall/mineral/underbrick/Melt()
 	to_be_destroyed = FALSE
 	return src
+
+/turf/closed/wall/mineral/underbrick/moonstone
+	name = "moonstone wall"
+	desc = "The work of wisdom beyond all understanding."
+
+/turf/closed/wall/mineral/abyssal
+	embed_protection = INFINITY
+	name = "abyssal wall"
+	icon = 'icons/delver/abyss_walls.dmi'
+	icon_state = MAP_SWITCH("wallformed", "wallformed")
+	blade_dulling = DULLING_BASH
+	max_integrity = 99999
+	sheet_type = null
+	break_sound = 'sound/combat/hits/onmetal/sheet (1).ogg'
+	attacked_sound = /datum/sound_effect/pipewall
+	above_floor = /turf/open/floor/concrete
+	baseturfs = /turf/open/floor/concrete
+	climbdiff = 1
+	damage_deflection = 20
+	hardness = 10
+
+/turf/closed/wall/mineral/desert_sandstone
+	name = "sandstone wall"
+	icon = 'icons/delver/desert_sandstone.dmi'
+	icon_state = MAP_SWITCH("wallformed", "wallformed")
+	blade_dulling = DULLING_BASH
+	max_integrity = 99999
+	sheet_type = null
+	break_sound = 'sound/combat/hits/onmetal/sheet (1).ogg'
+	attacked_sound = /datum/sound_effect/pipewall
+	above_floor = /turf/open/floor/sandstone
+	baseturfs = /turf/open/floor/sandstone
+	climbdiff = 1
+	damage_deflection = 20
+	hardness = 10
+
+/turf/closed/wall/mineral/desert_sandstone/window
+	name = "sandstone window"
+	opacity = FALSE
+	var/state = "window_open"
+
+/turf/closed/wall/mineral/desert_sandstone/window/Initialize(mapload, ...)
+	. = ..()
+	add_overlay(mutable_appearance('icons/delver/desert_objects.dmi', state, layer = ABOVE_NORMAL_TURF_LAYER))
+
+/turf/closed/wall/mineral/desert_sandstone/window/brass
+	state = "window_brass"
+
+/turf/closed/wall/mineral/desert_soapstone
+	name = "soapstone wall"
+	icon = 'icons/delver/desert_slopstone.dmi'
+	icon_state = MAP_SWITCH("wallformed", "wallformed")
+	blade_dulling = DULLING_BASH
+	max_integrity = 99999
+	sheet_type = null
+	break_sound = 'sound/combat/hits/onmetal/sheet (1).ogg'
+	attacked_sound = /datum/sound_effect/pipewall
+	above_floor = /turf/open/floor/sandstone
+	baseturfs = /turf/open/floor/sandstone
+	climbdiff = 1
+	damage_deflection = 20
+	hardness = 10
+
+/turf/closed/wall/mineral/baddaub
+	embed_protection = 0
+	name = "daub wall"
+	desc = "An old wattle and daub wall. It's not in the best shape."
+	icon = 'icons/turf/walls.dmi'
+	icon_state = "badplaster"
+	blade_dulling = DULLING_BASHCHOP
+	max_integrity = 700
+	break_sound = 'sound/combat/hits/onwood/destroywalldoor.ogg'
+	attacked_sound = /datum/sound_effect/woodimpact
+//	sheet_type = /obj/item/grown/log/tree/lumber
+	above_floor = /turf/open/floor/ruinedwood
+	baseturfs = /turf/open/floor/ruinedwood
+	neighborlay = "dirtedge"
+	climbdiff = 3
+	explosion_block = 4
+	hardness = 7
+
+	burn_power = 100
+	spread_chance = 1.8
+
+/turf/closed/wall/mineral/baddaub/Initialize()
+	. = ..()
+	dir = pick(GLOB.cardinals)

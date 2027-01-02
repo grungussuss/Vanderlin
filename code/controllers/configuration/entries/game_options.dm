@@ -149,7 +149,7 @@
 
 /datum/config_entry/flag/show_game_type_odds	//if set this allows players to see the odds of each roundtype on the get revision screen
 
-/datum/config_entry/keyed_list/roundstart_races	//races you can play as from the get go.
+/datum/config_entry/keyed_list/roundstart_races	//species you can play as from the get go.
 	key_mode = KEY_MODE_TEXT
 	value_mode = VALUE_MODE_FLAG
 
@@ -240,8 +240,7 @@
 
 /datum/config_entry/number/outdated_movedelay/human_delay
 	movedelay_type = /mob/living/carbon/human
-/datum/config_entry/number/outdated_movedelay/monkey_delay
-	movedelay_type = /mob/living/carbon/monkey
+
 /datum/config_entry/number/outdated_movedelay/animal_delay
 	movedelay_type = /mob/living/simple_animal
 /////////////////////////////////////////////////
@@ -353,3 +352,32 @@
 	min_val = 0
 
 /datum/config_entry/flag/dynamic_config_enabled
+
+/datum/config_entry/flag/cache_assets
+	default = TRUE
+
+/datum/config_entry/flag/smart_cache_assets
+	default = TRUE
+
+/datum/config_entry/flag/save_spritesheets
+	default = FALSE
+
+/datum/config_entry/flag/ruler_required
+	config_entry_value = TRUE
+	default = TRUE
+
+/datum/config_entry/flag/starvation_death
+	default = FALSE
+
+/datum/config_entry/number/starvation_damage_per_tick
+	config_entry_value = 0.1
+	min_val = 0.1
+	integer = FALSE
+
+/datum/config_entry/flag/dehydration_death
+	default = FALSE
+
+/datum/config_entry/number/dehydration_damage_per_tick
+	config_entry_value = 0.1
+	min_val = 0.1
+	integer = FALSE

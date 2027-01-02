@@ -41,7 +41,7 @@
 
 #define LIQUID_ATTRITION_TO_STOP_ACTIVITY 2
 
-//Percieved heat capacity for calculations with atmos sharing
+//Perceived heat capacity for calculations with atmos sharing
 #define REAGENT_HEAT_CAPACITY		5
 
 #define LIQUID_STATE_PUDDLE			1
@@ -91,7 +91,3 @@
 
 GLOBAL_LIST_INIT(liquid_blacklist, list(
 ))
-
-///from base of [/datum/reagents/proc/del_reagent]: (/datum/reagent)
-#define COMSIG_REAGENTS_DEL_REAGENT "reagents_del_reagent"
-#define COMSIG_REAGENTS_EXPOSE_TEMPERATURE "reagents_expose_temperature"

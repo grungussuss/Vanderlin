@@ -19,7 +19,6 @@
 							/obj/structure/flora/grass/herb/random = 20,
 							/obj/structure/flora/grass = 23,
 							/obj/structure/chair/bench/ancientlog = 20,
-							/obj/item/natural/artifact = 4,
 							/obj/structure/leyline = 3,
 							/obj/structure/voidstoneobelisk = 3,
 							/obj/structure/wild_plant/manabloom = 2,
@@ -27,12 +26,15 @@
 							/obj/item/natural/rock = 30,
 							/obj/item/natural/stone = 30,
 							/obj/structure/flora/grass/swampweed = 30,
+							/obj/structure/wild_plant/nospread/tamto = 5,
 							/obj/item/grown/log/tree/stick = 3,
 							/obj/structure/flora/grass/maneater/real = 2,
+							/obj/structure/essence_node = 1,
 							/obj/structure/innocent_bush = 1,
+							/obj/structure/wild_plant/nospread/mushroom/merkel = 0.5,
 							)
 	spawnableTurfs = list(/turf/open/water/swamp = 5)
-	allowed_areas = list(/area/rogue/outdoors/bog)
+	allowed_areas = list(/area/outdoors/bog)
 
 /datum/mapGeneratorModule/bogwater
 	clusterCheckFlags = CLUSTER_CHECK_DIFFERENT_ATOMS
@@ -41,4 +43,4 @@
 						/obj/structure/kneestingers = 60)
 	allowed_turfs = list(/turf/open/water/swamp,
 						/turf/open/water/swamp/deep)
-	allowed_areas = list(/area/rogue/outdoors/bog)
+	allowed_areas = list(/area/outdoors/bog)

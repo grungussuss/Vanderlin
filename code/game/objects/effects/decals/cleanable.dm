@@ -6,13 +6,13 @@
 	var/bloodiness = 0 //0-100, amount of blood in this decal, used for making footprints and affecting the alpha of bloody footprints
 	var/mergeable_decal = TRUE //when two of these are on a same tile or do we need to merge them into just one?
 	var/beauty = 0
-	obj_flags = CAN_BE_HIT
 	///The type of cleaning required to clean the decal. See __DEFINES/cleaning.dm for the options
 	var/clean_type = CLEAN_TYPE_LIGHT_DECAL
+	var/wash_precent = 0
 
 /obj/effect/decal/cleanable/Initialize(mapload)
 	. = ..()
-	if (random_icon_states && (icon_state == initial(icon_state)) && length(random_icon_states) > 0)
+	if(random_icon_states && (icon_state == initial(icon_state)) && length(random_icon_states) > 0)
 		icon_state = pick(random_icon_states)
 	create_reagents(300)
 	if(loc && isturf(loc))
@@ -21,17 +21,16 @@
 				if (replace_decal(C))
 					return INITIALIZE_HINT_QDEL
 
-
-//	addtimer(CALLBACK(src, TYPE_PROC_REF(/datum, AddComponent), /datum/component/beauty, beauty), 0)
-
 	var/turf/T = get_turf(src)
-	if(T && is_station_level(T.z))
+	if(T && is_town_level(T.z))
 		SSblackbox.record_feedback("tally", "station_mess_created", 1, name)
+		SSobjectivequests.increase_value(/datum/objective_quest_driver/mess, 1)
 
 /obj/effect/decal/cleanable/Destroy()
 	var/turf/T = get_turf(src)
-	if(T && is_station_level(T.z))
+	if(T && is_town_level(T.z))
 		SSblackbox.record_feedback("tally", "station_mess_destroyed", 1, name)
+		SSobjectivequests.decrease_value(/datum/objective_quest_driver/mess, 1)
 	return ..()
 
 /obj/effect/decal/cleanable/proc/lazy_init_reagents()
@@ -41,7 +40,7 @@
 	if(mergeable_decal)
 		return TRUE
 
-/obj/effect/decal/cleanable/attackby(obj/item/W, mob/user, params)
+/obj/effect/decal/cleanable/attackby(obj/item/W, mob/user, list/modifiers)
 	lazy_init_reagents()
 	if(!reagents)
 		return ..()
@@ -100,7 +99,7 @@
 			S.bloody_shoes[blood_state] = min(MAX_SHOE_BLOODINESS,S.bloody_shoes[blood_state]+add_blood)
 			S.add_blood_DNA(GET_ATOM_BLOOD_DNA(src))
 			S.blood_state = blood_state
-			update_icon()
+			update_appearance(UPDATE_ICON)
 			H.update_inv_shoes()
 
 /obj/effect/decal/cleanable/proc/can_bloodcrawl_in()
@@ -112,6 +111,16 @@
 /obj/effect/decal/cleanable/wash(clean_types)
 	. = ..()
 	if (. || (clean_types & clean_type))
+		if(usr)
+			SEND_SIGNAL(usr, COMSIG_MOB_WASHED_MESS, src)
 		qdel(src)
 		return TRUE
 	return .
+
+/obj/effect/decal/cleanable/weather_act_on(weather_trait, severity)
+	if(weather_trait != PARTICLEWEATHER_RAIN)
+		return
+	wash_precent += severity
+	alpha = 255 *((100 - wash_precent) * 0.01)
+	if(wash_precent >= 100)
+		wash(CLEAN_WASH)

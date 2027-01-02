@@ -1,26 +1,57 @@
 /mob/living/carbon/human/species/goblin
 	name = "goblin"
-
 	icon = 'icons/roguetown/mob/monster/goblins.dmi'
 	icon_state = "goblin"
 	race = /datum/species/goblin
+	faction = list(FACTION_HOSTILE)
 	gender = MALE
 	bodyparts = list(/obj/item/bodypart/chest/goblin, /obj/item/bodypart/head/goblin, /obj/item/bodypart/l_arm/goblin,
-					/obj/item/bodypart/r_arm/goblin, /obj/item/bodypart/r_leg/goblin, /obj/item/bodypart/l_leg/goblin)
+					/obj/item/bodypart/r_arm/goblin, /obj/item/bodypart/r_leg/goblin, /obj/item/bodypart/l_leg/goblin, /obj/item/bodypart/mouth)
 	rot_type = /datum/component/rot/corpse/goblin
-	var/gob_outfit = /datum/outfit/job/npc/goblin
+	var/gob_outfit = /datum/outfit/npc/goblin
 	ambushable = FALSE
 	base_intents = list(INTENT_HELP, INTENT_DISARM, INTENT_GRAB, /datum/intent/unarmed/claw)
 	a_intent = INTENT_HELP
 	possible_mmb_intents = list(INTENT_STEAL, INTENT_JUMP, INTENT_KICK, INTENT_BITE)
-	possible_rmb_intents = list(/datum/rmb_intent/feint, /datum/rmb_intent/swift, /datum/rmb_intent/riposte, /datum/rmb_intent/weak)
 	flee_in_pain = TRUE
 	stand_attempts = 6
-	vitae_pool = 250 // Small, frail creechers with not so much vitality to gain from.
+	bloodpool = 500 // Small, frail creechers with not so much vitality to gain from.
+	dodgetime = 30 //they can dodge easily, but have a cooldown on it
+
+/mob/living/carbon/human/species/goblin/apply_prefs_job(client/player_client, datum/job/job)
+	return
+
+/mob/living/carbon/human/species/goblin/slaved
+	gob_outfit = null
+	ai_controller = /datum/ai_controller/human_npc
+
+/mob/living/carbon/human/species/goblin/slaved/moon
+	race = /datum/species/goblin/moon
+
+/mob/living/carbon/human/species/goblin/slaved/hell
+	race = /datum/species/goblin/hell
+
+/mob/living/carbon/human/species/goblin/slaved/cave
+	race = /datum/species/goblin/cave
+
+/mob/living/carbon/human/species/goblin/slaved/sea
+	race = /datum/species/goblin/sea
+
+/mob/living/carbon/human/species/goblin/slaved/Initialize()
+	. = ..()
+	var/static/list/pet_commands = list(
+				/datum/pet_command/idle,
+				/datum/pet_command/free,
+				/datum/pet_command/follow,
+				/datum/pet_command/attack,
+				/datum/pet_command/protect_owner,
+				/datum/pet_command/aggressive,
+				/datum/pet_command/calm,
+			)
+	AddComponent(/datum/component/obeys_commands, pet_commands)
 
 /mob/living/carbon/human/species/goblin/npc
 	ai_controller = /datum/ai_controller/human_npc
-	dodgetime = 30 //they can dodge easily, but have a cooldown on it
 	flee_in_pain = TRUE
 
 	wander = FALSE
@@ -40,16 +71,8 @@
 	name = "hell goblin"
 	race = /datum/species/goblin/hell
 
-/mob/living/carbon/human/species/goblin/npc/hell
-	race = /datum/species/goblin/hell
-
 /mob/living/carbon/human/species/goblin/npc/ambush/hell
 	race = /datum/species/goblin/hell
-
-/datum/species/goblin/hell
-	name = "hell goblin"
-	id = "goblin_hell"
-	raceicon = "goblin_hell"
 
 /mob/living/carbon/human/species/goblin/cave
 	name = "cave goblin"
@@ -61,20 +84,15 @@
 /mob/living/carbon/human/species/goblin/npc/ambush/cave
 	race = /datum/species/goblin/cave
 
-/datum/species/goblin/cave
-	id = "goblin_cave"
-	raceicon = "goblin_cave"
-
 /mob/living/carbon/human/species/goblin/sea
 	name = "sea goblin"
 	race = /datum/species/goblin/sea
+
 /mob/living/carbon/human/species/goblin/npc/sea
 	race = /datum/species/goblin/sea
+
 /mob/living/carbon/human/species/goblin/npc/ambush/sea
 	race = /datum/species/goblin/sea
-/datum/species/goblin/sea
-	raceicon = "goblin_sea"
-	id = "goblin_sea"
 
 /mob/living/carbon/human/species/goblin/moon
 	name = "moon goblin"
@@ -83,14 +101,6 @@
 	race = /datum/species/goblin/moon
 /mob/living/carbon/human/species/goblin/npc/ambush/moon
 	race = /datum/species/goblin/moon
-/datum/species/goblin/moon
-	id = "goblin_moon"
-	raceicon = "goblin_moon"
-
-/datum/species/goblin/moon/spec_death(gibbed, mob/living/carbon/human/H)
-	new /obj/item/reagent_containers/powder/moondust_purest(get_turf(H))
-	H.visible_message("<span class='blue'>Moondust falls from [H]!</span>")
-//	qdel(H)
 
 /obj/item/bodypart/chest/goblin
 	dismemberable = 0
@@ -103,6 +113,9 @@
 /obj/item/bodypart/l_leg/goblin
 	dismemberable = 0
 
+/obj/item/bodypart/head/goblin
+	sellprice = 5
+
 /obj/item/bodypart/head/goblin/update_icon_dropped()
 	return
 
@@ -112,40 +125,6 @@
 /obj/item/bodypart/head/goblin/skeletonize()
 	. = ..()
 	icon_state = "goblin_skel_head"
-	if(headprice)
-		headprice = 2
-
-/obj/item/bodypart/head/goblin/drop_organs(mob/user, violent_removal)
-	. = ..()
-	sellprice = 0
-
-/datum/species/goblin
-	name = "goblin"
-	id = "goblin"
-	species_traits = list(NO_UNDERWEAR)
-	inherent_traits = list(TRAIT_RESISTCOLD,TRAIT_RESISTHIGHPRESSURE,TRAIT_RESISTLOWPRESSURE,TRAIT_RADIMMUNE, TRAIT_EASYDISMEMBER, TRAIT_CRITICAL_WEAKNESS, TRAIT_NASTY_EATER, TRAIT_LEECHIMMUNE, TRAIT_INHUMENCAMP)
-	no_equip = list(SLOT_SHIRT, SLOT_WEAR_MASK, SLOT_GLOVES, SLOT_SHOES, SLOT_PANTS)
-	nojumpsuit = 1
-	sexes = 1
-	offset_features = list(OFFSET_HANDS = list(0,-4), OFFSET_HANDS_F = list(0,-4))
-	damage_overlay_type = ""
-	changesource_flags = MIRROR_BADMIN | WABBAJACK | MIRROR_MAGIC | MIRROR_PRIDE | RACE_SWAP | SLIME_EXTRACT
-	var/raceicon = "goblin"
-
-/datum/species/goblin/regenerate_icons(mob/living/carbon/human/H)
-//	H.cut_overlays()
-	H.icon_state = ""
-	if(H.notransform)
-		return 1
-	H.update_inv_hands()
-	H.update_inv_handcuffed()
-	H.update_inv_legcuffed()
-	H.update_fire()
-	H.update_body()
-	var/mob/living/carbon/human/species/goblin/G = H
-	G.update_wearable()
-	H.update_transform()
-	return TRUE
 
 /mob/living/carbon/human/species/goblin/update_body()
 	remove_overlay(BODY_LAYER)
@@ -197,11 +176,6 @@
 	apply_overlay(ARMOR_LAYER)
 
 
-/mob/living/carbon/human/species/goblin/update_inv_head()
-	update_wearable()
-/mob/living/carbon/human/species/goblin/update_inv_armor()
-	update_wearable()
-
 /datum/species/goblin/update_damage_overlays(mob/living/carbon/human/H)
 	return
 
@@ -219,21 +193,17 @@
 		if(headdy)
 			headdy.icon = 'icons/roguetown/mob/monster/goblins.dmi'
 			headdy.icon_state = "[src.dna.species.id]_head"
-			headdy.headprice = rand(7,20)
-	var/obj/item/organ/eyes/eyes = src.getorganslot(ORGAN_SLOT_EYES)
-	if(eyes)
-		eyes.Remove(src,1)
-		QDEL_NULL(eyes)
-	eyes = new /obj/item/organ/eyes/night_vision/nightmare
-	eyes.Insert(src)
+	grant_nightmare_eyes()
+
 	for(var/slot in internal_organs_slot)
-		var/obj/item/organ/organ = internal_organs_slot[slot]
-		organ.sellprice = 5
+		for(var/obj/item/organ/organ as anything in internal_organs_slot[slot])
+			organ.sellprice = max(initial(organ.sellprice) / 2, 1)
 	src.underwear = "Nude"
-	if(src.charflaw)
-		QDEL_NULL(src.charflaw)
+	if(length(quirks))
+		clear_quirks()
 	update_body()
-	faction = list(FACTION_ORCS)
+	update_eyes()
+	add_faction(FACTION_ORCS)
 	name = "goblin"
 	real_name = "goblin"
 	ADD_TRAIT(src, TRAIT_NOMOOD, TRAIT_GENERIC)
@@ -248,6 +218,8 @@
 			equipOutfit(O)
 
 /datum/component/rot/corpse/goblin/process()
+	if(HAS_TRAIT(parent, TRAIT_STASIS) || HAS_TRAIT(parent, TRAIT_NO_ROT)) // No rot
+		return
 	var/amt2add = 10 //1 second
 	var/time_elapsed = last_process ? (world.time - last_process)/10 : 1
 	if(last_process)
@@ -255,7 +227,7 @@
 	last_process = world.time
 	amount += amt2add
 	if(has_world_trait(/datum/world_trait/pestra_mercy))
-		amount -= 5 * time_elapsed
+		amount -= (is_ascendant(PESTRA) ? 2.5 : 5) * time_elapsed
 
 	var/mob/living/carbon/C = parent
 	if(!C)
@@ -272,10 +244,10 @@
 				should_update = TRUE
 	else if(amount > 12 MINUTES)
 		for(var/obj/item/bodypart/B in C.bodyparts)
-			if(!B.rotted)
-				B.rotted = TRUE
+			if(!HAS_TRAIT(B, TRAIT_ROTTEN))
+				B.kill_limb()
 				should_update = TRUE
-			if(B.rotted && amount < 16 MINUTES && !(FACTION_MATTHIOS in C.faction))
+			if(HAS_TRAIT(B, TRAIT_ROTTEN) && amount < 16 MINUTES && !C.has_faction(FACTION_MATTHIOS))
 				var/turf/open/T = C.loc
 				if(istype(T))
 					T.pollute_turf(/datum/pollutant/rot, 4)
@@ -294,29 +266,12 @@
 ////
 ///
 
-/datum/outfit/job/npc/goblin/pre_equip(mob/living/carbon/human/H)
+/datum/outfit/npc/goblin/pre_equip(mob/living/carbon/human/H)
 	..()
-	H.base_strength = rand(6, 10)
-	H.base_perception = rand(5, 10)
-	H.base_intelligence = rand(1, 4)
-	H.base_constitution = rand(4, 8)
-	H.base_endurance = rand(8, 12)
-	H.base_speed = rand(8, 14)
 	if(is_species(H, /datum/species/goblin/hell))
-		H.STASTR += 6
-		H.STACON += 6
-		H.STASPD -= 4
 		H.simpmob_attack += 10
 		H.simpmob_defend += 15
-	if(is_species(H, /datum/species/goblin/cave))
-		H.STAPER += 6
-		H.STAEND += 2
-	if(is_species(H, /datum/species/goblin/sea))
-		H.STAINT += 6
-		H.STAEND += 2
 	if(is_species(H, /datum/species/goblin/moon))
-		H.STAINT += 4
-		H.STASPD += 4
 		H.simpmob_attack += 10
 		H.simpmob_defend += 25
 	var/loadout = rand(1,5)
@@ -397,6 +352,11 @@
 	soundloop.start()
 	spawn_gob()
 
+/obj/structure/gob_portal/Destroy()
+	if(soundloop)
+		QDEL_NULL(soundloop)
+	return ..()
+
 /obj/structure/gob_portal/attack_ghost(mob/dead/observer/user)
 	if(QDELETED(user))
 		return
@@ -408,6 +368,7 @@
 	gobs++
 	var/mob/living/carbon/human/species/goblin/npc/N = new (get_turf(src))
 	N.key = user.key
+	addtimer(CALLBACK(N, TYPE_PROC_REF(/mob/living/carbon/human, choose_name_popup), "GOBLIN"), 5 SECONDS)
 	qdel(user)
 
 
@@ -418,7 +379,7 @@
 		return
 	spawning = FALSE
 	if(moon_goblins == 0)
-		if(GLOB.tod == "night")
+		if(GLOB.tod == NIGHT)
 			if(prob(30))
 				moon_goblins = 1
 			else
@@ -428,7 +389,6 @@
 	else
 		new /mob/living/carbon/human/species/goblin/npc(get_turf(src))
 	gobs++
-	update_icon()
 	if(living_player_count() < 10)
 		maxgobs = 1
 	if(gobs < maxgobs)
@@ -440,7 +400,6 @@
 	if(spawning)
 		return
 	spawning = TRUE
-	update_icon()
 	addtimer(CALLBACK(src, PROC_REF(creategob)), 2 SECONDS)
 
 /obj/structure/gob_portal/Destroy()

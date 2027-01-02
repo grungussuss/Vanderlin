@@ -1,15 +1,15 @@
 
 /mob/living/brain/Life()
 	set invisibility = 0
-	if (notransform)
+	if (HAS_TRAIT(src, TRAIT_NO_TRANSFORM))
 		return
-	if(!loc)
+	if(isnull(loc) || HAS_TRAIT(src, TRAIT_NO_TRANSFORM))
 		return
 	. = ..()
 	handle_emp_damage()
 
 /mob/living/brain/update_stat()
-	if(status_flags & GODMODE)
+	if(HAS_TRAIT(src, TRAIT_GODMODE))
 		return
 	if(health <= HEALTH_THRESHOLD_DEAD)
 		if(stat != DEAD)
@@ -29,9 +29,3 @@
 
 /mob/living/brain/handle_status_effects()
 	return
-
-/mob/living/brain/handle_traits()
-	return
-
-
-

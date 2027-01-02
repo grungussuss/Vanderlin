@@ -23,7 +23,9 @@
 
 /mob/living/carbon/human/Life()
 //	set invisibility = 0
-	if (notransform)
+	SEND_SIGNAL(src, COMSIG_HUMAN_LIFE)
+
+	if (HAS_TRAIT(src, TRAIT_NO_TRANSFORM))
 		return
 
 	. = ..()
@@ -39,7 +41,8 @@
 		for(var/datum/antagonist/A in mind.antag_datums)
 			A.on_life(src)
 
-	handle_vamp_dreams()
+	INVOKE_ASYNC(src, PROC_REF(handle_vamp_dreams))
+
 	if(IsSleeping())
 		if(health > 0)
 			remove_status_effect(/datum/status_effect/debuff/trainsleep)
@@ -47,33 +50,46 @@
 			if(has_status_effect(/datum/status_effect/debuff/dreamytime))
 				remove_status_effect(/datum/status_effect/debuff/dreamytime)
 				if(mind)
-					mind.sleep_adv.advance_cycle()
-					if(!mind.antag_datums || !mind.antag_datums.len)
+					INVOKE_ASYNC(mind.sleep_adv, TYPE_PROC_REF(/datum/sleep_adv, advance_cycle))
+					var/can_triumph = TRUE
+					if(mind.antag_datums || mind.antag_datums?.len)
+						for(var/datum/antagonist/antag_datum in mind.antag_datums)
+							if(antag_datum.blocks_triumphs)
+								can_triumph = FALSE
+					if(can_triumph)
 						allmig_reward++
+						var/static/list/towner_jobs
+						towner_jobs = GLOB.serf_positions | GLOB.peasant_positions | GLOB.apprentices_positions | GLOB.youngfolk_positions | GLOB.company_positions
+						if(mind.assigned_role.title in towner_jobs) //If you play a towner-related role, you get triumphs.
+							adjust_triumphs(1)
 						to_chat(src, span_danger("Nights Survived: \Roman[allmig_reward]"))
 						if(allmig_reward > 0 && allmig_reward % 2 == 0)
 							adjust_triumphs(1)
-	if(HAS_TRAIT(src, TRAIT_LEPROSY))
-		if(MOBTIMER_FINISHED(src, MT_LEPERBLEED, 6 MINUTES))
-			if(prob(10))
-				to_chat(src, span_warning("My skin opens up and bleeds..."))
-				MOBTIMER_SET(src, MT_LEPERBLEED)
-				var/obj/item/bodypart/part = pick(bodyparts)
-				if(part)
-					part.add_wound(/datum/wound/slash)
-		adjustToxLoss(0.3)
+	if(!HAS_TRAIT(src, TRAIT_STASIS))
+		if(HAS_TRAIT(src, TRAIT_LEPROSY))
+			if(MOBTIMER_FINISHED(src, MT_LEPERBLEED, 12 MINUTES))
+				if(prob(5))
+					to_chat(src, span_warning("My skin opens up and bleeds..."))
+					MOBTIMER_SET(src, MT_LEPERBLEED)
+					var/obj/item/bodypart/part = pick(bodyparts)
+					if(part)
+						part.create_injury(WOUND_SLASH, 5, TRUE)
+					adjustToxLoss(10)
+		update_stamina()
+		update_energy()
+		handle_environment()
+		handle_hygiene()
+		if(dna?.species)
+			dna.species.spec_life(src) // for mutantraces
+
 	//heart attack stuff
 	handle_curses()
-	handle_heart()
-	handle_liver()
-	update_stamina()
-	update_energy()
-	handle_environment()
-	if(charflaw && !charflaw.ephemeral)
-		charflaw.flaw_on_life(src)
-	if(health <= 0)
-		apply_damage(1, OXY)
-	if(!client && !HAS_TRAIT(src, TRAIT_NOSLEEP) && !ai_controller)
+
+	if(quirks && quirks.len)
+		for(var/datum/quirk/Q in quirks)
+			Q.on_life(src)
+
+	if(!client && !HAS_TRAIT(src, TRAIT_SLEEPIMMUNE) && !ai_controller)
 		if(MOBTIMER_EXISTS(src, MT_SLO))
 			if(MOBTIMER_FINISHED(src, MT_SLO, 90 SECONDS)) //?????
 				Sleeping(100)
@@ -81,9 +97,6 @@
 			MOBTIMER_SET(src, MT_SLO)
 	else
 		MOBTIMER_UNSET(src, MT_SLO)
-
-	if(dna?.species)
-		dna.species.spec_life(src) // for mutantraces
 
 	if(!typing)
 		set_typing_indicator(FALSE)
@@ -93,10 +106,10 @@
 	if(stat != DEAD)
 		return 1
 
-/mob/living/carbon/human/DeadLife()
+/mob/living/carbon/human/DeadLife(delta_time, times_fired)
 	set invisibility = 0
 
-	if(notransform)
+	if(HAS_TRAIT(src, TRAIT_NO_TRANSFORM))
 		return
 
 	if(mind)
@@ -105,6 +118,19 @@
 
 	. = ..()
 	name = get_visible_name()
+
+	var/virus_immunity = virus_immunity()
+	var/antibiotics = get_antibiotics()
+	var/immunity_weakness = immunity_weakness()
+	var/turf/turf_loc = get_turf(loc)
+	var/passed_temp = turf_loc?.return_temperature()
+
+	var/organ_flag = handle_organs(delta_time, times_fired,virus_immunity, antibiotics, immunity_weakness, passed_temp)
+	var/bodypart_flag = handle_bodyparts(delta_time, times_fired,virus_immunity, antibiotics, immunity_weakness, passed_temp)
+
+	if((organ_flag & ORGAN_PROCESS_UPDATE_HEALTH) || (bodypart_flag & BODYPART_LIFE_UPDATE_HEALTH))
+		updatehealth()
+		update_stamina() //gods greatest optimization
 
 /mob/living/carbon/human/proc/on_daypass()
 	if(stat < 3) //not dead
@@ -115,19 +141,60 @@
 						has_stubble = TRUE
 						update_body()
 
-
-/mob/living/carbon/human/handle_traits()
-	if (getOrganLoss(ORGAN_SLOT_BRAIN) >= 60)
-		SEND_SIGNAL(src, COMSIG_ADD_MOOD_EVENT, "brain_damage", /datum/mood_event/brain_damage)
-	else
-		SEND_SIGNAL(src, COMSIG_CLEAR_MOOD_EVENT, "brain_damage")
-	return ..()
-
 /mob/living/proc/handle_environment()
 	return
 
 /mob/living/carbon/human/handle_environment()
 	dna?.species.handle_environment(src)
+
+/mob/living/carbon/human/proc/handle_hygiene()
+	if(stat == DEAD || HAS_TRAIT(src, TRAIT_NOHYGIENE))
+		return
+	var/dirt_factor = HYGIENE_FACTOR * dna.species.hygiene_mod
+	var/hygiene_adjustment = 0
+
+	//Are our clothes dirty?
+	var/obj/item/head = get_item_by_slot(ITEM_SLOT_HEAD)
+	if(head && HAS_BLOOD_DNA(head))
+		hygiene_adjustment -= 1 * dirt_factor
+
+	var/obj/item/neck = get_item_by_slot(ITEM_SLOT_NECK)
+	if(neck && HAS_BLOOD_DNA(neck))
+		hygiene_adjustment -= 1 * dirt_factor
+
+	var/obj/item/mask = get_item_by_slot(ITEM_SLOT_MASK)
+	if(mask && HAS_BLOOD_DNA(mask))
+		hygiene_adjustment -= 1 * dirt_factor
+
+	var/obj/item/shirt = get_item_by_slot(ITEM_SLOT_SHIRT)
+	if(shirt && HAS_BLOOD_DNA(shirt))
+		hygiene_adjustment -= 2 * dirt_factor
+
+	var/obj/item/cloak = get_item_by_slot(ITEM_SLOT_CLOAK)
+	if(cloak && HAS_BLOOD_DNA(cloak))
+		hygiene_adjustment -= 2 * dirt_factor
+
+	var/obj/item/pants = get_item_by_slot(ITEM_SLOT_PANTS)
+	if(pants && HAS_BLOOD_DNA(pants))
+		hygiene_adjustment -= 3 * dirt_factor
+
+	var/obj/item/armor = get_item_by_slot(ITEM_SLOT_ARMOR)
+	if(armor && HAS_BLOOD_DNA(armor))
+		hygiene_adjustment -= 3 * dirt_factor
+
+	var/obj/item/shoes = get_item_by_slot(ITEM_SLOT_SHOES)
+	if(shoes && HAS_BLOOD_DNA(shoes))
+		hygiene_adjustment -= 0.5 * dirt_factor
+
+	//Are we bathing?
+	var/current_turf = get_turf(src)
+	if(istype(current_turf, /turf/open/water))
+		var/turf/open/water/bathing_liquid = current_turf
+		hygiene_adjustment += bathing_liquid.cleanliness_factor
+
+
+	adjust_hygiene(hygiene_adjustment)
+	dna?.species.handle_hygiene(src)
 
 ///FIRE CODE
 /mob/living/carbon/human/handle_fire()
@@ -174,9 +241,12 @@
 		last_fire_update = null
 		..()
 
-/mob/living/carbon/human/SoakMob(locations)
-	. = ..()
+/mob/living/carbon/human/SoakMob(locations, dirty_water = FALSE, rain = FALSE)
 	var/coverhead
+	if(dirty_water)
+		var/list/bodyzones = bodyparts_from_coverage(locations)
+		adjust_germ_level_directed(10, body_zone = bodyzones)
+
 	//add belt slots to this for rusting
 	var/list/body_parts = list(head, wear_mask, wear_wrists, wear_shirt, wear_neck, cloak, wear_armor, wear_pants, backr, backl, gloves, shoes, belt, wear_ring)
 	for(var/bp in body_parts)
@@ -188,10 +258,28 @@
 				coverhead = TRUE
 	if(locations & HEAD)
 		if(!coverhead)
-			var/mob/living/carbon/V = src
-			V.add_stress(/datum/stressevent/coldhead)
-//END FIRE CODE
+			add_stress(/datum/stress_event/coldhead)
 
+	if(locations & CHEST)
+		if(!rain)
+			ExtinguishMob()
+		for(var/obj/item/clothing/C in get_equipped_items())
+			if(C.wetable)
+				C.wet.add_water(20, dirty_water)
+		if(locations & HEAD)
+			adjust_fire_stacks(-2)
+		else
+			adjust_fire_stacks(-1)
+	else
+		if(locations == FEET)
+			var/obj/item/clothing/C = shoes
+			if(C && C.wetable)
+				C.wet.add_water(20, dirty_water)
+		else
+			var/list/below_chest = list(wear_pants, shoes)
+			for(var/obj/item/clothing/C in below_chest)
+				if(C.wetable)
+					C.wet.add_water(20, dirty_water)
 
 //This proc returns a number made up of the flags for body parts which you are protected on. (such as HEAD, CHEST, GROIN, etc. See setup.dm for the full list)
 /mob/living/carbon/human/proc/get_heat_protection_flags(temperature) //Temperature is the temperature you're being exposed to.
@@ -199,22 +287,22 @@
 	//Handle normal clothing
 	if(head)
 		if(head.max_heat_protection_temperature && head.max_heat_protection_temperature >= temperature)
-			thermal_protection_flags |= head.heat_protection
+			thermal_protection_flags |= head.body_parts_covered
 	if(wear_armor)
 		if(wear_armor.max_heat_protection_temperature && wear_armor.max_heat_protection_temperature >= temperature)
-			thermal_protection_flags |= wear_armor.heat_protection
+			thermal_protection_flags |= wear_armor.body_parts_covered
 	if(wear_pants)
 		if(wear_pants.max_heat_protection_temperature && wear_pants.max_heat_protection_temperature >= temperature)
-			thermal_protection_flags |= wear_pants.heat_protection
+			thermal_protection_flags |= wear_pants.body_parts_covered
 	if(shoes)
 		if(shoes.max_heat_protection_temperature && shoes.max_heat_protection_temperature >= temperature)
-			thermal_protection_flags |= shoes.heat_protection
+			thermal_protection_flags |= shoes.body_parts_covered
 	if(gloves)
 		if(gloves.max_heat_protection_temperature && gloves.max_heat_protection_temperature >= temperature)
-			thermal_protection_flags |= gloves.heat_protection
+			thermal_protection_flags |= gloves.body_parts_covered
 	if(wear_mask)
 		if(wear_mask.max_heat_protection_temperature && wear_mask.max_heat_protection_temperature >= temperature)
-			thermal_protection_flags |= wear_mask.heat_protection
+			thermal_protection_flags |= wear_mask.body_parts_covered
 
 	return thermal_protection_flags
 
@@ -256,22 +344,22 @@
 
 	if(head)
 		if(head.min_cold_protection_temperature && head.min_cold_protection_temperature <= temperature)
-			thermal_protection_flags |= head.cold_protection
+			thermal_protection_flags |= head.body_parts_covered
 	if(wear_armor)
 		if(wear_armor.min_cold_protection_temperature && wear_armor.min_cold_protection_temperature <= temperature)
-			thermal_protection_flags |= wear_armor.cold_protection
+			thermal_protection_flags |= wear_armor.body_parts_covered
 	if(wear_pants)
 		if(wear_pants.min_cold_protection_temperature && wear_pants.min_cold_protection_temperature <= temperature)
-			thermal_protection_flags |= wear_pants.cold_protection
+			thermal_protection_flags |= wear_pants.body_parts_covered
 	if(shoes)
 		if(shoes.min_cold_protection_temperature && shoes.min_cold_protection_temperature <= temperature)
-			thermal_protection_flags |= shoes.cold_protection
+			thermal_protection_flags |= shoes.body_parts_covered
 	if(gloves)
 		if(gloves.min_cold_protection_temperature && gloves.min_cold_protection_temperature <= temperature)
-			thermal_protection_flags |= gloves.cold_protection
+			thermal_protection_flags |= gloves.body_parts_covered
 	if(wear_mask)
 		if(wear_mask.min_cold_protection_temperature && wear_mask.min_cold_protection_temperature <= temperature)
-			thermal_protection_flags |= wear_mask.cold_protection
+			thermal_protection_flags |= wear_mask.body_parts_covered
 
 	return thermal_protection_flags
 
@@ -323,18 +411,6 @@
 		if(CH.clothing_flags & BLOCK_GAS_SMOKE_EFFECT)
 			return TRUE
 	return ..()
-
-/mob/living/carbon/human/proc/handle_heart()
-	var/we_breath = !HAS_TRAIT_FROM(src, TRAIT_NOBREATH, SPECIES_TRAIT)
-
-	if(!undergoing_cardiac_arrest())
-		return
-
-	if(we_breath)
-		adjustOxyLoss(8)
-		Unconscious(80)
-	// Tissues die without blood circulation
-	adjustBruteLoss(2)
 
 /mob/living/carbon/human/proc/handle_vamp_dreams()
 	if(!HAS_TRAIT(src, TRAIT_VAMP_DREAMS))

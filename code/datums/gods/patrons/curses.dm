@@ -5,6 +5,7 @@
 	var/description = "This is a debug curse."
 	/// Trait given by this curse
 	var/trait
+
 /datum/curse/proc/on_life()
 	return
 /datum/curse/proc/on_death()
@@ -26,8 +27,7 @@
 	return
 
 /mob/living/carbon/human/proc/handle_curses()
-	for(var/curse in curses)
-		var/datum/curse/C = curse
+	for(var/datum/curse/C as anything in curses)
 		C.on_life(src)
 
 /mob/living/carbon/human/proc/add_curse(datum/curse/C, silent = FALSE)
@@ -57,6 +57,7 @@
 			return TRUE
 
 	return FALSE
+
 //////////////////////
 /// SPECIAL CURSES ///
 //////////////////////
@@ -81,7 +82,7 @@
 
 /datum/curse/ravox
 	name = "Ravox's Curse"
-	description = "Violence disgusts me. I cannot bring myself to wield any kind of weapon."
+	description = "Violence disgusts me. I struggle to bring myself to wield any kind of weapon."
 	trait = TRAIT_RAVOX_CURSE
 
 /datum/curse/necra
@@ -101,8 +102,13 @@
 
 /datum/curse/eora
 	name = "Eora's Curse"
-	description = "I am unable to show any kind of affection or love, whether carnal or platonic."
+	description = "I am unable to show any kind of affection or love, whether intimate or platonic."
 	trait = TRAIT_EORA_CURSE
+
+/datum/curse/malum
+	name = "Curse of Malum"
+	description = "I am forsaken by the Maker. My hands tremble when performing hands-on labor."
+	trait = TRAIT_MALUM_CURSE
 
 //////////////////////
 /// INHUMEN CURSES ///
@@ -111,12 +117,20 @@
 	name = "Zizo's Curse"
 	description = "I can no longer distinguish reality from delusion."
 	trait = TRAIT_ZIZO_CURSE
+	/// Chance to call hallucination handle procs on life
+	var/hallucination_prob = 100
 	var/atom/movable/screen/fullscreen/maniac/hallucinations
+
+/datum/curse/zizo/minor
+	name = "Zizo's Minor Curse"
+	description = "I struggle to distinguish reality from delusion."
+	hallucination_prob = 10
 
 /datum/curse/schizophrenic //zizo curse but without the jumpscares and meta hallucinations
 	name = "Schizophrenic"
 	description = "I can see and hear things others cannot."
 	trait = TRAIT_SCHIZO_FLAW
+	var/atom/movable/screen/fullscreen/maniac/hallucinations
 
 /datum/curse/graggar
 	name = "Graggar's Curse"
@@ -125,20 +139,40 @@
 
 /datum/curse/matthios
 	name = "Matthios' Curse"
-	description = "I hate the sight of wealth, and I cannot have anything to do with mammons."
+	description = "I hate the sight of wealth, and I struggle to do anything with mammons."
 	trait = TRAIT_MATTHIOS_CURSE
 
 /datum/curse/baotha
 	name = "Baotha's Curse"
-	description = "I'm in a constant state of ecstacy."
+	description = "I'm in a constant state of ecstasy."
 	trait = TRAIT_BAOTHA_CURSE
+
+//////////////////////
+/// ARCHDEVIL CURSES ///
+//////////////////////
+/datum/curse/abraxas
+	name = "Abraxas' Curse"
+	description = "The hells lay claim to my flesh!"
+	trait = TRAIT_ABRAXAS_CURSE
+	var/old_species
+
+/datum/curse/mephistopheles
+	name = "Mephistopheles' Curse"
+	description = "I am incapable of wielding Blood Magic."
+	trait = TRAIT_BLOOD_MAGIC_BLOCKED
+
+/datum/curse/leviathan
+	name = "Leviathan's Curse"
+	description = "The abyss is pressing in... I hear it..."
+	trait = TRAIT_LEVIATHAN_CURSE
+
 //////////////////////
 /// ON GAIN / LOSS ///
 //////////////////////
 /datum/curse/atheism/on_gain(mob/living/carbon/human/owner)
 	. = ..()
 	old_patron = owner.patron
-	owner.set_patron(/datum/patron/godless)
+	owner.set_patron(/datum/patron/godless/godless)
 	owner.gain_trauma(/datum/brain_trauma/mild/phobia/religion)
 
 /datum/curse/atheism/on_loss(mob/living/carbon/human/owner)
@@ -149,24 +183,39 @@
 /datum/curse/zizo/on_gain(mob/living/carbon/human/owner)
 	. = ..()
 	hallucinations = owner.overlay_fullscreen("maniac", /atom/movable/screen/fullscreen/maniac)
+
 /datum/curse/zizo/on_loss(mob/living/carbon/human/owner)
 	. = ..()
 	hallucinations = null
 
+/datum/attribute_holder/sheet/xylix_curse
+	raw_attribute_list = list(
+		STAT_FORTUNE = -10,
+	)
+
 /datum/curse/xylix/on_gain(mob/living/carbon/human/owner)
 	. = ..()
-	owner.STALUC -= 10
+	owner.attributes?.add_sheet(/datum/attribute_holder/sheet/xylix_curse)
 
 /datum/curse/xylix/on_loss(mob/living/carbon/human/owner)
 	. = ..()
-	owner.STALUC += 10
+	owner.attributes.subtract_sheet(/datum/attribute_holder/sheet/xylix_curse)
+
+/datum/curse/abraxas/on_gain(mob/living/carbon/human/owner, silent)
+	. = ..()
+	old_species = owner.dna.species
+	owner.set_species(/datum/species/tieberian)
+
+/datum/curse/abraxas/on_loss(mob/living/carbon/human/owner)
+	. = ..()
+	owner.set_species(old_species)
 
 //////////////////////
 ///    ON LIFE     ///
 //////////////////////
 /datum/curse/pestra/on_life(mob/living/carbon/human/owner)
 	. = ..()
-	if(!MOBTIMER_FINISHED(owner, MT_CURSE_PESTRA, rand(30, 60) SECONDS)) //this isn't how mob timers work
+	if(!MOBTIMER_FINISHED(owner, MT_CURSE_PESTRA, rand(120, 480) SECONDS)) //this isn't how mob timers work
 		return
 
 	MOBTIMER_SET(owner, MT_CURSE_PESTRA)
@@ -178,16 +227,16 @@
 		if(2)
 			owner.Unconscious(20)
 		if(3)
-			owner.blur_eyes(10)
+			owner.set_eye_blur_if_lower(20 SECONDS)
 		if(4)
 			var/obj/item/bodypart/BP = pick(owner.bodyparts)
-			BP.rotted = TRUE
+			BP.kill_limb()
 			owner.playsound_local(get_turf(owner), 'sound/foley/butcher.ogg', 80, FALSE, pressure_affected = FALSE)
 			owner.regenerate_icons()
 
 /datum/curse/baotha/on_life(mob/living/carbon/human/owner)
 	. = ..()
-	if(!MOBTIMER_FINISHED(owner, MT_CURSE_BAOTHA, rand(15, 60) SECONDS)) //this isn't how mob timers work
+	if(!MOBTIMER_FINISHED(owner, MT_CURSE_BAOTHA, rand(60, 420) SECONDS)) //this isn't how mob timers work
 		return
 
 	MOBTIMER_SET(owner, MT_CURSE_BAOTHA)
@@ -196,7 +245,7 @@
 
 /datum/curse/graggar/on_life(mob/living/carbon/human/owner)
 	. = ..()
-	if(!MOBTIMER_FINISHED(owner, MT_CURSE_GRAGGAR, rand(15, 60) SECONDS)) //this isn't how mob timers work
+	if(!MOBTIMER_FINISHED(owner, MT_CURSE_GRAGGAR, rand(180, 480) SECONDS)) //this isn't how mob timers work
 		return
 
 	MOBTIMER_SET(owner, MT_CURSE_GRAGGAR)
@@ -209,13 +258,24 @@
 // Currently calls maniac hallucinations
 /datum/curse/zizo/on_life(mob/living/carbon/human/owner)
 	. = ..()
-	handle_maniac_visions(owner, hallucinations)
-	handle_maniac_hallucinations(owner)
-	//handle_maniac_floors(owner)
-	handle_maniac_walls(owner)
+	if(prob(hallucination_prob))
+		handle_maniac_visions(owner, hallucinations)
+		handle_maniac_hallucinations(owner)
+		//handle_maniac_floors(owner)
+		handle_maniac_walls(owner)
+
+/datum/curse/schizophrenic/on_gain(mob/living/carbon/human/owner)
+	. = ..()
+	hallucinations = owner.overlay_fullscreen("maniac", /atom/movable/screen/fullscreen/maniac)
+
+/datum/curse/schizophrenic/on_loss(mob/living/carbon/human/owner)
+	. = ..()
+	hallucinations = null
 
 /datum/curse/schizophrenic/on_life(mob/living/carbon/human/owner)
 	. = ..()
+	if(prob(1))
+		INVOKE_ASYNC(owner, GLOBAL_PROC_REF(handle_maniac_visions), owner, hallucinations)
 	if(prob(0.5))
 		INVOKE_ASYNC(owner, GLOBAL_PROC_REF(handle_maniac_mob_hallucination), owner)
 	else if(prob(2))

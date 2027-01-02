@@ -8,13 +8,12 @@
 	icon_living = "dragger"
 	icon_dead = "dragger_dead"
 	mob_biotypes = MOB_UNDEAD|MOB_HUMANOID
-	movement_type = FLYING
+	is_flying_animal = TRUE
 	environment_smash = ENVIRONMENT_SMASH_NONE
 	pass_flags = PASSTABLE|PASSGRILLE
 	base_intents = list(/datum/intent/simple/slash)
 	gender = MALE
 	speak_chance = 0
-	turns_per_move = 5
 	response_help_continuous = "passes through"
 	response_help_simple = "pass through"
 	maxHealth = 50
@@ -28,9 +27,9 @@
 	obj_damage = 1
 	melee_damage_lower = 15
 	melee_damage_upper = 25
-	attack_sound = 'sound/combat/wooshes/bladed/wooshmed (1).ogg'
+	attack_sound = /datum/sound_effect/bladewooshmed
 	dodge_sound = 'sound/combat/dodge.ogg'
-	parry_sound = "sword"
+	parry_sound = /datum/sound_effect/sword
 	d_intent = INTENT_PARRY
 	speak_emote = list("growls")
 	limb_destroyer = 1

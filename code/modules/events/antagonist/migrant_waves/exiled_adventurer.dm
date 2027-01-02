@@ -3,27 +3,17 @@
 	wave_type = /datum/migrant_wave/werewolf
 
 	weight = 4
-	max_occurrences = 2
-
+	min_players = MIDPOP_THRESHOLD
 	earliest_start = 25 MINUTES
+	shared_occurence_type = SHARED_HIGH_THREAT
 
 	tags = list(
-		TAG_HAUNTED,
-		TAG_VILLIAN,
+		TAG_DENDOR,
+		TAG_GRAGGAR,
+		TAG_VILLAIN,
+		TAG_BLOOD,
 		TAG_COMBAT,
 	)
-
-/datum/migrant_wave/werewolf
-	name = "Exiled Adventurer (Verevolf)"
-	roles = list(
-		/datum/migrant_role/werewolf = 1,
-	)
-	can_roll = FALSE
-
-/datum/migrant_role/werewolf
-	name = "Adventurer"
-	antag_datum = /datum/antagonist/werewolf
-	advclass_cat_rolls = list(CTAG_ADVENTURER = 5)
 
 /datum/round_event_control/antagonist/migrant_wave/vampire
 	name = "Exiled Vampire"
@@ -31,23 +21,13 @@
 
 	weight = 4
 	max_occurrences = 2
-
-	earliest_start = 25 MINUTES
+	min_players = MIDPOP_THRESHOLD
+	earliest_start = 20 MINUTES
+	shared_occurence_type = SHARED_MINOR_THREAT
 
 	tags = list(
 		TAG_HAUNTED,
 		TAG_COMBAT,
-		TAG_VILLIAN,
+		TAG_BLOOD,
+		TAG_VILLAIN,
 	)
-
-/datum/migrant_wave/vampire
-	name = "Exiled Adventurer (Vampire)"
-	roles = list(
-		/datum/migrant_role/vampire = 1,
-	)
-	can_roll = FALSE
-
-/datum/migrant_role/vampire
-	name = "Adventurer"
-	antag_datum = /datum/antagonist/vampire
-	advclass_cat_rolls = list(CTAG_ADVENTURER = 5)

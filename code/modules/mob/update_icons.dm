@@ -4,10 +4,11 @@
 /mob/proc/regenerate_icons()		//TODO: phase this out completely if possible
 	return
 
-/mob/proc/update_icons()
+/// updates slots passed into it
+/mob/proc/update_clothing(slot_flags)
 	return
 
-/mob/proc/update_transform()
+/mob/proc/update_icons()
 	return
 
 /mob/proc/update_inv_handcuffed()

@@ -6,10 +6,10 @@
 	use_static = TRUE
 	layer = BODY_LAYER
 	default_colors = list("FFFFFF")
-	specuse = list("human", "dwarf", "elf", "aasimar", "tiefling", "halforc")
+	specuse = list(SPEC_ID_HUMEN, SPEC_ID_DWARF, SPEC_ID_ELF, SPEC_ID_AASIMAR, SPEC_ID_TIEFLING, SPEC_ID_HALF_ORC)
 
 /datum/sprite_accessory/detail/adjust_appearance_list(list/appearance_list, obj/item/organ/organ, obj/item/bodypart/bodypart, mob/living/carbon/owner)
-	generic_gender_feature_adjust(appearance_list, organ, bodypart, owner, OFFSET_FACE, OFFSET_FACE_F)
+	generic_gender_feature_adjust(appearance_list, organ, bodypart, owner, OFFSET_FACE)
 
 /datum/sprite_accessory/detail/nothing
 	name = "Nothing"
@@ -31,10 +31,22 @@
 	name = "Burned Eye (l)"
 	icon_state = "burneye_l"
 
+/datum/sprite_accessory/detail/brows
+	name = "Thick Eyebrows"
+	icon_state = "brows"
+	color_key_defaults = list(KEY_HAIR_COLOR)
+	use_static = FALSE
+
 /datum/sprite_accessory/detail/brows/dark
 	name = "Dark Eyebrows"
 	icon_state = "darkbrows"
 	color_key_defaults = list(KEY_HAIR_COLOR)
+
+/datum/sprite_accessory/detail/unibrow
+	name = "Unibrow"
+	icon_state = "unibrow"
+	color_key_defaults = list(KEY_HAIR_COLOR)
+	use_static = FALSE
 
 /datum/sprite_accessory/detail/unibrow/dark
 	name = "Dark Unibrow"
@@ -113,14 +125,26 @@
 	name = "Tattoo (l Eye)"
 	icon_state = "tattoo_eye_l"
 
-/datum/sprite_accessory/detail/browsz
-	name = "Thick Eyebrows"
-	icon_state = "brows"
-	color_key_defaults = list(KEY_HAIR_COLOR)
-	use_static = FALSE
+/datum/sprite_accessory/detail/warpaint_blue_stripes
+	name = "Striped Warpaint (Blue)"
+	icon_state = "warpaint_blue_stripes"
 
-/datum/sprite_accessory/detail/unibrow
-	name = "Unibrow"
-	icon_state = "unibrow"
-	color_key_defaults = list(KEY_HAIR_COLOR)
-	use_static = FALSE
+/datum/sprite_accessory/detail/warpaint_red_stripes
+	name = "Striped Warpaint (Red)"
+	icon_state = "warpaint_red_stripes"
+
+/datum/sprite_accessory/detail/warpaint_green_stripes
+	name = "Striped Warpaint (Green)"
+	icon_state = "warpaint_green_stripes"
+
+/datum/sprite_accessory/detail/warpaint_purple_stripes
+	name = "Striped Warpaint (Purple)"
+	icon_state = "warpaint_purple_stripes"
+
+/datum/sprite_accessory/detail/warpaint_black_stripes
+	name = "Striped Warpaint (Black)"
+	icon_state = "warpaint_black_stripes"
+
+/datum/sprite_accessory/detail/eyebags
+	name = "Baggy Eyes"
+	icon_state = "eyebags"

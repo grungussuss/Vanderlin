@@ -1,58 +1,38 @@
-/datum/antagonist/vampire/lesser
+/datum/antagonist/vampire/lords_spawn
 	name = "Vampire Spawn"
-	antag_hud_name = "Vspawn"
-	autojoin_team = TRUE
+	antag_hud_name = "vampspawn"
 	confess_lines = list(
 		"THE CRIMSON MASTER CALLS!",
 		"MY MASTER COMMANDS!",
 		"THE SUN IS THE ANATHEMA OF OUR MASTER!",
 	)
+	allow_preference_switching = TRUE
 
-/datum/antagonist/vampire/lesser/on_gain()
+/datum/antagonist/vampire/lords_spawn/on_gain()
+	var/mob/living/carbon/human/vampire = owner.current
+	remove_job()
+	vampire.delete_equipment()
+	vampire.reset_and_reroll_stats()
+	vampire.purge_combat_knowledge()
+	vampire.remove_all_traits()
 	. = ..()
+	ADD_TRAIT(vampire, TRAIT_FOREIGNER, JOB_TRAIT)
+	SSrole_class_handler.setup_class_handler(vampire, list(CTAG_VAMP_ADVENTURE = 5, CTAG_VAMP_PILGRIM=2))
 
-	addtimer(CALLBACK(owner.current, TYPE_PROC_REF(/mob/living/carbon/human, spawn_pick_class), "[type]"), 5 SECONDS)
-
-/mob/living/carbon/human/proc/spawn_pick_class()
-	//! TODO: This should just be an advclass spawn
-	var/list/classoptions = list("Bard", "Fisher", "Hunter", "Miner", "Peasant", "Carpenter", "Cheesemaker", "Blacksmith", "Carpenter", "Thief", "Treasure Hunter", "Mage")
-	var/list/visoptions = list()
-
-	for(var/T in 1 to 5)
-		var/picked = pick_n_take(classoptions)
-		visoptions |= picked
-
-	var/selected = input(src, "Which class was I?", "VAMPIRE SPAWN") as anything in visoptions
-
-	for(var/datum/advclass/A in SSrole_class_handler.sorted_class_categories[CTAG_ALLCLASS])
-		if(A.name == selected)
-			equipOutfit(A.outfit)
-			return
-
-/datum/antagonist/vampire/lesser/equip()
+/datum/antagonist/vampire/lords_spawn/equip()
 	. = ..()
+	owner.forget_and_be_forgotten()
+	for(var/datum/mind/found_mind in get_minds("Vampire Spawn"))
+		owner.share_identities(found_mind)
+	for(var/datum/mind/found_mind in get_minds("Death Knight"))
+		owner.share_identities(found_mind)
 
-	owner.unknow_all_people()
-	for(var/datum/mind/MF in get_minds())
-		owner.become_unknown_to(MF)
-	for(var/datum/mind/MF in get_minds("Vampire Spawn"))
-		owner.i_know_person(MF)
-		owner.person_knows_me(MF)
-	for(var/datum/mind/MF in get_minds("Death Knight"))
-		owner.i_know_person(MF)
-		owner.person_knows_me(MF)
+	owner.current.adjust_skill_level(/datum/attribute/skill/magic/blood, 20)
 
-
-	owner.current.adjust_skillrank(/datum/skill/magic/blood, 2, TRUE)
-
-/datum/antagonist/vampire/lesser/greet()
+/datum/antagonist/vampire/lords_spawn/greet()
 	to_chat(owner.current, span_userdanger("We are awakened from our slumber, Spawn of the feared Vampire Lord."))
 	. = ..()
 
-/datum/antagonist/vampire/lesser/vamp_look()
-	. = ..()
-	var/mob/living/carbon/human/V = owner.current
-	V.vampire_disguise()
-
-/datum/antagonist/vampire/lesser/move_to_spawnpoint()
-	owner.current.forceMove(pick(GLOB.vspawn_starts))
+/datum/antagonist/vampire/lords_spawn/move_to_spawnpoint()
+	if(SSmapping.config.map_name != "Voyage")
+		owner.current.forceMove(pick(GLOB.vspawn_starts))

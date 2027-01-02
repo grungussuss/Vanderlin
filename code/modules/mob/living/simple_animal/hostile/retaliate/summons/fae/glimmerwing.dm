@@ -1,6 +1,6 @@
 /mob/living/simple_animal/hostile/retaliate/fae/glimmerwing
-	icon = 'icons/mob/summonable/32x32.dmi'
 	name = "glimmerwing"
+	icon = 'icons/mob/summonable/32x32.dmi'
 	icon_state = "glimmerwing"
 	icon_living = "glimmerwing"
 	icon_dead = "vvd"
@@ -10,12 +10,11 @@
 	emote_hear = null
 	emote_see = null
 	speak_chance = 1
-	turns_per_move = 6
 	see_in_dark = 6
 	move_to_delay = 6
 	base_intents = list(/datum/intent/simple/bite)
 	butcher_results = list()
-	faction = list("fae")
+	faction = list(FACTION_FAE)
 	mob_biotypes = MOB_ORGANIC|MOB_BEAST
 	health = 170
 	maxHealth = 170
@@ -40,14 +39,13 @@
 	defdrain = 10
 	del_on_deaggro = 44 SECONDS
 	retreat_health = 0.3
-	food = 0
-	attack_sound = list('sound/foley/plantcross1.ogg','sound/foley/plantcross2.ogg','sound/foley/plantcross3.ogg','sound/foley/plantcross4.ogg')
+
+	attack_sound = /datum/sound_effect/plantcross
 	dodgetime = 40
-	aggressive = 1
 
 	ai_controller = /datum/ai_controller/glimmerwing
 
-
+	del_on_death = TRUE
 
 /mob/living/simple_animal/hostile/retaliate/fae/glimmerwing/Initialize()
 	. = ..()
@@ -55,7 +53,6 @@
 	AddComponent(/datum/component/ai_aggro_system)
 
 /mob/living/simple_animal/hostile/retaliate/fae/glimmerwing/death(gibbed)
-	..()
 	var/turf/deathspot = get_turf(src)
 	new /obj/item/natural/iridescentscale(deathspot)
 	new /obj/item/natural/iridescentscale(deathspot)
@@ -65,6 +62,5 @@
 	new /obj/item/natural/fairydust(deathspot)
 	new /obj/item/natural/fairydust(deathspot)
 	new /obj/item/natural/fairydust(deathspot)
-	update_icon()
 	spill_embedded_objects()
-	qdel(src)
+	return ..()

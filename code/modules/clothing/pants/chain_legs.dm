@@ -5,7 +5,7 @@
 	gender = PLURAL
 	icon_state = "chain_legs"
 	item_state = "chain_legs"
-	sewrepair = FALSE
+	sewrepair = null
 	resistance_flags = FIRE_PROOF
 	blocksound = CHAINHIT
 	equip_delay_self = 25
@@ -13,29 +13,36 @@
 	var/do_sound = FALSE
 	equip_sound = 'sound/foley/equip/equip_armor_chain.ogg'
 	drop_sound = 'sound/foley/dropsound/chain_drop.ogg'
-	pickup_sound = "rustle"
+	pickup_sound = /datum/sound_effect/rummaging
 	break_sound = 'sound/foley/breaksound.ogg'
-	anvilrepair = /datum/skill/craft/armorsmithing
-	smeltresult = /obj/item/ingot/steel
+	anvilrepair = /datum/attribute/skill/craft/armor_repair
+	melt_amount = 75
+	melting_material = /datum/material/steel
 	r_sleeve_status = SLEEVE_NOMOD
 	l_sleeve_status = SLEEVE_NOMOD
 
 	armor_class = AC_MEDIUM
-	armor = ARMOR_MAILLE
-	max_integrity = INTEGRITY_STRONGEST
+	armor_type = /datum/armor/pants/maille
+	max_integrity = INTEGRITY_OLD_STRONGEST
 	prevent_crits = ALL_EXCEPT_BLUNT
-	do_sound_chain = TRUE
-	item_weight = 6 * STEEL_MULTIPLIER
+	item_weight = 3.95 KILOGRAMS
 
+	material_category = ARMOR_MAT_CHAINMAIL
+	pickpocket_difficulty = SKILL_RANK_EXPERT
+
+/obj/item/clothing/pants/chainlegs/Initialize()
+	. = ..()
+	AddComponent(/datum/component/item_equipped_movement_rustle)
 
 /obj/item/clothing/pants/chainlegs/iron
 	icon_state = "ichain_legs"
 	name = "iron chain chausses"
 	desc = "Chain mail chausses made of iron rings woven together, offering protection against cuts and stabs."
+	armor_type = /datum/armor/pants/maille/iron
+	max_integrity = INTEGRITY_OLD_STRONG
+	item_weight = 3.95 KILOGRAMS
 	smeltresult = /obj/item/ingot/iron
-	armor = ARMOR_MAILLE_IRON
-	max_integrity = INTEGRITY_STRONG
-	item_weight = 6 * IRON_MULTIPLIER
+	melting_material = /datum/material/iron
 
 /obj/item/clothing/pants/chainlegs/kilt
 	name = "steel chain kilt"
@@ -51,6 +58,7 @@
 	desc = "Interlinked metal rings that drape down all the way to the ankles."
 	icon_state = "ichainkilt"
 	item_state = "ichainkilt"
+	armor_type = /datum/armor/pants/maille/iron
+	max_integrity = INTEGRITY_OLD_STRONG
 	smeltresult = /obj/item/ingot/iron
-	armor = ARMOR_MAILLE_IRON
-	max_integrity = INTEGRITY_STRONG
+	melting_material = /datum/material/iron

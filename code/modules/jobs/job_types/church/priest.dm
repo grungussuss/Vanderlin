@@ -1,109 +1,155 @@
+/datum/attribute_holder/sheet/job/priest
+	raw_attribute_list = list(
+		STAT_STRENGTH = 1,
+		STAT_INTELLIGENCE = 2,
+		STAT_ENDURANCE = 2,
+		STAT_SPEED = 1,
+		/datum/attribute/skill/educated/reading = 50,
+		/datum/attribute/skill/magic/holy = 40,
+		/datum/attribute/skill/combat/unarmed = 30,
+		/datum/attribute/skill/combat/wrestling = 10,
+		/datum/attribute/skill/combat/polearms/staves = 30,
+		/datum/attribute/skill/combat/axesmaces = 20,
+		/datum/attribute/skill/misc/athletics = 30,
+		/datum/attribute/skill/misc/sewing = 30,
+		/datum/attribute/skill/misc/medicine = 30,
+		/datum/attribute/skill/craft/cooking = 10,
+		/datum/attribute/skill/educated/mathematics = 30
+	)
+
+/datum/attribute_holder/sheet/job/priest/old
+	raw_attribute_list = list(
+		STAT_STRENGTH = 1,
+		STAT_INTELLIGENCE = 2,
+		STAT_ENDURANCE = 2,
+		STAT_SPEED = 1,
+		/datum/attribute/skill/educated/reading = 50,
+		/datum/attribute/skill/magic/holy = 50,
+		/datum/attribute/skill/combat/unarmed = 30,
+		/datum/attribute/skill/combat/wrestling = 10,
+		/datum/attribute/skill/combat/polearms/staves = 40,
+		/datum/attribute/skill/combat/axesmaces = 20,
+		/datum/attribute/skill/misc/athletics = 30,
+		/datum/attribute/skill/misc/sewing = 30,
+		/datum/attribute/skill/misc/medicine = 30,
+		/datum/attribute/skill/craft/cooking = 10,
+		/datum/attribute/skill/educated/mathematics = 30
+	)
+#define PRIEST_ADD_PENANCE "Assign Penance"
+#define PRIEST_REMOVE_PENANCE "Absolve Penance"
+#define PRIEST_EXCOMMUNICATE "Excommunicate"
+#define PRIEST_CORONATE "Coronate"
+#define PRIEST_ANNOUNCE "Announcement"
+#define PRIEST_CURSE "Curse"
+
 /datum/job/priest
-	title = "Priest"
-	f_title = "Priestess"
+	title = JOB_PRIEST
+	f_title = JOB_PRIEST_FEM
+	alt_titles = list("Abbot", "Friar")
+
+	unique_alt_honororary = TRUE
+	alt_honorary = list("Father")
+	alt_honorary_female = list("Mother Superior")
 	tutorial = "You are a devoted follower of Astrata. \
 	The divine is all that matters in an immoral world. \
 	The Sun Queen and her pantheon rule over all, and you will preach their wisdom to Vanderlin. \
-	It is up to you to shephard the flock into a Ten-fearing future."
-	flag = PRIEST
+	It is up to you to shepherd the flock into a Ten-fearing future."
 	department_flag = CHURCHMEN
 	job_flags = (JOB_ANNOUNCE_ARRIVAL | JOB_SHOW_IN_CREDITS | JOB_EQUIP_RANK | JOB_NEW_PLAYER_JOINABLE)
 	display_order = JDO_PRIEST
-	faction = FACTION_STATION
+	factions = list(FACTION_TOWN, SUB_FACTION_CHURCH)
 	total_positions = 1
 	spawn_positions = 1
-	min_pq = 20
-	bypass_lastclass = TRUE
 	selection_color = "#c2a45d"
 	cmode_music = 'sound/music/cmode/church/CombatAstrata.ogg'
-
-	allowed_sexes = list(MALE, FEMALE)
 	allowed_races = RACES_PLAYER_NONDISCRIMINATED
+	blacklisted_species = list(SPEC_ID_HALFLING)
+	allowed_patrons = list(/datum/patron/divine/astrata)
 
-	outfit = /datum/outfit/job/priest
+	outfit = /datum/outfit/priest
+	give_bank_account = 30
+	knows_the_town = TRUE
+	known_by_the_town = TRUE
+	jobs_i_always_know = KNOW_CHURCH_COURT_LIST
+	jobs_always_know_me = KNOW_CHURCH_COURT_LIST
 	spells = list(
-		/obj/effect/proc_holder/spell/self/convertrole/templar,
-		/obj/effect/proc_holder/spell/self/convertrole/monk,
-		/obj/effect/proc_holder/spell/self/convertrole/churchling,
+		/datum/action/cooldown/spell/undirected/list_target/convert_role/church/templar,
+		/datum/action/cooldown/spell/undirected/list_target/convert_role/church/acolyte,
+		/datum/action/cooldown/spell/undirected/list_target/convert_role/church/churchling,
+		/datum/action/cooldown/spell/undirected/call_bird/priest,
+	)
+	honorary = "Vicar"
+
+	exp_type = list(EXP_TYPE_CHURCH)
+	exp_types_granted = list(EXP_TYPE_CHURCH, EXP_TYPE_CLERIC, EXP_TYPE_LEADERSHIP)
+	exp_requirements = list(
+		EXP_TYPE_CHURCH = 900,
 	)
 
-/datum/outfit/job/priest/pre_equip(mob/living/carbon/human/H)
-	..()
-	H.virginity = TRUE
-	H.verbs |= /mob/living/carbon/human/proc/coronate_lord
-	H.verbs |= /mob/living/carbon/human/proc/churchexcommunicate
-	H.verbs |= /mob/living/carbon/human/proc/churchcurse
-	H.verbs |= /mob/living/carbon/human/proc/churchannouncement
-	neck = /obj/item/clothing/neck/psycross/silver/astrata
+	attribute_sheet = /datum/attribute_holder/sheet/job/priest
+	attribute_sheet_old = /datum/attribute_holder/sheet/job/priest/old
+
+	languages = list(/datum/language/celestial)
+	can_have_apprentices = FALSE
+	traits = list(TRAIT_IDENTIFY_DEVIL_MARKS)
+
+/datum/job/priest/after_spawn(mob/living/carbon/human/spawned, client/player_client)
+	. = ..()
+	spawned.give_priest_verbs()
+
+	var/holder = spawned.patron?.devotion_holder
+	if(holder)
+		var/datum/devotion/devotion = new holder()
+		devotion.make_priest()
+		devotion.grant_to(spawned)
+
+/datum/job/priest/remove_job(mob/living/carbon/human/spawned)
+	. = ..()
+	if(.)
+		spawned.remove_priest_verbs()
+
+
+/datum/outfit/priest
+	name = JOB_PRIEST
+	neck = /obj/item/clothing/neck/psycross/silver/divine/astrata
 	head = /obj/item/clothing/head/priestmask
 	shirt = /obj/item/clothing/shirt/undershirt/priest
-	pants = /obj/item/clothing/pants/tights/black
+	pants = /obj/item/clothing/pants/tights/colored/black
 	shoes = /obj/item/clothing/shoes/shortboots
 	beltl = /obj/item/storage/keyring/priest
 	belt = /obj/item/storage/belt/leather/rope
 	armor = /obj/item/clothing/shirt/robe/priest
 	backl = /obj/item/storage/backpack/satchel
-	backpack_contents = list(/obj/item/needle = 1, /obj/item/storage/belt/pouch/coins/rich = 1 )
+	backpack_contents = list(
+		/obj/item/needle = 1,
+		/obj/item/storage/belt/pouch/coins/rich = 1
+	)
+	l_hand = /obj/item/weapon/polearm/woodstaff/aries
 
-	var/obj/item/weapon/polearm/woodstaff/aries/P = new()
-	H.put_in_hands(P, forced = TRUE)
-
-	if(H.patron != /datum/patron/divine/astrata) // For some stupid reason this was checking for Dendor before.
-		H.set_patron(/datum/patron/divine/astrata)
-
-	H.adjust_skillrank(/datum/skill/misc/reading, 5, TRUE)
-	H.adjust_skillrank(/datum/skill/magic/holy, 4, TRUE)
-	H.adjust_skillrank(/datum/skill/combat/unarmed, 3, TRUE)
-	H.adjust_skillrank(/datum/skill/combat/wrestling, 3, TRUE)
-	H.adjust_skillrank(/datum/skill/combat/polearms, 3, TRUE) // Privilege of being the SECOND biggest target in the game, and arguably the worse of the two targets to lose
-	H.adjust_skillrank(/datum/skill/combat/axesmaces, 2, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/athletics, 3, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/sewing, 3, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/medicine, 3, TRUE)
-	H.adjust_skillrank(/datum/skill/craft/cooking, 1, TRUE)
-	H.adjust_skillrank(/datum/skill/labor/mathematics, 3, TRUE)
-	if(H.age == AGE_OLD)
-		H.adjust_skillrank(/datum/skill/combat/polearms, 1, TRUE)
-		H.adjust_skillrank(/datum/skill/magic/holy, 1, TRUE)
-	H.change_stat(STATKEY_STR, 1) // One slot and a VERY important role, it deserves a half-decent statline
-	H.change_stat(STATKEY_INT, 2)
-	H.change_stat(STATKEY_END, 2)
-	H.change_stat(STATKEY_SPD, 1)
-	if(!H.has_language(/datum/language/celestial)) // For discussing church matters with the other Clergy
-		H.grant_language(/datum/language/celestial)
-		to_chat(H, "<span class='info'>I can speak Celestial with ,c before my speech.</span>")
-	var/datum/devotion/cleric_holder/C = new /datum/devotion/cleric_holder(H, H.patron) // This creates the cleric holder used for devotion spells
-	H.verbs += list(/mob/living/carbon/human/proc/devotionreport, /mob/living/carbon/human/proc/clericpray)
-	C.grant_spells_priest(H)
-
-	H.update_icons()
-
-/datum/job/priest/demoted //just used to change the priest title
+/datum/job/priest/demoted
 	title = "Ex-Priest"
 	f_title = "Ex-Priestess"
 	job_flags = (JOB_ANNOUNCE_ARRIVAL | JOB_EQUIP_RANK)
-	flag = PRIEST
 	department_flag = CHURCHMEN
-	faction = FACTION_STATION
+	factions = list(FACTION_TOWN)
 	total_positions = 0
 	spawn_positions = 0
 
-/datum/job/priest/vice //just used to change the priest title
+/datum/job/priest/vice
 	title = "Vice Priest"
 	f_title = "Vice Priestess"
 	job_flags = (JOB_ANNOUNCE_ARRIVAL | JOB_EQUIP_RANK)
-	flag = PRIEST
 	department_flag = CHURCHMEN
-	faction = FACTION_STATION
+	factions = list(FACTION_TOWN)
 	total_positions = 0
 	spawn_positions = 0
 
 /mob/living/carbon/human/proc/coronate_lord()
 	set name = "Coronate"
-	set category = "Priest"
+	set category = "RoleUnique.Divine"
 	if(!mind)
 		return
-	if(!istype(get_area(src), /area/rogue/indoors/town/church/chapel))
+	if(!istype(get_area(src), /area/indoors/town/church/chapel))
 		to_chat(src, span_warning("I need to do this in my Chapel."))
 		return FALSE
 
@@ -115,7 +161,7 @@
 			continue
 		if(!HU.head)
 			continue
-		if(!istype(HU.head, /obj/item/clothing/head/crown/serpcrown))
+		if(!istype(HU.head, /obj/item/clothing/head/crown/serpcrown) && !istype(HU.wear_mask, /obj/item/clothing/head/crown/serpcrown))
 			continue
 
 		coronated = HU
@@ -128,163 +174,154 @@
 	var/datum/job/lord_job = SSjob.GetJobType(/datum/job/lord)
 	var/datum/job/consort_job = SSjob.GetJobType(/datum/job/consort)
 	for(var/mob/living/carbon/human/HL in GLOB.human_list)
-		//this sucks ass. refactor to locate the current ruler/consort
 		if(HL.mind)
 			if(is_lord_job(HL.mind.assigned_role) || is_consort_job(HL.mind.assigned_role))
 				HL.mind.set_assigned_role(SSjob.GetJobType(/datum/job/villager))
-		//would be better to change their title directly, but that's not possible since the title comes from the job datum
-		if(HL.job == "Monarch")
+		if(HL.job == JOB_MONARCH)
 			HL.job = "Ex-Monarch"
 			lord_job?.remove_spells(HL)
-		if(HL.job == "Consort")
+			HL.honorary = "Former [lord_job.honorary]"
+		if(HL.job == JOB_CONSORT)
 			HL.job = "Ex-Consort"
 			consort_job?.remove_spells(HL)
 
+	var/new_monarch_title = (coronated.gender == MALE) ? SSmapping.config.monarch_title : SSmapping.config.monarch_title_f
 	coronated.mind.set_assigned_role(/datum/job/lord)
-	coronated.job = "Monarch" //Monarch is used when checking if the ruler is alive, not "King" or "Queen". Can also pass it on and have the title change properly later.
+	lord_job?.assign_honorary_titles(coronated)
+	lord_job?.get_informed_title(coronated, FALSE, TRUE, new_monarch_title)
+	coronated.job = JOB_MONARCH
 	lord_job?.add_spells(coronated)
 	SSticker.rulermob = coronated
 	GLOB.badomens -= OMEN_NOLORD
 	say("By the authority of the Gods, I pronounce you Ruler of all [SSmapping.config.map_name]!")
 	priority_announce("[real_name] the [mind.assigned_role.get_informed_title(src)] has named [coronated.real_name] the inheritor of [SSmapping.config.map_name]!", \
-	title = "Long Live [lord_job.get_informed_title(coronated)] [coronated.real_name]!", sound = 'sound/misc/bell.ogg')
+	title = "Long Live [lord_job.get_informed_title()] [coronated.real_name]!", sound = 'sound/misc/bell.ogg')
 
 /mob/living/carbon/human/proc/churchexcommunicate()
 	set name = "Excommunicate"
-	set category = "Priest"
+	set category = "RoleUnique.Divine"
 	if(stat)
 		return
-	var/inputty = input("Excommunicate someone, cutting off their connection to the Ten. (excommunicate them again to remove it)", "Sinner Name") as text|null
+	if(!istype(get_area(src), /area/indoors/town/church/chapel))
+		to_chat(src, span_warning("I need to do this from the prayer hall."))
+		return FALSE
+	var/inputty = SANITIZE_HEAR_MESSAGE(html_decode(tgui_input_text(src, "Excommunicate someone, cutting off their connection to the Ten. (excommunicate them again to remove it)", "Sinner's Name")))
 	if(inputty)
-		if(!istype(get_area(src), /area/rogue/indoors/town/church/chapel))
-			to_chat(src, span_warning("I need to do this from the chapel."))
-			return FALSE
 		if(inputty in GLOB.excommunicated_players)
 			GLOB.excommunicated_players -= inputty
 			priority_announce("[real_name] has forgiven [inputty]. The Ten hear their prayers once more!", title = "Hail the Ten!", sound = 'sound/misc/bell.ogg')
-			for(var/mob/living/carbon/human/H in GLOB.player_list)
+			for(var/mob/living/carbon/human/H in GLOB.human_list)
 				if(H.real_name == inputty)
 					H.cleric?.recommunicate()
 			return
 		if(length(GLOB.tennite_schisms))
 			to_chat(src, span_warning("I cannot excommunicate anyone during the schism!"))
 			return FALSE
-		var/found = FALSE
-		for(var/mob/living/carbon/human/H in GLOB.player_list)
-			if(H.real_name == inputty)
-				found = TRUE
-				H.cleric?.excommunicate()
-		if(!found)
-			return FALSE
 
-		GLOB.excommunicated_players += inputty
-		priority_announce("[real_name] has excommunicated [inputty]! The Ten have turned away from them!", title = "SHAME", sound = 'sound/misc/excomm.ogg')
+		for(var/mob/living/carbon/human/H in GLOB.human_list)
+			if(H.real_name == inputty)
+				if(H.job == "Faceless One")
+					to_chat(src, span_danger("I wasn't able to do that!"))
+					return FALSE
+				H.cleric?.excommunicate()
+				GLOB.excommunicated_players += inputty
+				priority_announce("[real_name] has excommunicated [inputty]! The Ten have turned away from them!", title = "SHAME", sound = 'sound/misc/excomm.ogg')
+				break
 
 /mob/living/carbon/human/proc/churchcurse()
 	set name = "Curse"
-	set category = "Priest"
+	set category = "RoleUnique.Divine"
 	if(stat)
 		return
-	var/inputty = input("Curse someone as a heretic. (curse them again to remove it)", "Sinner Name") as text|null
+	if(!istype(get_area(src), /area/indoors/town/church/chapel))
+		to_chat(src, "<span class='warning'>I need to do this from the prayer hall.</span>")
+		return FALSE
+	var/inputty = SANITIZE_HEAR_MESSAGE(html_decode(tgui_input_text(src, "Curse someone as a heretic. (curse them again to remove it)", "Sinner's Name")))
 	if(inputty)
-		if(!istype(get_area(src), /area/rogue/indoors/town/church/chapel))
-			to_chat(src, "<span class='warning'>I need to do this from the chapel.</span>")
-			return FALSE
 		if(inputty in GLOB.heretical_players)
 			GLOB.heretical_players -= inputty
 			priority_announce("[real_name] has forgiven [inputty]. Once more walk in the light!", title = "Hail the Ten!", sound = 'sound/misc/bell.ogg')
 			for(var/mob/living/carbon/H in GLOB.player_list)
 				if(H.real_name == inputty)
-					H.remove_stress(/datum/stressevent/psycurse)
+					H.remove_stress(/datum/stress_event/psycurse)
 			return
 		if(length(GLOB.tennite_schisms))
 			to_chat(src, span_warning("I cannot curse anyone during the schism!"))
 			return FALSE
-		var/found = FALSE
-		for(var/mob/living/carbon/H in GLOB.player_list)
+		for(var/mob/living/carbon/human/H in GLOB.human_list)
 			if(H.real_name == inputty)
-				found = TRUE
-				H.add_stress(/datum/stressevent/psycurse)
-		if(!found)
-			return FALSE
-		GLOB.heretical_players += inputty
-		priority_announce("[real_name] has put Xylix's curse of woe on [inputty] for offending the church!", title = "SHAME", sound = 'sound/misc/excomm.ogg')
+				if(H.job == "Faceless One")
+					to_chat(src, span_danger("I wasn't able to do that!"))
+					return FALSE
+				H.add_stress(/datum/stress_event/psycurse)
+				GLOB.heretical_players += inputty
+				priority_announce("[real_name] has put Xylix's curse of woe on [inputty] for offending the church!", title = "SHAME", sound = 'sound/misc/excomm.ogg')
+				break
 
 /mob/living/carbon/human/proc/churchannouncement()
-	set name = "Announcement"
-	set category = "Priest"
+	set name = "Priest Announcement"
+	set category = "RoleUnique.Divine"
 	if(stat)
 		return
-	var/inputty = input("Make an announcement", "VANDERLIN") as text|null
+	if(!istype(get_area(src), /area/indoors/town/church/chapel))
+		to_chat(src, "<span class='warning'>I need to do this from the prayer hall.</span>")
+		return FALSE
+	var/inputty = SANITIZE_HEAR_MESSAGE(html_decode(tgui_input_text(src, "Make an announcement to the faithful", "Church Announcement", multiline = TRUE)))
 	if(inputty)
-		if(!istype(get_area(src), /area/rogue/indoors/town/church/chapel))
-			to_chat(src, "<span class='warning'>I need to do this from the chapel.</span>")
-			return FALSE
 		priority_announce("[inputty]", title = "The [get_role_title()] Speaks", sound = 'sound/misc/bell.ogg')
 		src.log_talk("[TIMETOTEXT4LOGS] [inputty]", LOG_SAY, tag="Priest announcement")
 
-/obj/effect/proc_holder/spell/self/convertrole/templar
-	name = "Recruit Templar"
-	new_role = "Templar"
-	overlay_state = "recruit_templar"
-	recruitment_faction = "Church"
-	recruitment_message = "Serve the Ten, %RECRUIT!"
-	accept_message = "FOR THE TEN!"
-	refuse_message = "I refuse."
+/// Helper for giving priest verbs, and whether that should include coronation or penance verbs.
+/mob/living/carbon/human/proc/give_priest_verbs(coronate = TRUE, penance = TRUE)
+	var/datum/action/priestly_powers/action = new(src)
 
-/obj/effect/proc_holder/spell/self/convertrole/templar/convert(mob/living/carbon/human/recruit, mob/living/carbon/human/recruiter)
+	if(coronate)
+		action.authorized_powers += PRIEST_CORONATE
+	if(penance)
+		action.authorized_powers += PRIEST_ADD_PENANCE
+		action.authorized_powers += PRIEST_REMOVE_PENANCE
+	action.Grant(src)
+
+/// Helper for removing priest verbs
+/mob/living/carbon/human/proc/remove_priest_verbs()
+	for(var/datum/action/priestly_powers/priest_action in actions)
+		priest_action.Remove(src)
+
+/datum/action/priestly_powers
+	name = "Invoke Divine Authority"
+	desc = "Invoke your divine authority."
+	button_icon_state = "recruit_acolyte"
+	check_flags = AB_CHECK_CONSCIOUS
+	var/list/authorized_powers = list(PRIEST_ANNOUNCE, PRIEST_CURSE, PRIEST_EXCOMMUNICATE)
+
+/datum/action/priestly_powers/Trigger(trigger_flags)
 	. = ..()
-	if(!.)
+	if(!ishuman(owner))
 		return
-	var/datum/devotion/cleric_holder/C = new /datum/devotion/cleric_holder(recruit, recruit.patron)
-	C.grant_spells_templar(recruit)
-	recruit.verbs += list(/mob/living/carbon/human/proc/devotionreport, /mob/living/carbon/human/proc/clericpray)
 
-/obj/effect/proc_holder/spell/self/convertrole/monk
-	name = "Recruit Acolyte"
-	new_role = "Acolyte"
-	overlay_state = "recruit_acolyte"
-	recruitment_faction = "Church"
-	recruitment_message = "Serve the Ten, %RECRUIT!"
-	accept_message = "FOR THE TEN!"
-	refuse_message = "I refuse."
+	var/mob/living/carbon/human/priest = owner
 
-/obj/effect/proc_holder/spell/self/convertrole/monk/convert(mob/living/carbon/human/recruit, mob/living/carbon/human/recruiter)
-	. = ..()
-	if(!.)
+	var/choice = tgui_input_list(priest, "What right do you wish to invoke?", "Choice", authorized_powers)
+	if(!choice)
 		return
-	var/datum/devotion/cleric_holder/C = new /datum/devotion/cleric_holder(recruit, recruit.patron)
-	C.grant_spells(recruit)
-	recruit.verbs += list(/mob/living/carbon/human/proc/devotionreport, /mob/living/carbon/human/proc/clericpray)
 
-/obj/effect/proc_holder/spell/self/convertrole/churchling
-	name = "Recruit Churchling"
-	new_role = "Churchling"
-	overlay_state = "recruit_acolyte"
-	recruitment_faction = "Church"
-	recruitment_message = "Serve the Ten, %RECRUIT!"
-	accept_message = "FOR THE TEN!"
-	refuse_message = "I refuse."
+	switch(choice)
+		if(PRIEST_ANNOUNCE)
+			priest.churchannouncement()
+		if(PRIEST_CURSE)
+			priest.churchcurse()
+		if(PRIEST_EXCOMMUNICATE)
+			priest.churchexcommunicate()
+		if(PRIEST_ADD_PENANCE)
+			priest.assign_penance_verb()
+		if(PRIEST_REMOVE_PENANCE)
+			priest.absolve_penance_verb()
+		if(PRIEST_CORONATE)
+			priest.coronate_lord()
 
-/obj/effect/proc_holder/spell/self/convertrole/churchling/can_convert(mob/living/carbon/human/recruit)
-	//wtf
-	if(QDELETED(recruit))
-		return FALSE
-	//need a mind
-	if(!recruit.mind)
-		return FALSE
-	//only orphans who aren't apprentices
-	if(istype(recruit.mind.assigned_role, /datum/job/orphan) && !recruit.is_apprentice())
-		return FALSE
-	//need to see their damn face
-	if(!recruit.get_face_name(null))
-		return FALSE
-	return TRUE
-
-/obj/effect/proc_holder/spell/self/convertrole/churchling/convert(mob/living/carbon/human/recruit, mob/living/carbon/human/recruiter)
-	. = ..()
-	if(!.)
-		return
-	var/datum/devotion/cleric_holder/C = new /datum/devotion/cleric_holder(recruit, recruit.patron)
-	C.grant_spells_churchling(recruit)
-	recruit.verbs += list(/mob/living/carbon/human/proc/devotionreport, /mob/living/carbon/human/proc/clericpray)
+#undef PRIEST_ANNOUNCE
+#undef PRIEST_CURSE
+#undef PRIEST_EXCOMMUNICATE
+#undef PRIEST_ADD_PENANCE
+#undef PRIEST_REMOVE_PENANCE
+#undef PRIEST_CORONATE

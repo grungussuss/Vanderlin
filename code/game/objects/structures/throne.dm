@@ -4,43 +4,39 @@
 	icon = 'icons/roguetown/misc/96x96.dmi'
 	icon_state = "throne"
 	density = FALSE
-	can_buckle = 1
-	pixel_x = -32
+	can_buckle = TRUE
+	SET_BASE_PIXEL(-32, 0)
 	max_integrity = 999999
 	buckle_lying = FALSE
 	obj_flags = NONE
+	uses_lord_coloring = LORD_PRIMARY | LORD_SECONDARY
+	var/throat_mode = "None"
 
 /obj/structure/throne/post_buckle_mob(mob/living/M)
 	..()
 	density = TRUE
-	M.set_mob_offsets("bed_buckle", _x = 0, _y = 8)
+	M.add_offsets(type, x_add = 0, y_add = 8)
 
 /obj/structure/throne/post_unbuckle_mob(mob/living/M)
 	. = ..()
 	density = FALSE
-	M.reset_offsets("bed_buckle")
-
-/obj/structure/throne/Initialize()
-	. = ..()
-	if(GLOB.lordprimary)
-		lordcolor(GLOB.lordprimary,GLOB.lordsecondary)
-	else
-		GLOB.lordcolor += src
-
-/obj/structure/throne/Destroy()
-	GLOB.lordcolor -= src
-	return ..()
-
-/obj/structure/throne/lordcolor(primary,secondary)
-	if(!primary || !secondary)
-		return
-	var/mutable_appearance/M = mutable_appearance(icon, "throne_primary", -(layer+0.1))
-	M.color = primary
-	add_overlay(M)
-	M = mutable_appearance(icon, "throne_secondary", -(layer+0.1))
-	M.color = secondary
-	add_overlay(M)
-	GLOB.lordcolor -= src
+	M.remove_offsets(type)
 
 /obj/structure/throne/statues	// alt version with more statue but covers side tables less.
 	icon = 'icons/roguetown/misc/throne_alt.dmi'
+
+/obj/structure/throne/vthrone
+	name = "The Blood Throne"
+	desc = "A big ominous throne."
+	icon = 'icons/roguetown/misc/vthrone.dmi'
+
+/obj/structure/throne/examine(mob/user)
+	. = ..()
+	. += span_notice("The current mode is [throat_mode].")
+
+/obj/structure/throne/proc/do_filters_glow()
+	filters = filter(type = "rays", size = 80, color = "#a38c2e")
+
+/obj/structure/throne/proc/remove_filters_glow()
+	filters = null
+

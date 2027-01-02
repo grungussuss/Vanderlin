@@ -1,22 +1,23 @@
+GLOBAL_VAR_INIT(dryblood_colormatrix, color_hex2color_matrix("#967c69"))
+
 /obj/effect/decal/cleanable/blood
 	name = "blood"
 	desc = ""
 	icon = 'icons/effects/blood.dmi'
 	icon_state = "floor1"
+	color = COLOR_BLOOD
 	random_icon_states = list("floor1", "floor2", "floor3", "floor4", "floor5", "floor6")
 	blood_state = BLOOD_STATE_HUMAN
 	bloodiness = BLOOD_AMOUNT_PER_DECAL
 	beauty = -100
 	alpha = 200
-	nomouseover = TRUE
+	no_over_text = TRUE
 	appearance_flags = NO_CLIENT_COLOR
-	nomouseover = TRUE
+	no_over_text = TRUE
 	clean_type = CLEAN_TYPE_BLOOD
 
 	var/blood_timer
-	var/wash_precent = 0
 	var/glows = FALSE
-	COOLDOWN_DECLARE(wash_cooldown)
 
 
 /obj/effect/decal/cleanable/blood/add_blood_DNA(list/blood_DNA_to_add, no_visuals = FALSE)
@@ -31,8 +32,7 @@
 		if(initial(blood_reagent?.glows))
 			glows = TRUE
 
-	update_icon()
-	update_overlays()
+	update_appearance(UPDATE_OVERLAYS)
 	return TRUE
 
 /obj/effect/decal/cleanable/blood/update_overlays()
@@ -41,11 +41,7 @@
 		return
 	if(!glows)
 		return
-	cut_overlays()
-
-	var/mutable_appearance/glow = mutable_appearance(icon, icon_state)
-	glow.plane = EMISSIVE_PLANE
-	overlays += glow
+	. += emissive_appearance(icon, icon_state)
 
 /obj/effect/decal/cleanable/blood/attack_hand(mob/living/user)
 	. = ..()
@@ -55,25 +51,20 @@
 		H.bloody_hands++
 		H.update_inv_gloves()
 
-/obj/effect/decal/cleanable/blood/weather_act_on(weather_trait, severity)
-	if(weather_trait != PARTICLEWEATHER_RAIN || !COOLDOWN_FINISHED(src, wash_cooldown))
-		return
-	wash_precent += min(25, severity / 2)
-	alpha = 255 *((100 - wash_precent) * 0.01)
-	if(wash_precent >= 100)
-		qdel(src)
-	COOLDOWN_START(src, wash_cooldown, 7.5 SECONDS)
-
-/obj/effect/decal/cleanable/blood/Initialize(mapload)
+/obj/effect/decal/cleanable/blood/Initialize(mapload, override_color)
 	. = ..()
 	if(. == INITIALIZE_HINT_QDEL)
 		return .
 	create_reagents(20)
 	reagents.add_reagent(/datum/reagent/blood, 20)
-	pixel_x = rand(-5,5)
-	pixel_y = rand(5,5)
+	pixel_x = base_pixel_x + rand(-5,5)
+	pixel_y = base_pixel_y + rand(5,5)
 	blood_timer = addtimer(CALLBACK(src, PROC_REF(become_dry)), rand(5 MINUTES,15 MINUTES), TIMER_STOPPABLE)
 	GLOB.weather_act_upon_list += src
+	if(override_color)
+		color = override_color
+		add_atom_colour(color, COLOUR_PRIORITY_AMOUNT)
+	update_appearance(UPDATE_ICON)
 
 
 /obj/effect/decal/cleanable/blood/proc/become_dry()
@@ -81,7 +72,7 @@
 		return
 	qdel(reagents)
 	name = "dry [initial(name)]"
-	color = "#967c69"
+	color = color_matrix2color_hex(color_matrix_multiply(color_hex2color_matrix(color), GLOB.dryblood_colormatrix))
 	bloodiness = 0
 
 /obj/effect/decal/cleanable/blood/lazy_init_reagents()
@@ -89,7 +80,7 @@
 		return
 	var/list/reagents_to_add
 	var/list/all_dna = GET_ATOM_BLOOD_DNA(src)
-	for(var/dna_sample as anything in all_dna)
+	for(var/dna_sample in all_dna)
 		var/datum/blood_type/blood = GLOB.blood_types[all_dna[dna_sample]]
 		if(blood)
 			LAZYADD(reagents_to_add, blood.reagent_type)
@@ -97,7 +88,7 @@
 		return
 	reagents.remove_all(reagents.total_volume)
 	var/num_reagents = length(reagents_to_add)
-	for(var/reagent_type as anything in reagents_to_add)
+	for(var/reagent_type in reagents_to_add)
 		reagents.add_reagent(reagent_type, round((bloodiness * 0.1) / num_reagents, 0.01))
 
 /obj/effect/decal/cleanable/blood/replace_decal(obj/effect/decal/cleanable/C)
@@ -107,7 +98,6 @@
 		C.alpha = initial(alpha)
 		C.bloodiness = initial(bloodiness)
 		C.name = initial(name)
-		C.color = initial(color)
 
 /obj/effect/decal/cleanable/blood/Destroy()
 	deltimer(blood_timer)
@@ -133,13 +123,13 @@
 
 /obj/effect/decal/cleanable/blood/splatter/replace_decal(obj/effect/decal/cleanable/C) // Returns true if we should give up in favor of the pre-existing decal
 	if(..())
-		var/obj/effect/decal/cleanable/blood/splatter/P = C
-		P.drips++
-		if(P.drips > 2)
+		var/obj/effect/decal/cleanable/blood/splatter/previous = C
+		previous.drips++
+		if(previous.drips > 2)
 			var/turf/T = loc
 			if(istype(T))
-				new /obj/effect/decal/cleanable/blood(T)
-				qdel(P)
+				new /obj/effect/decal/cleanable/blood(T, previous.color)
+				qdel(previous)
 		return TRUE
 
 
@@ -160,11 +150,13 @@
 	appearance_flags = NO_CLIENT_COLOR
 	var/blood_timer
 
-/obj/effect/decal/cleanable/trail_holder/Initialize(mapload)
+/obj/effect/decal/cleanable/trail_holder/Initialize(mapload, override_color)
 	. = ..()
 	if(. == INITIALIZE_HINT_QDEL)
 		return .
 	blood_timer = addtimer(CALLBACK(src, PROC_REF(become_dry)), rand(5 MINUTES,8 MINUTES), TIMER_STOPPABLE)
+	if(override_color)
+		color = override_color
 
 /obj/effect/decal/cleanable/trail_holder/Destroy()
 	deltimer(blood_timer)
@@ -175,7 +167,7 @@
 	if(QDELETED(src))
 		return
 	name = "dry [initial(name)]"
-	color = "#967c69"
+	color = color_matrix2color_hex(color_matrix_multiply(color_hex2color_matrix(color), GLOB.dryblood_colormatrix))
 	alpha = 100
 	bloodiness = 0
 
@@ -193,12 +185,6 @@
 
 	var/already_rotting = FALSE
 
-
-/obj/effect/decal/cleanable/blood/gibs/Crossed(mob/living/L)
-	if(istype(L) && has_gravity(loc))
-		playsound(loc, 'sound/blank.ogg', 50, TRUE)
-	. = ..()
-
 /obj/effect/decal/cleanable/blood/gibs/proc/streak(list/directions)
 	set waitfor = FALSE
 	var/list/diseases = list()
@@ -207,7 +193,7 @@
 	for(var/i in 0 to rand(1,3))
 		sleep(2)
 		if(i > 0)
-			new /obj/effect/decal/cleanable/blood/splatter(loc, diseases)
+			new /obj/effect/decal/cleanable/blood/splatter(loc, color)
 		if(!step_to(src, get_step(src, direction), 0))
 			break
 
@@ -266,29 +252,29 @@
 /obj/effect/decal/cleanable/blood/drip/can_bloodcrawl_in()
 	return TRUE
 
-/obj/effect/decal/cleanable/blood/drip/update_icon()
+/obj/effect/decal/cleanable/blood/drip/update_icon_state()
+	. = ..()
 	icon_state = "drip[drips]"
 	if(drips > 5)
 		var/turf/T = loc
 		if(istype(T))
 			var/obj/effect/decal/cleanable/blood/puddle/PUD = locate() in T
 			if(!PUD)
-				PUD = new(T)
+				PUD = new(T, color)
 				PUD.blood_vol = blood_vol
 
 /obj/effect/decal/cleanable/blood/drip/replace_decal(obj/effect/decal/cleanable/C) // Returns true if we should give up in favor of the pre-existing decal
 	if(..())
-		var/obj/effect/decal/cleanable/blood/drip/P = C
-		P.drips++
-		if(P.drips > 5)
+		var/obj/effect/decal/cleanable/blood/drip/previous = C
+		previous.drips++
+		if(previous.drips > 5)
 			var/turf/T = loc
 			if(istype(T))
-				var/obj/effect/decal/cleanable/blood/puddle/PUD = new(T)
+				var/obj/effect/decal/cleanable/blood/puddle/PUD = new(T, previous.color)
 				PUD.blood_vol = blood_vol
-				qdel(P)
+				qdel(previous)
 		else
-			P.update_icon()
-			P.update_overlays()
+			previous.update_appearance(UPDATE_ICON_STATE)
 		return TRUE
 
 /obj/effect/decal/cleanable/blood/puddle
@@ -300,7 +286,8 @@
 	var/blood_vol = 10
 	random_icon_states = null
 
-/obj/effect/decal/cleanable/blood/puddle/update_icon()
+/obj/effect/decal/cleanable/blood/puddle/update_icon_state()
+	. = ..()
 	switch(blood_vol)
 		if(450 to INFINITY)
 			icon_state = "pool5"
@@ -315,10 +302,10 @@
 
 /obj/effect/decal/cleanable/blood/puddle/replace_decal(obj/effect/decal/cleanable/C) // Returns true if we should give up in favor of the pre-existing decal
 	if(..())
-		var/obj/effect/decal/cleanable/blood/puddle/P = C
-		P.blood_vol += 10
-		P.update_icon()
-		P.update_overlays()
+		var/obj/effect/decal/cleanable/blood/puddle/previous = C
+		previous.blood_vol += 10
+		previous.update_appearance(UPDATE_ICON_STATE)
+		previous.color = color
 		return TRUE
 
 
@@ -341,8 +328,7 @@
 	. = ..()
 	if(mapload)
 		entered_dirs |= dir //Keep the same appearance as in the map editor
-		update_icon()
-		update_overlays()
+		update_appearance(UPDATE_OVERLAYS)
 
 //Rotate all of the footprint directions too
 /obj/effect/decal/cleanable/blood/footprints/setDir(newdir)
@@ -361,8 +347,7 @@
 		if(old_exited_dirs & Ddir)
 			exited_dirs |= angle2dir_cardinal(dir2angle(Ddir) + ang_change)
 
-	update_icon()
-	update_overlays()
+	update_appearance(UPDATE_OVERLAYS)
 	return ..()
 
 /obj/effect/decal/cleanable/blood/footprints/Crossed(atom/movable/O)
@@ -375,8 +360,7 @@
 			shoe_types |= S.type
 			if (!(entered_dirs & H.dir))
 				entered_dirs |= H.dir
-				update_icon()
-				update_overlays()
+				update_appearance(UPDATE_OVERLAYS)
 
 /obj/effect/decal/cleanable/blood/footprints/Uncrossed(atom/movable/O)
 	..()
@@ -388,50 +372,38 @@
 			shoe_types  |= S.type
 			if (!(exited_dirs & H.dir))
 				exited_dirs |= H.dir
-				update_icon()
-				update_overlays()
+				update_appearance(UPDATE_OVERLAYS)
 
 
-/obj/effect/decal/cleanable/blood/footprints/update_icon()
-	cut_overlays()
-
+/obj/effect/decal/cleanable/blood/footprints/update_overlays()
+	. = ..()
 	for(var/Ddir in GLOB.cardinals)
 		if(entered_dirs & Ddir)
 			var/image/bloodstep_overlay = GLOB.bloody_footprints_cache["entered-[blood_state]-[Ddir]"]
 			if(!bloodstep_overlay)
 				GLOB.bloody_footprints_cache["entered-[blood_state]-[Ddir]"] = bloodstep_overlay = image(icon, "[blood_state]1", dir = Ddir)
 			bloodstep_overlay.alpha = alpha
-			add_overlay(bloodstep_overlay)
+			. += bloodstep_overlay
 			if(glows)
-				var/mutable_appearance/glow = mutable_appearance(icon, "[blood_state]1")
-				glow.plane = EMISSIVE_PLANE
-				overlays += glow
+				. += emissive_appearance(bloodstep_overlay.icon, bloodstep_overlay.icon_state, alpha = src.alpha)
 		if(exited_dirs & Ddir)
 			var/image/bloodstep_overlay = GLOB.bloody_footprints_cache["exited-[blood_state]-[Ddir]"]
 			if(!bloodstep_overlay)
 				GLOB.bloody_footprints_cache["exited-[blood_state]-[Ddir]"] = bloodstep_overlay = image(icon, "[blood_state]2", dir = Ddir)
 			bloodstep_overlay.alpha = alpha
-			add_overlay(bloodstep_overlay)
+			. += bloodstep_overlay
 			if(glows)
-				var/mutable_appearance/glow = mutable_appearance(icon, "[blood_state]2")
-				glow.plane = EMISSIVE_PLANE
-				overlays += glow
-
-
-
-//	alpha = BLOODY_FOOTPRINT_BASE_ALPHA+bloodiness
-
+				. += emissive_appearance(bloodstep_overlay.icon, bloodstep_overlay.icon_state, alpha = src.alpha)
 
 /obj/effect/decal/cleanable/blood/footprints/examine(mob/user)
 	. = ..()
 	if(isliving(user))
 		var/mob/living/L = user
-		if(L.STAINT < 12)
+		if(GET_MOB_ATTRIBUTE_VALUE(L, STAT_INTELLIGENCE) < 12)
 			return
 	if(shoe_types.len)
 		. += "You recognise the footprints as belonging to:\n"
-		for(var/shoe in shoe_types)
-			var/obj/item/clothing/shoes/S = shoe
+		for(var/obj/item/clothing/shoes/S as anything in shoe_types)
 			. += "[icon2html(initial(S.icon), user)] Some <B>[initial(S.name)]</B>.\n"
 
 /obj/effect/decal/cleanable/blood/footprints/replace_decal(obj/effect/decal/cleanable/C)
@@ -443,3 +415,127 @@
 	if((blood_state != BLOOD_STATE_OIL) && (blood_state != BLOOD_STATE_NOT_BLOODY))
 		return 1
 	return 0
+
+/obj/effect/decal/cleanable/blood/over_wall
+	name = "blood splatter"
+	icon_state = "splatter1"
+	plane = GAME_PLANE
+	layer = BULLET_HOLE_LAYER //For obvious reasons.
+	var/list/splattericons = list("splatter1", "splatter2", "splatter3", "splatter4", "splatter5", "splatter6")
+	// Incremental for more blood on a wall
+	var/spray_amounts = 1
+
+/obj/effect/decal/cleanable/blood/over_wall/proc/increase_gore()
+	if(spray_amounts >= 3)
+		return TRUE // too full do an splatter on the ground instead
+	spray_amounts++
+
+	switch(spray_amounts)
+		if(2)
+			name = "gruesome blood splatter"
+		if(3)
+			name = "BRUTAL blood splatter"
+
+	add_overlay(pick_n_take(splattericons))
+	return FALSE
+
+/obj/effect/decal/cleanable/blood/over_wall/Initialize(mapload)
+	. = ..()
+	icon_state = pick_n_take(splattericons)
+
+/obj/effect/decal/cleanable/blood/over_wall/replace_decal(obj/effect/decal/cleanable/C)
+	return
+
+/obj/effect/decal/cleanable/blood/wallsplatter
+	name = "flying blood splatter"
+	icon_state = "splatter1"
+	plane = GAME_PLANE
+	layer = BULLET_HOLE_LAYER //For obvious reasons.
+	random_icon_states = list("splatter1", "splatter2", "splatter3", "splatter4", "splatter5", "splatter6")
+
+	var/turf/prev_loc
+	/// Skip making the final blood splatter when we're done, like if we're not in a turf
+	var/skip = FALSE
+	/// How many tiles/items/people we can paint red
+	var/splatter_strength = 1
+	/// Insurance so that we don't keep moving once we hit a stoppoint
+	var/hit_endpoint = FALSE
+	/// How fast the splatter moves
+	var/splatter_speed = 0.1 SECONDS
+	/// Tracks what direction we're flying
+	var/flight_dir = NONE
+
+/obj/effect/decal/cleanable/blood/wallsplatter/Initialize(mapload, splatter_strength)
+	. = ..()
+	prev_loc = loc //Just so we are sure prev_loc exists
+	if(splatter_strength)
+		src.splatter_strength = splatter_strength
+
+/obj/effect/decal/cleanable/blood/wallsplatter/proc/expire()
+	if(isturf(loc) && !skip)
+		playsound(src, 'sound/effects/wounds/splatter.ogg', 60, TRUE, -1)
+		loc.add_blood_DNA(GET_ATOM_BLOOD_DNA(src))
+	qdel(src)
+
+/obj/effect/decal/cleanable/blood/wallsplatter/proc/fly_towards(turf/target_turf, range)
+	flight_dir = get_dir(src, target_turf)
+	var/datum/move_loop/loop = SSmove_manager.move_towards(src, target_turf, splatter_speed, timeout = splatter_speed * range, priority = MOVEMENT_ABOVE_SPACE_PRIORITY, flags = MOVEMENT_LOOP_START_FAST)
+	RegisterSignal(loop, COMSIG_MOVELOOP_PREPROCESS_CHECK, PROC_REF(pre_move))
+	RegisterSignal(loop, COMSIG_MOVELOOP_POSTPROCESS, PROC_REF(post_move))
+	RegisterSignal(loop, COMSIG_QDELETING, PROC_REF(loop_done))
+
+/obj/effect/decal/cleanable/blood/wallsplatter/proc/pre_move(datum/move_loop/source)
+	SIGNAL_HANDLER
+	prev_loc = loc
+
+/obj/effect/decal/cleanable/blood/wallsplatter/proc/post_move(datum/move_loop/source)
+	SIGNAL_HANDLER
+	if(loc == prev_loc || !isturf(loc))
+		return
+
+	for(var/atom/movable/iter_atom in loc)
+		if(hit_endpoint)
+			return
+		if(iter_atom == src || iter_atom.invisibility || iter_atom.alpha <= 0 || (isobj(iter_atom) && !iter_atom.density))
+			continue
+		if(splatter_strength <= 0)
+			break
+		iter_atom.add_blood_DNA(GET_ATOM_BLOOD_DNA(src))
+	splatter_strength--
+
+	if(splatter_strength <= 0)
+		expire()
+		return
+
+/obj/effect/decal/cleanable/blood/wallsplatter/proc/loop_done(datum/source)
+	SIGNAL_HANDLER
+	if(!QDELETED(src))
+		expire()
+
+/obj/effect/decal/cleanable/blood/wallsplatter/Bump(atom/bumped_atom)
+	if(!iswallturf(bumped_atom) && !isclosedturf(bumped_atom) && !istype(bumped_atom, /obj/structure/window))
+		expire()
+		return
+
+	hit_endpoint = TRUE
+	if(!isturf(prev_loc)) // This will only happen if prev_loc is not even a turf, which is highly unlikely.
+		abstract_move(bumped_atom)
+		expire()
+		return
+
+	abstract_move(bumped_atom)
+	skip = TRUE
+
+	var/obj/effect/decal/cleanable/blood/over_wall/alreadysplatted = locate() in prev_loc //Don't spread foam where there's already foam!
+	if(alreadysplatted)
+		if(alreadysplatted.increase_gore())
+			return
+		expire()
+		return
+
+	var/obj/effect/decal/cleanable/blood/over_wall/final_splatter = new(prev_loc, null)
+	final_splatter.pixel_x = (dir == EAST ? 32 : (dir == WEST ? -32 : 0))
+	final_splatter.pixel_y = (dir == NORTH ? 32 : (dir == SOUTH ? -32 : 0))
+
+/obj/effect/decal/cleanable/blood/wallsplatter/replace_decal(obj/effect/decal/cleanable/C)
+	return //We don't want to replace decals for wall turfs since these are unique. May be changed in the future if it's too much.

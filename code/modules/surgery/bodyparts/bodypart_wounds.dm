@@ -4,7 +4,9 @@
 	/// List of items embedded in this bodypart
 	var/list/obj/item/embedded_objects = list()
 	/// Bandage, if this ever hard dels thats fucking dumb lol
-	var/obj/item/bandage
+	var/obj/item/natural/cloth/bandage
+	///are we able to bleed?
+	var/bleeds = TRUE
 
 /// Checks if we have any embedded objects whatsoever
 /obj/item/bodypart/proc/has_embedded_objects()
@@ -38,41 +40,62 @@
 /obj/item/bodypart/proc/has_wound(path, specific = FALSE)
 	if(!path)
 		return
+	if(!specific)
+		return locate(path) in wounds
 	for(var/datum/wound/wound as anything in wounds)
-		if((specific && wound.type != path) || !istype(wound, path))
+		if((wound.type != path))
 			continue
 		return wound
 
+/// Like [has_wound] but returns all wounds
+/obj/item/bodypart/proc/get_all_wounds_type(path, specific = FALSE)
+	if(!path)
+		return
+	var/list/returned_wounds = list()
+	for(var/datum/wound/wound as anything in wounds)
+		if(specific && wound.type != path)
+			continue
+		else if(istype(wound, path))
+			returned_wounds += wound
+
+	return returned_wounds
+
 /// Heals wounds on this bodypart by the specified amount
-/obj/item/bodypart/proc/heal_wounds(heal_amount)
+/obj/item/bodypart/proc/heal_wounds(heal_amount, datum/source, forced = FALSE)
 	if(!length(wounds))
 		return FALSE
 	var/healed_any = FALSE
 	for(var/datum/wound/wound as anything in wounds)
 		if(heal_amount <= 0)
 			continue
-		var/amount_healed = wound.heal_wound(heal_amount)
+		var/amount_healed = wound.heal_wound(heal_amount, source, forced)
 		heal_amount -= amount_healed
 		healed_any = TRUE
 	return healed_any
 
-/// Adds a wound to this bodypart, applying any necessary effects
-/obj/item/bodypart/proc/add_wound(datum/wound/wound, silent = FALSE, crit_message = FALSE)
-	if(!wound || !owner || (owner.status_flags & GODMODE))
+/// Adds a wound to this bodypart, applying any necessary effects. IS NOT SAFE FOR CHECKING LIMB ZONES.
+/obj/item/bodypart/proc/add_wound(datum/wound/wound, silent = FALSE, crit_message = FALSE, forced = FALSE)
+	if(!wound || !owner)
 		return
+	if(!forced && HAS_TRAIT(owner, TRAIT_GODMODE))
+		return
+	if(!ispath(wound) && !istype(wound))
+		return
+
 	if(ispath(wound, /datum/wound))
 		var/datum/wound/primordial_wound = GLOB.primordial_wounds[wound]
 		if(!primordial_wound.can_apply_to_bodypart(src))
 			return
 		wound = new wound()
-	else if(!istype(wound))
-		return
 	else if(!wound.can_apply_to_bodypart(src))
 		qdel(wound)
 		return
 	if(!wound.apply_to_bodypart(src, silent, crit_message))
 		qdel(wound)
 		return
+	if(owner && COOLDOWN_FINISHED(owner, adrenaline_burst))
+		COOLDOWN_START(owner, adrenaline_burst, 45 SECONDS)
+		owner.reagents?.add_reagent(/datum/reagent/adrenaline, 12)
 	return wound
 
 /// Removes a wound from this bodypart, removing any associated effects
@@ -91,374 +114,262 @@
 		return FALSE
 	if(!is_organic_limb())
 		return FALSE
-	if(NOBLOOD in owner?.dna?.species?.species_traits)
+	if(!CAN_HAVE_BLOOD(owner))
 		return FALSE
 	return TRUE
 
 /// Returns the total bleed rate on this bodypart
 /obj/item/bodypart/proc/get_bleed_rate()
-	if(NOBLOOD in owner?.dna?.species?.species_traits)
+	if(!CAN_HAVE_BLOOD(owner))
 		return 0
+	if(!bleeds)
+		return 0
+
 	var/bleed_rate = 0
-	if(bandage && !GET_ATOM_BLOOD_DNA_LENGTH(bandage))
-		return 0
-	for(var/datum/wound/wound as anything in wounds)
-		bleed_rate += (wound.bleed_rate * owner.dna.species.bleed_mod)
+
+	// Bleed sources with their own math or ignore bandages
+	for(var/datum/injury/injury as anything in injuries)
+		bleed_rate += injury.get_bleed_rate()
 	for(var/obj/item/embedded as anything in embedded_objects)
 		if(!embedded.embedding.embedded_bloodloss)
 			continue
 		bleed_rate += embedded.embedding.embedded_bloodloss
-	for(var/obj/item/grabbing/grab in grabbedby)
-		bleed_rate *= grab.bleed_suppressing
-	bleed_rate = max(round(bleed_rate, 0.1), 0)
-	var/surgery_flags = get_surgery_flags()
-	if(surgery_flags & SURGERY_CLAMPED)
-		bleed_rate = min(bleed_rate, 0.5)
-	switch(burn_dam/max_damage)
-		if(0.75 to INFINITY)
-			bleed_rate += 5
-	return bleed_rate
 
-/// Called after a bodypart is attacked so that wounds and critical effects can be applied
-/obj/item/bodypart/proc/bodypart_attacked_by(bclass, dam, mob/living/user, zone_precise, silent = FALSE, crit_message = FALSE)
-	if(!bclass || !dam || !owner || (owner.status_flags & GODMODE))
-		return FALSE
-	if(ishuman(owner))
+	var/bleed_multiplier = get_bleed_multiplier()
+
+	// Anything below this block will be completely stopped by bandage
+	if(bandage?.bandage_health)
+		return round(bleed_rate * bleed_multiplier, 0.1)
+
+	for(var/datum/wound/wound as anything in wounds)
+		bleed_rate += wound.bleed_rate
+	// backup bleed rate if you max out on burn damage
+	if((burn_dam / max_damage) >= 0.9)
+		bleed_rate += BLEED_DAMAGE_RATIO / 10
+
+	return round(bleed_rate * bleed_multiplier, 0.1)
+
+/// Get the bleed rate of all sources that are to be absorbed by a bandage
+/obj/item/bodypart/proc/get_bandaged_bleed_rate()
+	for(var/datum/injury/injury as anything in injuries)
+		if(!injury.is_bandaged())
+			continue
+		. += injury.get_bleed_rate(TRUE)
+	for(var/datum/wound/wound as anything in wounds)
+		. += wound.bleed_rate
+	// backup bleed rate if you max out on burn damage
+	if((burn_dam / max_damage) >= 0.9)
+		. += BLEED_DAMAGE_RATIO / 10
+	. *= get_bleed_multiplier()
+
+/obj/item/bodypart/proc/get_bleed_multiplier()
+	. = 1
+	if(tourniquet)
+		if(tourniquet.bleed_mod)
+			. *= tourniquet.bleed_mod
+		else
+			return 0
+	if(return_surgical_state() & SURGERY_VESSELS_CLAMPED)
+		. *= 0.5
+	for(var/obj/item/grabbing/grab as anything in grabbedby)
+		. *= grab.bleed_suppressing
+
+/obj/item/bodypart/proc/skeletonized_mod(bclass)
+	if(!skeletonized)
+		return 1
+	switch(bclass)
+		if(WOUND_BLUNT)
+			return 1.25
+		if(WOUND_SLASH)
+			return 0.7
+		if(WOUND_BITE)
+			return 1.1
+		if(WOUND_PUNCTURE)
+			return 0.8
+		else
+			return 1
+
+/// Called in two cases, as an override to an attack after IE apply_damage on a zone. Or After an attack to return a wound.
+/obj/item/bodypart/proc/bodypart_attacked_by(bclass, dam, mob/living/user, zone_precise, silent = FALSE, crit_message = FALSE, list/modifiers = list(), incoming_germ, organ_bonus, pre_applied = FALSE)
+	if(!bclass || !dam || !owner || HAS_TRAIT(owner, TRAIT_GODMODE))
+		return
+	dam *= damage_multiplier
+	// if(dam < 5 && bclass != WOUND_INTERNAL_BRUISE)
+	// 	dam = CEILING(dam, 1)
+
+	var/do_crit = (modifiers[CRIT_MOD_CHANCE] <= CANT_CRIT) ? FALSE : TRUE
+	if(do_crit && ishuman(owner))
 		var/mob/living/carbon/human/human_owner = owner
-		if(human_owner.checkcritarmor(zone_precise, bclass))
-			return FALSE
-	var/do_crit = TRUE
-	if(user)
-		if(user.stat_roll(STATKEY_LCK,2,10))
-			dam += 10
-		if(istype(user.rmb_intent, /datum/rmb_intent/weak))
+		if(human_owner.check_crit_armor(zone_precise, bclass))
 			do_crit = FALSE
-	var/added_wound
-	switch(bclass) //do stuff but only when we are a blade that adds wounds
-		if(BCLASS_SMASH, BCLASS_BLUNT)
-			switch(dam)
-				if(20 to INFINITY)
-					added_wound = /datum/wound/bruise/large
-				if(10 to 20)
-					added_wound = /datum/wound/bruise
-				if(1 to 10)
-					added_wound = /datum/wound/bruise/small
-		if(BCLASS_CUT, BCLASS_CHOP)
-			switch(dam)
-				if(20 to INFINITY)
-					added_wound = /datum/wound/slash/large
-				if(10 to 20)
-					added_wound = /datum/wound/slash
-				if(1 to 10)
-					added_wound = /datum/wound/slash/small
-		if(BCLASS_STAB, BCLASS_PICK, BCLASS_SHOT, BCLASS_PIERCE)
-			switch(dam)
-				if(20 to INFINITY)
-					added_wound = /datum/wound/puncture/large
-				if(10 to 20)
-					added_wound = /datum/wound/puncture
-				if(1 to 10)
-					added_wound = /datum/wound/puncture/small
-		if(BCLASS_LASHING)
-			switch(dam)
-				if(20 to INFINITY)
-					added_wound = /datum/wound/lashing/large
-				if(10 to 20)
-					added_wound = /datum/wound/lashing
-				if(1 to 10)
-					added_wound = /datum/wound/lashing/small
-		if(BCLASS_BITE)
-			switch(dam)
-				if(20 to INFINITY)
-					added_wound = /datum/wound/bite/large
-				if(10 to 20)
-					added_wound = /datum/wound/bite
-				if(1 to 10)
-					added_wound = /datum/wound/bite/small
-	if(added_wound)
-		added_wound = add_wound(added_wound, silent, crit_message)
+
+	if(user)
+		if(user.stat_roll(STAT_FORTUNE, 2, 10))
+			dam += 10
+		if(ispath(user.rmb_intent?.type, /datum/rmb_intent/weak))
+			do_crit = FALSE
+
+	var/wounding_type = WOUND_NONE
+	if(isnum(bclass))
+		wounding_type = bclass
+	else
+		switch(bclass)
+			if(BCLASS_BLUNT, BCLASS_SMASH, BCLASS_PUNCH)
+				wounding_type = WOUND_BLUNT
+			if(BCLASS_DRILL, BCLASS_PICK, BCLASS_PIERCE, BCLASS_SHOT)
+				wounding_type = WOUND_PUNCTURE
+			if(BCLASS_CUT, BCLASS_CHOP)
+				wounding_type = WOUND_SLASH
+			if(BCLASS_STAB)
+				wounding_type = WOUND_PUNCTURE
+			if(BCLASS_TWIST)
+				wounding_type = WOUND_BLUNT
+			if(BCLASS_BITE)
+				wounding_type = WOUND_BITE
+			if(BCLASS_BURN)
+				wounding_type = WOUND_BURN
+			if(BCLASS_LASHING)
+				wounding_type = WOUND_LASH
+			if(BCLASS_INTENSE_BURN)
+				wounding_type = WOUND_INTENSE_BURN
+
+	dam *= skeletonized_mod(wounding_type)
+
+	if(splinted && (wounding_type & (WOUND_BLUNT|WOUND_SLASH|WOUND_PUNCTURE)) && dam >= splint_item.break_threshold)
+		remove_splint(null, broken = TRUE)
+
+	if(wounding_type & WOUND_NONE)
+		return
+
+	if((zone_precise in list(BODY_ZONE_PRECISE_L_EYE, BODY_ZONE_PRECISE_R_EYE)) && (wounding_type & WOUND_PUNCTURE))
+		organ_bonus = CANT_ORGAN
+
+	if(organ_bonus != CANT_ORGAN)
+		damage_internal_organs(wounding_type, dam, organ_bonus, 0, wound_messages = TRUE)
+
+	for(var/datum/injury/iter_injury as anything in injuries)
+		iter_injury.receive_damage(dam, 0, wounding_type)
+
+	var/datum/injury/injury = create_injury(wounding_type, dam)
+	//if(!istype(injury))
+		//stack_trace("spec_attacked_by failed to create injury with [dam] damage and [wounding_type] wounding type!")
+
+	if(incoming_germ && injury)
+		//Divide it by 3 to be reasonable
+		incoming_germ = CEILING(incoming_germ/3, 1)
+
+		//If the patient has antibiotics, kill germs by an amount equal to 10x the antibiotic force
+		//e.g. nalixidic acid has 35 force, thus would decrease germs here by 350
+		var/antibiotics = owner?.get_antibiotics()
+		incoming_germ = max(0, incoming_germ - (antibiotics * 10))
+
+		//This amount is not meaningful enough to cause an infection
+		if(incoming_germ < incoming_germ/2)
+			return
+
+		injury.adjust_germ_level(incoming_germ * 0.5)
+
+	/*
+	for(var/datum/wound/iter_wound as anything in wounds)
+		iter_wound.receive_damage(wounding_type, dam, 0)
+	*/
+
 	if(do_crit)
-		var/crit_attempt = try_crit(bclass, dam, user, zone_precise, silent, crit_message)
+		var/crit_attempt = try_crit(bclass, dam, user, zone_precise, silent, crit_message, modifiers)
 		if(crit_attempt)
 			return crit_attempt
-	return added_wound
 
-/// Behemoth of a proc used to apply a wound after a bodypart is damaged in an attack
-/obj/item/bodypart/proc/try_crit(bclass, dam, mob/living/user, zone_precise, silent = FALSE, crit_message = FALSE)
-	if(!bclass || !dam || (owner.status_flags & GODMODE))
+/obj/item/bodypart/proc/try_crit(bclass, dam, mob/living/user, zone_precise, silent = FALSE, crit_message = FALSE, list/modifiers = list())
+	if(!bclass || isnum(bclass) || !dam || HAS_TRAIT(owner, TRAIT_GODMODE))
 		return FALSE
-	var/list/attempted_wounds = list()
-	var/used
-	var/total_dam = get_damage()
-	var/damage_dividend = (total_dam / max_damage)
-	if(user && dam)
-		if(user.stat_roll(STATKEY_LCK,2,10))
-			dam += 10
-	var/crit_classes = list()
-	if(bclass in GLOB.dislocation_bclasses)
-		crit_classes += "dislocation"
-	if(bclass in GLOB.fracture_bclasses)
-		crit_classes += "fracture"
-	if(bclass in GLOB.artery_bclasses)
-		crit_classes += "artery"
-	if(bclass in GLOB.whipping_bclasses)
-		crit_classes += "scarring"
+	if(dam < 5)
+		return FALSE
 
-	switch(pick(crit_classes))
-		if("dislocation")
-			if(user && istype(user.rmb_intent, /datum/rmb_intent/strong))
-				dam += 10
-			used = round(damage_dividend * 20 + (dam / 6), 1)
-			if(prob(used))
-				if(HAS_TRAIT(src, TRAIT_BRITTLE))
-					attempted_wounds += /datum/wound/fracture
-				else
-					attempted_wounds += /datum/wound/dislocation
-		if("fracture")
-			if(user && istype(user.rmb_intent, /datum/rmb_intent/strong))
-				dam += 10
-			if(HAS_TRAIT(src, TRAIT_BRITTLE))
-				dam += 10
-			used = round(damage_dividend * 20 + (dam / 6), 1)
-			if(prob(used))
-				attempted_wounds += /datum/wound/dislocation
-				attempted_wounds += /datum/wound/fracture
-		if("artery")
-			if(user)
-				if((bclass in GLOB.artery_strong_bclasses) && istype(user.rmb_intent, /datum/rmb_intent/strong))
-					dam += 10
-				else if(istype(user.rmb_intent, /datum/rmb_intent/aimed))
-					dam += 10
-			used = round(damage_dividend * 20 + (dam / 6), 1)
-			if(prob(used))
-				attempted_wounds += /datum/wound/artery
-		if("scarring")
-			if(user && istype(user.rmb_intent, /datum/rmb_intent/strong))
-				dam += 10
-			used = round(damage_dividend * 20 + (dam / 6), 1)
-			if(prob(used))
-				attempted_wounds += /datum/wound/scarring
+	var/damage_dividend = get_damage() / max_damage
 
-	for(var/wound_type in shuffle(attempted_wounds))
+	// Collect candidate wounds valid for this bodypart zone
+	var/list/candidates = list()
+	for(var/wound_type in GLOB.primordial_wounds)
+		var/datum/wound/primordial = GLOB.primordial_wounds[wound_type]
+		if(!primordial.can_roll)
+			continue
+		if(!primordial.can_apply_to_bodypart(src, zone_precise, bclass))
+			continue
+		var/chance = primordial.get_crit_prob(bclass, dam, damage_dividend, user, src, modifiers)
+		if(prob(chance))
+			candidates += wound_type
+
+	if(!length(candidates))
+		return FALSE
+
+	for(var/wound_type in shuffle(candidates))
 		var/datum/wound/applied = add_wound(wound_type, silent, crit_message)
 		if(applied)
+			applied.on_crit_applied(src, user, zone_precise, modifiers)
 			if(user?.client)
-				GLOB.vanderlin_round_stats[STATS_CRITS_MADE]++
+				record_round_statistic(STATS_CRITS_MADE)
 			return applied
+
 	return FALSE
 
-/obj/item/bodypart/chest/try_crit(bclass, dam, mob/living/user, zone_precise, silent = FALSE, crit_message = FALSE)
-	if(!bclass || !dam || (owner.status_flags & GODMODE))
-		return FALSE
-	var/list/attempted_wounds = list()
-	var/used
-	var/total_dam = get_damage()
-	var/damage_dividend = (total_dam / max_damage)
-	var/resistance = HAS_TRAIT(owner, TRAIT_CRITICAL_RESISTANCE)
-	if(user && dam)
-		if(user.stat_roll(STATKEY_LCK,2,10))
-			dam += 10
-	var/crit_classes = list()
-	if(bclass in GLOB.cbt_classes)
-		crit_classes += "cbt"
-	if(bclass in GLOB.fracture_bclasses)
-		crit_classes += "fracture"
-	if(bclass in GLOB.artery_bclasses)
-		crit_classes += "artery"
-	if(bclass in GLOB.whipping_bclasses)
-		crit_classes += "scarring"
+/obj/item/bodypart/chest/try_crit(bclass, dam, mob/living/user, zone_precise, silent, crit_message, list/modifiers)
+	if(zone_precise == BODY_ZONE_PRECISE_GROIN && (bclass in CBT_BCLASSES))
+		var/cbt_multiplier = (user && HAS_TRAIT(user, TRAIT_NUTCRACKER)) ? 2 : 1
+		if(prob(dam * cbt_multiplier))
+			owner.emote("groin", TRUE)
+			owner.Stun(10)
+	return ..()
 
-	switch(pick(crit_classes))
-		if("cbt")
-			if(zone_precise == BODY_ZONE_PRECISE_GROIN)
-				var/cbt_multiplier = 1
-				if(user && HAS_TRAIT(user, TRAIT_NUTCRACKER))
-					cbt_multiplier = 2
-				if(!resistance && prob(round(dam/5) * cbt_multiplier))
-					attempted_wounds += /datum/wound/cbt
-				if(prob(dam * cbt_multiplier))
-					owner.emote("groin", TRUE)
-					owner.Stun(10)
-		if("fracture")
-			if(zone_precise != BODY_ZONE_PRECISE_STOMACH)
-				if(user && istype(user.rmb_intent, /datum/rmb_intent/strong))
-					dam += 10
-				if(HAS_TRAIT(src, TRAIT_BRITTLE))
-					dam += 10
-				used = round(damage_dividend * 20 + (dam / 6), 1)
-				var/fracture_type = /datum/wound/fracture/chest
-				if(zone_precise == BODY_ZONE_PRECISE_GROIN)
-					fracture_type = /datum/wound/fracture/groin
-				if(prob(used))
-					attempted_wounds += fracture_type
-		if("artery")
-			if(user && (bclass in GLOB.artery_strong_bclasses) && istype(user.rmb_intent, /datum/rmb_intent/strong))
-				dam += 10
-			else if(user && istype(user.rmb_intent, /datum/rmb_intent/aimed))
-				dam += 10
-			used = round(damage_dividend * 20 + (dam / 6), 1)
-			if(prob(used))
-				if((zone_precise == BODY_ZONE_PRECISE_STOMACH) && !resistance)
-					attempted_wounds += /datum/wound/slash/disembowel
-				if(owner.has_wound(/datum/wound/fracture/chest) || (bclass in GLOB.artery_heart_bclasses))
-					attempted_wounds += /datum/wound/artery/chest
-				else
-					attempted_wounds += /datum/wound/artery
-		if("scarring")
-			if(user && istype(user.rmb_intent, /datum/rmb_intent/strong))
-				dam += 10
-			used = round(damage_dividend * 20 + (dam / 6), 1)
-			if(prob(used))
-				attempted_wounds += /datum/wound/scarring
+/obj/item/bodypart/head/try_crit(bclass, dam, mob/living/user, zone_precise, silent, crit_message, list/modifiers)
+	var/static/list/knockout_zones = list(BODY_ZONE_PRECISE_NOSE, BODY_ZONE_PRECISE_EARS, BODY_ZONE_PRECISE_SKULL, BODY_ZONE_PRECISE_R_EYE, BODY_ZONE_PRECISE_L_EYE)
 
-	for(var/wound_type in shuffle(attempted_wounds))
-		var/datum/wound/applied = add_wound(wound_type, silent, crit_message)
-		if(applied)
-			if(user?.client)
-				GLOB.vanderlin_round_stats[STATS_CRITS_MADE]++
-			return applied
-	return FALSE
+	if(!owner.stat && (zone_precise in knockout_zones) && !(bclass in NO_KNOCKOUT_BCLASSES) && (bclass in FRACTURE_BCLASSES))
+		var/damage_dividend = get_damage() / max_damage
+		var/calc_dam = dam
+		if(HAS_TRAIT(src, TRAIT_BRITTLE))
+			calc_dam += 20
+		if(user && istype(user.rmb_intent, /datum/rmb_intent/strong))
+			calc_dam += 10
+		var/used = round(damage_dividend * 20 + (calc_dam / 6), 1) + (modifiers[CRIT_MOD_CHANCE] || 0) + (modifiers[CRIT_MOD_KNOCKOUT_CHANCE] || 0)
+		if(HAS_TRAIT(src, TRAIT_CRITICAL_RESISTANCE))
+			used -= 10
+		if(prob(used))
+			var/from_behind = user && (owner.dir == REVERSE_DIR(get_dir(owner, user)))
+			owner.next_attack_msg += " [span_crit("<b>Critical hit!</b> [owner] is knocked out[from_behind ? " FROM BEHIND" : ""]!")]"
+			owner.flash_fullscreen("whiteflash3")
+			owner.Unconscious(15 SECONDS + (from_behind * 15 SECONDS))
+			if(owner.client)
+				winset(owner.client, "outputwindow.output", "max-lines=1")
+				winset(owner.client, "outputwindow.output", "max-lines=100")
+			return TRUE // short circuit, no wound applied
 
-/obj/item/bodypart/head/try_crit(bclass, dam, mob/living/user, zone_precise, silent = FALSE, crit_message = FALSE)
-	var/static/list/eyestab_zones = list(BODY_ZONE_PRECISE_R_EYE, BODY_ZONE_PRECISE_L_EYE)
-	var/static/list/tonguestab_zones = list(BODY_ZONE_PRECISE_MOUTH)
-	var/static/list/nosestab_zones = list(BODY_ZONE_PRECISE_NOSE)
-	var/static/list/earstab_zones = list(BODY_ZONE_PRECISE_EARS)
-	var/static/list/knockout_zones = list(BODY_ZONE_HEAD, BODY_ZONE_PRECISE_SKULL, BODY_ZONE_PRECISE_R_EYE, BODY_ZONE_PRECISE_L_EYE, BODY_ZONE_PRECISE_MOUTH)
-	var/list/attempted_wounds = list()
-	var/used
-	var/total_dam = get_damage()
-	var/damage_dividend = (total_dam / max_damage)
-	var/resistance = HAS_TRAIT(owner, TRAIT_CRITICAL_RESISTANCE)
-	var/from_behind = FALSE
-	if(user && (owner.dir == turn(get_dir(owner,user), 180)))
-		from_behind = TRUE
-	if(user && dam)
-		if(user.stat_roll(STATKEY_LCK,2,10))
-			dam += 10
-	var/crit_classes = list()
-	if(bclass in GLOB.dislocation_bclasses)
-		crit_classes += "dislocation"
-	if(bclass in GLOB.fracture_bclasses)
-		crit_classes += "fracture"
-	if(bclass in GLOB.artery_bclasses)
-		crit_classes += "artery"
-
-	if(!length(crit_classes))
-		return FALSE
-	switch(pick(crit_classes))
-		if("dislocation")
-			if(damage_dividend >= 1)
-				used = round(damage_dividend * 20 + (dam / 6), 1)
-				if(prob(used))
-					if(HAS_TRAIT(src, TRAIT_BRITTLE))
-						attempted_wounds += /datum/wound/fracture/neck
-					else
-						attempted_wounds += /datum/wound/dislocation/neck
-		if("fracture")
-			if(HAS_TRAIT(src, TRAIT_BRITTLE))
-				dam += 20
-			if(user && istype(user.rmb_intent, /datum/rmb_intent/strong))
-				dam += 10
-			used = round(damage_dividend * 20 + (dam / 6), 1)
-			if(!owner.stat && (zone_precise in knockout_zones) && (bclass != BCLASS_CHOP) && prob(used))
-				owner.next_attack_msg += " <span class='crit'><b>Critical hit!</b> [owner] is knocked out[from_behind ? " FROM BEHIND" : ""]!</span>"
-				owner.flash_fullscreen("whiteflash3")
-				owner.Unconscious(30 SECONDS + (from_behind * 60 SECONDS))
-				if(owner.client)
-					winset(owner.client, "outputwindow.output", "max-lines=1")
-					winset(owner.client, "outputwindow.output", "max-lines=100")
-			var/dislocation_type
-			var/fracture_type = /datum/wound/fracture/head
-			var/necessary_damage = 0.9
-			if(resistance)
-				fracture_type = /datum/wound/fracture
-			else if(zone_precise == BODY_ZONE_PRECISE_SKULL)
-				fracture_type = /datum/wound/fracture/head/brain
-				necessary_damage = 0.95
-				used += 5
-			else if(zone_precise == BODY_ZONE_PRECISE_EARS)
-				fracture_type = /datum/wound/fracture/head/ears
-			else if(zone_precise == BODY_ZONE_PRECISE_R_EYE || zone_precise == BODY_ZONE_PRECISE_L_EYE)
-				fracture_type = /datum/wound/fracture/head/eyes
-				necessary_damage = 0.8
-			else if(zone_precise == BODY_ZONE_PRECISE_NOSE)
-				fracture_type = /datum/wound/fracture/head/nose
-				necessary_damage = 0.7
-			else if(zone_precise == BODY_ZONE_PRECISE_MOUTH)
-				fracture_type = /datum/wound/fracture/mouth
-				necessary_damage = 0.7
-			else if(zone_precise == BODY_ZONE_PRECISE_NECK)
-				fracture_type = /datum/wound/fracture/neck
-				dislocation_type = /datum/wound/dislocation/neck
-				necessary_damage = 0.95
-			if(prob(used) && (damage_dividend >= necessary_damage))
-				if(dislocation_type)
-					attempted_wounds += dislocation_type
-				attempted_wounds += fracture_type
-		if("artery")
-			if(user)
-				if(bclass == BCLASS_CHOP && istype(user.rmb_intent, /datum/rmb_intent/strong))
-					dam += 10
-				else
-					if(istype(user.rmb_intent, /datum/rmb_intent/aimed))
-						dam += 10
-			used = round(damage_dividend * 20 + (dam / 6), 1)
-			if(prob(used))
-				var/artery_type = /datum/wound/artery
-				if(zone_precise == BODY_ZONE_PRECISE_NECK)
-					artery_type = /datum/wound/artery/neck
-				attempted_wounds += artery_type
-				if((bclass in GLOB.stab_bclasses) && !resistance)
-					if(zone_precise in earstab_zones)
-						var/obj/item/organ/ears/my_ears = owner.getorganslot(ORGAN_SLOT_EARS)
-						if(!my_ears || has_wound(/datum/wound/facial/ears))
-							attempted_wounds += /datum/wound/fracture/head/ears
-						else
-							attempted_wounds += /datum/wound/facial/ears
-					else if(zone_precise in eyestab_zones)
-						var/obj/item/organ/my_eyes = owner.getorganslot(ORGAN_SLOT_EYES)
-						if(!my_eyes || (has_wound(/datum/wound/facial/eyes/left) && has_wound(/datum/wound/facial/eyes/right)))
-							attempted_wounds += /datum/wound/fracture/head/eyes
-						else if(my_eyes)
-							if(zone_precise == BODY_ZONE_PRECISE_R_EYE)
-								attempted_wounds += /datum/wound/facial/eyes/right
-							else if(zone_precise == BODY_ZONE_PRECISE_L_EYE)
-								attempted_wounds += /datum/wound/facial/eyes/left
-					else if(zone_precise in tonguestab_zones)
-						var/obj/item/organ/tongue/tongue_up_my_asshole = owner.getorganslot(ORGAN_SLOT_TONGUE)
-						if(!tongue_up_my_asshole || has_wound(/datum/wound/facial/tongue))
-							attempted_wounds += /datum/wound/fracture/mouth
-						else
-							attempted_wounds += /datum/wound/facial/tongue
-					else if(zone_precise in nosestab_zones)
-						if(has_wound(/datum/wound/facial/disfigurement/nose))
-							attempted_wounds +=/datum/wound/fracture/head/nose
-						else
-							attempted_wounds += /datum/wound/facial/disfigurement/nose
-					else if(zone_precise in knockout_zones)
-						attempted_wounds += /datum/wound/fracture/head/brain
-
-	for(var/wound_type in shuffle(attempted_wounds))
-		var/datum/wound/applied = add_wound(wound_type, silent, crit_message)
-		if(applied)
-			if(user?.client)
-				GLOB.vanderlin_round_stats[STATS_CRITS_MADE]++
-			return applied
-	return FALSE
+	return ..() // fall through to generic try_crit
 
 /// Embeds an object in this bodypart
 /obj/item/bodypart/proc/add_embedded_object(obj/item/embedder, silent = FALSE, crit_message = FALSE)
-	if(!embedder || !can_embed(embedder))
+	if(!embedder || !embedder.can_embed())
 		return FALSE
-	if(owner && ((owner.status_flags & GODMODE) || HAS_TRAIT(owner, TRAIT_PIERCEIMMUNE)))
+	if(owner && (HAS_TRAIT(owner, TRAIT_GODMODE) || HAS_TRAIT(owner, TRAIT_PIERCEIMMUNE)))
 		return FALSE
 	if(istype(embedder, /obj/item/natural/worms/leech))
-		GLOB.vanderlin_round_stats[STATS_LEECHES_EMBEDDED]++
+		record_round_statistic(STATS_LEECHES_EMBEDDED)
 	LAZYADD(embedded_objects, embedder)
 	embedder.is_embedded = TRUE
+	if(istype(embedder.loc, /mob))
+		var/mob/living/liver = embedder.loc
+		liver.dropItemToGround(embedder, TRUE, TRUE)
 	embedder.forceMove(src)
 	embedder.embedded(owner, src)
+
+	var/static/list/clamping_behaviors = list(
+		TOOL_HEMOSTAT,
+		TOOL_WIRECUTTER,
+		TOOL_IMPROVISED_HEMOSTAT,
+	)
+
+	if((embedder.tool_behaviour in clamping_behaviors))
+		clamp_limb()
+
 	if(owner)
 		embedder.add_mob_blood(owner)
 		if(!silent)
@@ -481,6 +392,16 @@
 	LAZYREMOVE(embedded_objects, embedder)
 	embedder.is_embedded = FALSE
 	embedder.unembedded(owner)
+
+	var/static/list/clamping_behaviors = list(
+		TOOL_HEMOSTAT,
+		TOOL_WIRECUTTER,
+		TOOL_IMPROVISED_HEMOSTAT,
+	)
+
+	if((embedder.tool_behaviour in clamping_behaviors))
+		unclamp_limb()
+
 	if(!QDELETED(embedder))
 		var/drop_location = owner?.drop_location() || drop_location()
 		if(drop_location)
@@ -490,49 +411,51 @@
 	if(owner)
 		if(!owner.has_embedded_objects())
 			owner.clear_alert("embeddedobject")
-			SEND_SIGNAL(owner, COMSIG_CLEAR_MOOD_EVENT, "embedded")
+			owner.remove_stress(/datum/stress_event/embedded)
 		if(can_be_disabled)
 			update_disabled()
 	return TRUE
 
-/obj/item/bodypart/proc/try_bandage(obj/item/new_bandage)
-	if(!new_bandage)
+/obj/item/bodypart/proc/try_bandage(obj/item/natural/cloth/new_bandage)
+	if(!istype(new_bandage))
 		return FALSE
+	. = TRUE
 	bandage = new_bandage
 	new_bandage.forceMove(src)
+	if(new_bandage.bandage_health <= 0)
+		bandage_expire()
+		return
+	bandage_limb()
+
+/**
+ * Depletes the bandage's health based on bleed_rate. Returns TRUE if the bandage stops the bleeding.
+ * bleed_rate - The amount removed from the bandage's health
+ */
+/obj/item/bodypart/proc/try_bandage_expire(bleed_rate)
+	if(!owner || !istype(bandage))
+		return FALSE
+
+	if(get_incision(ignore_gauze = TRUE))
+		owner.transfer_blood_to(bandage, bleed_rate * 0.1)
+
+	if(bandage.bandage_health <= 0)
+		return FALSE
+
+	bandage.bandage_health = max(bandage.bandage_health - bleed_rate, 0)
+	if(bandage.bandage_health <= 0)
+		bandage_expire()
+		return FALSE
 	return TRUE
 
-/obj/item/bodypart/proc/try_bandage_expire()
+/obj/item/bodypart/proc/bandage_expire(silent)
 	if(!bandage)
-		return FALSE
-	var/bandage_effectiveness = 0.5
-	if(istype(bandage, /obj/item/natural/cloth))
-		var/obj/item/natural/cloth/cloth = bandage
-		bandage_effectiveness = cloth.bandage_effectiveness
-	var/highest_bleed_rate = 0
-	for(var/datum/wound/wound as anything in wounds)
-		if(wound.bleed_rate < highest_bleed_rate)
-			continue
-		highest_bleed_rate = wound.bleed_rate
-	for(var/obj/item/embedded as anything in embedded_objects)
-		if(!embedded.embedding.embedded_bloodloss)
-			continue
-		if(embedded.embedding.embedded_bloodloss < highest_bleed_rate)
-			continue
-		highest_bleed_rate = embedded.embedding.embedded_bloodloss
-	highest_bleed_rate = round(highest_bleed_rate, 0.1)
-	if(bandage_effectiveness < highest_bleed_rate)
-		return bandage_expire()
+		return
+	bandage.bandage_health = 0
+	unbandage_limb()
+	if(!silent && owner?.stat < UNCONSCIOUS)
+		to_chat(owner, span_userdanger("Blood soaks through the bandage on my [name]."))
+		bandage.add_mob_blood(owner)
 	return FALSE
-
-/obj/item/bodypart/proc/bandage_expire()
-	if(!owner)
-		return FALSE
-	if(!bandage)
-		return FALSE
-	if(owner.stat != DEAD)
-		to_chat(owner, "<span class='warning'>Blood soaks through the bandage on my [name].</span>")
-	return bandage.add_mob_blood(owner)
 
 /obj/item/bodypart/proc/remove_bandage()
 	if(!bandage)
@@ -543,6 +466,7 @@
 	else
 		qdel(bandage)
 	bandage = null
+	unbandage_limb()
 	owner?.update_damage_overlays()
 	return TRUE
 
@@ -567,40 +491,3 @@
 	if(owner)
 		update_disabled()
 	return TRUE
-
-/// Returns surgery flags applicable to this bodypart
-/obj/item/bodypart/proc/get_surgery_flags()
-	var/returned_flags = NONE
-	if(can_bloody_wound())
-		returned_flags |= SURGERY_BLOODY
-	for(var/datum/wound/slash/incision/incision in wounds)
-		if(incision.is_sewn())
-			continue
-		returned_flags |= SURGERY_INCISED
-		break
-	var/static/list/retracting_behaviors = list(
-		TOOL_RETRACTOR,
-		TOOL_CROWBAR,
-		TOOL_IMPROVISED_RETRACTOR,
-	)
-	var/static/list/clamping_behaviors = list(
-		TOOL_HEMOSTAT,
-		TOOL_WIRECUTTER,
-		TOOL_IMPROVISED_HEMOSTAT,
-	)
-	for(var/obj/item/embedded as anything in embedded_objects)
-		if((embedded.tool_behaviour in retracting_behaviors) || embedded.embedding?.retract_limbs)
-			returned_flags |= SURGERY_RETRACTED
-		if((embedded.tool_behaviour in clamping_behaviors) || embedded.embedding?.clamp_limbs)
-			returned_flags |= SURGERY_CLAMPED
-	if(has_wound(/datum/wound/dislocation))
-		returned_flags |= SURGERY_DISLOCATED
-	if(has_wound(/datum/wound/fracture))
-		returned_flags |= SURGERY_BROKEN
-	for(var/datum/wound/puncture/drilling/drilling in wounds)
-		if(drilling.is_sewn())
-			continue
-		returned_flags |= SURGERY_DRILLED
-	if(skeletonized)
-		returned_flags |= SURGERY_INCISED | SURGERY_RETRACTED | SURGERY_DRILLED //ehh... we have access to whatever organ is there
-	return returned_flags

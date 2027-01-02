@@ -12,16 +12,11 @@
 		BB_CAT_SIT_CHANCE = 1,
 		BB_CAT_GET_UP_CHANCE = 2,
 		BB_CAT_GROOM_CHANCE = 1,
-
-		BB_BABIES_PARTNER_TYPES = list(/mob/living/simple_animal/pet/cat),
-		BB_BABIES_CHILD_TYPES = list(/mob/living/simple_animal/pet/cat/kitten = 100),
-
 	)
 	planning_subtrees = list(
 		/datum/ai_planning_subtree/pet_planning,
 		/datum/ai_planning_subtree/flee_target/from_flee_key/cat_struggle,
 		/datum/ai_planning_subtree/cat_rest_behavior,
-		/datum/ai_planning_subtree/detect_vampire_or_race,
 		/datum/ai_planning_subtree/find_food,
 		/datum/ai_planning_subtree/bring_food_to_babies,
 		/datum/ai_planning_subtree/basic_melee_attack_subtree/cat,
@@ -44,7 +39,6 @@
 		/datum/ai_planning_subtree/pet_planning,
 		/datum/ai_planning_subtree/simple_find_nearest_target_to_flee,
 		/datum/ai_planning_subtree/flee_target,
-		/datum/ai_planning_subtree/detect_vampire_or_race,
 		/datum/ai_planning_subtree/beg_human,
 		/datum/ai_planning_subtree/find_food/rat,
 		/datum/ai_planning_subtree/basic_melee_attack_subtree/cat,

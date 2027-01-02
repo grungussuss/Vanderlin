@@ -1,177 +1,185 @@
 //MAP CONVERTED BY dmm2tgm.py THIS HEADER COMMENT PREVENTS RECONVERSION, DO NOT REMOVE
+"aa" = (
+/turf/open/water/acid,
+/area/under/tomb/cave/lava)
+"ab" = (
+/obj/effect/waterfall/acid{
+	pixel_y = 32
+	},
+/turf/open/water/acid,
+/area/under/tomb/cave/lava)
 "ai" = (
 /obj/structure/table/optable,
 /obj/structure/curtain,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "am" = (
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "au" = (
 /obj/effect/decal/cleanable/blood,
 /obj/structure/fermentation_keg/random,
 /turf/open/floor/tile/kitchen,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "av" = (
 /obj/structure/fluff/walldeco/med4,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "aw" = (
 /obj/structure/closet/crate/drawer,
-/obj/effect/spawner/map_spawner/loot/common,
 /turf/open/floor/carpet,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "az" = (
 /obj/structure/fluff/railing/border{
 	dir = 9
 	},
 /obj/structure/bars,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "aC" = (
 /obj/structure/door/stone,
 /obj/effect/decal/cleanable/blood/tracks,
 /obj/effect/decal/cleanable/blood/tracks,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "aE" = (
 /obj/machinery/light/fueled/wallfire,
 /turf/closed/wall/mineral/decostone/cand,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "aF" = (
 /obj/structure/window/stained/silver,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "aT" = (
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "aZ" = (
 /obj/machinery/light/fueled/wallfire/candle/blue/l,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "ba" = (
 /turf/open/floor/tile/kitchen,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "bf" = (
 /turf/open/floor/churchbrick,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "bg" = (
 /obj/effect/decal/cleanable/blood,
 /turf/open/floor/dirt,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "bj" = (
 /obj/structure/fluff/walldeco/vinez,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "bp" = (
 /obj/structure/table/stone_small,
 /obj/item/weapon/surgery/scalpel,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "bq" = (
 /obj/effect/decal/cleanable/food/salt,
 /obj/effect/decal/cleanable/blood,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "bx" = (
 /obj/effect/spawner/map_spawner/loot,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "bF" = (
 /obj/structure/fluff/walldeco/vinez,
 /obj/structure/fluff/walldeco/psybanner/red,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "bH" = (
 /obj/item/weapon/mace/woodclub/train_sword,
 /turf/open/floor/churchbrick,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "bJ" = (
 /obj/structure/table/wood/plain,
 /turf/open/floor/carpet,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "bO" = (
 /obj/structure/trap/chill,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "bP" = (
 /obj/effect/decal/cleanable/blood/gibs/core,
 /turf/open/water/swamp/deep,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "bX" = (
 /obj/structure/table/stone_small,
 /obj/item/reagent_containers/food/snacks/rotten/chickenleg,
 /turf/open/floor/tile/kitchen,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "bZ" = (
 /mob/living/carbon/human/species/skeleton/npc/warrior/skilled,
 /turf/open/floor/carpet,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "ca" = (
 /obj/structure/fluff/walldeco/psybanner/red,
 /turf/closed/wall/mineral/decostone/cand,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "cc" = (
 /obj/structure/fluff/nest,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "ce" = (
 /obj/structure/flora/grass,
 /turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "ci" = (
 /obj/item/rope/chain,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "ck" = (
 /obj/machinery/light/fueled/wallfire/candle/l,
 /turf/closed/mineral/bedrock,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/cave)
 "co" = (
 /obj/structure/flora/ausbushes/fullgrass,
 /obj/structure/flora/ausbushes/sparsegrass,
 /obj/structure/flora/grass,
 /turf/open/floor/grass,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "cs" = (
 /obj/effect/decal/cleanable/dirt/cobweb,
 /turf/open/floor/ruinedwood/darker,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "cz" = (
 /obj/structure/table/wood/plain,
 /obj/item/reagent_containers/glass/cup/skull,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "cB" = (
 /obj/structure/flora/ausbushes/sparsegrass,
 /turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "cD" = (
 /obj/structure/flora/grass/water,
 /obj/structure/flora/grass/water,
 /turf/open/water/bath,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "cE" = (
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "cK" = (
 /turf/open/floor/ruinedwood/spiral,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "cL" = (
 /obj/structure/fluff/railing/border{
 	dir = 4
 	},
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "cN" = (
 /obj/effect/decal/cleanable/blood,
 /obj/item/natural/stone,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "cS" = (
 /obj/effect/decal/cleanable/blood/gibs/old,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "cU" = (
 /obj/machinery/light/fueled/wallfire/candle/l,
 /obj/structure/lever{
@@ -179,100 +187,100 @@
 	},
 /obj/effect/decal/cleanable/blood/splatter,
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/cave)
 "df" = (
 /obj/structure/fluff/nest,
 /obj/item/natural/stone,
 /turf/open/floor/dirt,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "di" = (
 /obj/machinery/light/fueled/wallfire/candle/l,
 /obj/structure/bookcase,
 /obj/effect/decal/cleanable/dirt/cobweb,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "dl" = (
 /obj/structure/bars/passage{
 	redstone_id = "Gate320"
 	},
 /obj/structure/fluff/walldeco/vinez,
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "dm" = (
 /obj/structure/fluff/walldeco/painting/castle,
 /obj/structure/fluff/walldeco/vinez,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "do" = (
 /obj/structure/flora/grass,
 /obj/structure/flora/grass/bush/wall/tall,
 /turf/open/floor/grass,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "dp" = (
 /obj/structure/chair/bench,
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "dt" = (
 /obj/effect/decal/cleanable/blood/gibs,
 /turf/open/floor/tile/kitchen,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "dv" = (
 /obj/structure/trap/poison,
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "dx" = (
 /obj/structure/chair/bench/coucha/r,
 /turf/open/floor/carpet,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "dy" = (
 /obj/structure/chair/wood/alt/chair_noble/purple{
 	dir = 4
 	},
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "dD" = (
 /obj/structure/flora/ausbushes/sparsegrass,
 /obj/structure/flora/grass,
 /obj/structure/flora/grass/bush/wall/tall,
 /turf/open/floor/grass,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "dF" = (
 /obj/item/natural/rock,
 /obj/effect/decal/cleanable/blood/puddle,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "dG" = (
 /obj/structure/window/stained/silver,
 /obj/structure/bars,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "dJ" = (
 /obj/structure/stairs/stone/d{
 	dir = 8
 	},
 /turf/open/floor/plasteel/maniac,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "dK" = (
 /turf/open/floor/dirt,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "dT" = (
 /obj/structure/stairs/stone/d{
 	dir = 4
 	},
 /obj/item/natural/rock,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "ea" = (
 /obj/structure/fluff/nest,
 /turf/open/floor/naturalstone,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/cave)
 "ed" = (
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "ef" = (
 /obj/structure/fluff/walldeco/vinez,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "ei" = (
 /obj/structure/lever/hidden{
 	redstone_id = "L2"
@@ -280,41 +288,41 @@
 /turf/closed/wall/mineral/decostone{
 	name = "suspicious stone wall"
 	},
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "ej" = (
 /mob/living/carbon/human/species/rousman/ambush,
 /turf/open/floor/tile,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "eo" = (
 /obj/structure/door/stone,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "ep" = (
 /turf/open/floor/ruinedwood,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "eu" = (
 /obj/structure/fluff/walldeco/painting/seraphina,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "ew" = (
 /obj/structure/fluff/walldeco/vinez,
 /turf/closed/mineral/bedrock,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "ey" = (
 /obj/structure/fluff/walldeco/bigpainting,
 /obj/item/natural/glass/shard,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "eD" = (
 /obj/machinery/light/fueled/wallfire/candle/blue,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "eE" = (
 /obj/structure/fluff/railing/border{
 	dir = 4
 	},
 /turf/open/floor/cobble,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "eH" = (
 /obj/effect/mapping_helpers/floor_clothing_equipper,
 /obj/item/clothing/gloves/plate/rust,
@@ -324,7 +332,6 @@
 /obj/item/clothing/pants/platelegs/rust,
 /obj/item/clothing/neck/chaincoif,
 /obj/item/clothing/armor/chainmail,
-/obj/item/clothing/ring/gold/saffira,
 /obj/item/weapon/sword/sabre/scythe,
 /obj/item/weapon/shield/tower/buckleriron,
 /mob/living/carbon/human/species/skeleton/npc/no_equipment{
@@ -337,165 +344,162 @@
 	},
 /obj/item/clothing/neck/psycross/silver,
 /turf/open/floor/churchbrick,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "eI" = (
 /obj/structure/table/stone_small,
 /turf/open/floor/tile/kitchen,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "eL" = (
 /obj/machinery/light/fueled/wallfire/candle/blue/l,
 /obj/structure/bed/inn,
 /obj/item/bedsheet/fabric,
 /obj/item/natural/cloth,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "eN" = (
 /obj/structure/closet/crate/crafted_closet/dark,
-/obj/item/statue/gold,
-/obj/effect/spawner/map_spawner/loot/armor,
+/obj/effect/dungeon_loot_spawner/low,
 /turf/open/floor/carpet,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "eR" = (
 /obj/structure/trap/fire,
 /obj/effect/decal/cleanable/blood,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "fa" = (
 /obj/structure/flora/ausbushes/fullgrass,
 /obj/structure/flora/grass/pyroclasticflowers,
 /turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "fb" = (
 /obj/structure/table/wood/plain,
 /obj/item/reagent_containers/glass/cup/golden,
 /turf/open/floor/carpet,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "fe" = (
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "fj" = (
 /obj/effect/decal/cleanable/blood/old,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "fk" = (
 /obj/structure/roguerock,
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/cave)
 "fo" = (
 /obj/item/natural/cloth,
 /obj/structure/closet/crate/coffin,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "fp" = (
 /obj/structure/rack/shelf/biggest,
 /obj/item/natural/wood/plank,
 /turf/open/floor/woodturned/nosmooth,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "fq" = (
 /obj/structure/flora/ausbushes/lavendergrass,
 /obj/structure/flora/ausbushes/sparsegrass,
 /turf/open/floor/grass,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "fu" = (
 /obj/structure/fluff/nest,
 /obj/effect/decal/cleanable/blood,
 /turf/open/floor/naturalstone,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/cave)
 "fv" = (
 /obj/effect/decal/cleanable/food/tomato_smudge,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "fB" = (
 /obj/structure/fermentation_keg/water,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "fC" = (
 /obj/effect/mapping_helpers/secret_door_creator{
 	redstone_id = "L5"
 	},
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "fH" = (
 /obj/structure/table/wood/reinf_long,
 /turf/open/floor/carpet,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "fT" = (
 /obj/structure/curtain{
 	open = 0
 	},
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "fW" = (
 /obj/structure/fluff/walldeco/vinez,
 /obj/structure/fluff/walldeco/vinez,
 /turf/closed/mineral/bedrock,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "gg" = (
 /obj/structure/fluff/nest,
 /mob/living/carbon/human/species/rousman/ambush,
 /turf/open/floor/tile,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "gk" = (
 /obj/structure/trap/poison,
 /obj/effect/decal/cleanable/blood/old,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "gl" = (
 /obj/structure/rack/shelf/biggest,
 /turf/open/floor/woodturned/nosmooth,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "gp" = (
 /obj/effect/spawner/map_spawner/loot/potion_stats,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "gA" = (
 /obj/effect/mapping_helpers/secret_door_creator{
 	redstone_id = "L7"
 	},
 /obj/machinery/light/fueled/wallfire/candle/blue,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "gF" = (
 /obj/structure/flora/ausbushes/lavendergrass,
 /turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "gG" = (
 /obj/effect/decal/cleanable/blood,
 /obj/effect/decal/cleanable/blood/puddle,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "gJ" = (
 /obj/structure/closet/dirthole/closed,
-/obj/structure/gravemarker,
-/turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
+/obj/effect/mapping_helpers/structure/grave_spawner/t2/psydon,
+/turf/open/floor/dirt,
+/area/under/tomb/wilds)
 "gN" = (
 /obj/structure/table/stone_small,
 /obj/item/weapon/surgery/bonesetter,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "gO" = (
 /obj/structure/stairs/stone/d,
 /obj/machinery/light/fueled/wallfire/candle/r,
 /turf/open/floor/plasteel/maniac,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "gP" = (
 /obj/structure/trap/chill,
 /obj/effect/decal/cleanable/blood/puddle,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "gR" = (
 /obj/machinery/light/fueled/wallfire/candle/l,
 /obj/structure/bookcase/random,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "gS" = (
-/turf/open/transparent/openspace,
-/area/rogue/under/tomb/indoors)
+/turf/open/openspace,
+/area/under/tomb/indoors)
 "gU" = (
-/obj/structure/door/stone{
-	lockid = "Dungeon1"
-	},
+/obj/structure/door/stone,
 /obj/effect/mapping_helpers/access/locker,
 /obj/structure/pressure_plate{
 	redstone_id = "W3"
@@ -504,204 +508,177 @@
 /obj/structure/barricade/wooden/crude,
 /obj/structure/fluff/walldeco/vinez,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "gV" = (
 /obj/structure/flora/grass/bush,
 /turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
-"gW" = (
-/obj/effect/mapping_helpers/floor_clothing_equipper,
-/obj/item/clothing/neck/gorget/hoplite,
-/obj/item/weapon/polearm/woodstaff/quarterstaff/steel,
-/obj/item/clothing/shoes/shortboots,
-/obj/item/clothing/head/crown/circlet,
-/obj/item/clothing/ring/gold/gemerald,
-/mob/living/carbon/human/species/skeleton/npc/no_equipment{
-	base_speed = 17;
-	base_strength = 14;
-	base_fortune = 14;
-	base_perception = 14;
-	base_intelligence = 15;
-	base_endurance = 12;
-	base_constitution = 12
-	},
-/obj/item/clothing/shirt/robe/courtmage,
-/obj/item/clothing/neck/psycross/silver,
-/turf/open/floor/carpet/royalblack,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/wilds)
 "hd" = (
 /obj/effect/decal/cleanable/blood/splatter,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "hh" = (
 /obj/item/natural/wood/plank,
 /obj/item/grown/log/tree/stick,
 /turf/open/floor/woodturned/nosmooth,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "hj" = (
 /mob/living/carbon/human/species/skeleton/npc/warrior/skilled,
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "hm" = (
 /obj/structure/stairs/stone/d,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "hr" = (
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "hs" = (
 /obj/structure/door/stone,
 /obj/structure/barricade/wooden,
 /obj/structure/barricade/wooden/crude,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "ht" = (
 /obj/structure/bookcase,
 /turf/open/floor/dirt,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "hz" = (
 /obj/structure/fluff/walldeco/vinez,
 /obj/structure/fluff/walldeco/psybanner,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "hB" = (
 /obj/effect/decal/cleanable/dirt/cobweb/cobweb2,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "hC" = (
 /obj/effect/decal/cleanable/blood,
 /turf/open/water/swamp/deep,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "hI" = (
 /obj/effect/decal/cleanable/blood,
 /obj/item/natural/stone,
 /turf/open/water/swamp/deep,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "hK" = (
 /obj/item/book/random_book/myths,
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "hS" = (
 /obj/structure/stairs/stone/d{
 	dir = 4
 	},
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "hU" = (
 /obj/effect/decal/cleanable/blood/gibs/core,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors)
-"hW" = (
-/turf/open/lava/acid,
-/area/rogue/under/tomb/cave/lava)
+/area/under/tomb/indoors)
 "hZ" = (
 /turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "ib" = (
 /obj/effect/decal/cleanable/blood/old,
 /turf/open/floor/tile/kitchen,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "ie" = (
 /obj/machinery/light/fueled/wallfire/candle/blue,
 /obj/effect/decal/cleanable/blood/tracks{
 	dir = 9
 	},
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "in" = (
 /obj/structure/fluff/railing/border{
 	dir = 6
 	},
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "ip" = (
 /obj/structure/mirror/fancy,
 /obj/structure/fluff/walldeco/med5,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "is" = (
 /obj/structure/fluff/psycross/crafted,
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "it" = (
 /obj/structure/door/stone,
 /turf/open/floor/churchbrick,
-/area/rogue/under/tomb/indoors/church)
-"ix" = (
-/obj/effect/spawner/map_spawner/loot/weapon,
-/turf/open/floor/church,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/church)
 "iE" = (
 /obj/structure/fermentation_keg/water,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "iN" = (
 /obj/structure/flora/ausbushes/fullgrass,
 /obj/structure/flora/grass,
 /obj/structure/flora/ausbushes/sparsegrass,
 /turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "iO" = (
 /obj/structure/bookcase/random,
 /obj/structure/spider/stickyweb,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "iS" = (
 /obj/structure/trap/fire,
 /obj/effect/decal/cleanable/blood/gibs/limb,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "iU" = (
 /obj/structure/rack/shelf/biggest,
 /obj/item/natural/cloth,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "iX" = (
 /obj/structure/bookcase/random,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "jb" = (
 /obj/effect/decal/cleanable/food/tomato_smudge,
 /obj/effect/decal/cleanable/blood,
 /obj/effect/decal/cleanable/blood,
 /obj/effect/decal/cleanable/blood,
 /turf/open/floor/tile/kitchen,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "jc" = (
 /mob/living/carbon/human/species/skeleton/npc/warrior/skilled,
 /turf/open/floor/churchbrick,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "ji" = (
 /obj/structure/closet/dirthole,
 /mob/living/simple_animal/hostile/retaliate/mole,
 /turf/open/floor/dirt,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/cave)
 "jk" = (
 /obj/structure/window/stained/silver,
 /obj/machinery/light/fueled/wallfire/candle/l,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "jm" = (
 /mob/living/carbon/human/species/skeleton/npc/peasant,
 /turf/open/floor/tile/kitchen,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "jo" = (
 /turf/closed/mineral/bedrock,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/cave)
 "jq" = (
 /obj/structure/table/wood/plain,
 /obj/item/reagent_containers/glass/cup/glassware/shotglass,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "js" = (
 /obj/structure/fluff/psycross/crafted,
 /turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "jt" = (
 /obj/structure/fluff/nest,
 /mob/living/carbon/human/species/rousman/ambush,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "jv" = (
 /mob/living/carbon/human/species/skeleton/npc/no_equipment,
 /obj/effect/mapping_helpers/floor_clothing_equipper,
@@ -712,21 +689,21 @@
 /obj/item/clothing/shirt/robe/phys,
 /obj/item/weapon/surgery/scalpel,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "jx" = (
 /obj/structure/table/wood/plain,
 /obj/item/reagent_containers/glass/cup/glassware/shotglass,
 /turf/open/floor/ruinedwood/spiral,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "jz" = (
 /obj/structure/flora/grass,
 /obj/structure/flora/ausbushes/sparsegrass,
 /turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "jB" = (
 /obj/machinery/light/fueled/cauldron,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "jC" = (
 /obj/structure/lever/hidden{
 	redstone_id = "L5"
@@ -734,50 +711,42 @@
 /turf/closed/wall/mineral/decostone/cand{
 	name = "suspicious stone wall"
 	},
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "jF" = (
 /obj/item/natural/glass/shard,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "jI" = (
-/turf/open/transparent/openspace,
-/area/rogue/under/tomb)
+/turf/open/openspace,
+/area/under/tomb)
 "jR" = (
-/obj/structure/door/stone{
-	lockid = "Dungeon1"
-	},
+/obj/structure/door/stone,
 /obj/effect/mapping_helpers/access/locker,
 /obj/structure/fluff/walldeco/vinez,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "jY" = (
 /obj/structure/rack/shelf/biggest,
-/obj/effect/spawner/map_spawner/loot/potion_vitals,
+/obj/effect/dungeon_loot_spawner/medium,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "ka" = (
 /obj/machinery/light/fueled/wallfire/candle/blue,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
-"kc" = (
-/obj/effect/spawner/map_spawner/loot/common,
-/obj/effect/decal/cleanable/blood/splatter,
-/obj/effect/decal/cleanable/blood,
-/turf/open/floor/naturalstone,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/indoors)
 "kf" = (
 /obj/effect/dungeon_directional_helper/east,
 /turf/open/floor/churchmarble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "kg" = (
 /obj/machinery/light/fueled/wallfire/candle/l,
 /turf/open/water/swamp,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/cave)
 "ki" = (
 /obj/structure/bed/mediocre,
-/obj/effect/spawner/map_spawner/loot,
+/obj/effect/dungeon_loot_spawner/low,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "kl" = (
 /obj/structure/lever/hidden{
 	redstone_id = "L8"
@@ -785,45 +754,45 @@
 /turf/closed/wall/mineral/decostone/cand{
 	name = "suspicious stone wall"
 	},
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "km" = (
 /obj/item/natural/rock,
 /obj/effect/decal/cleanable/blood/old,
 /turf/open/floor/naturalstone,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/cave)
 "ko" = (
 /obj/item/candle/yellow/lit/infinite{
 	pixel_y = 5;
 	pixel_x = -7
 	},
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "ks" = (
 /obj/structure/mirror/fancy,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "kv" = (
 /obj/structure/flora/ausbushes/grassybush,
 /turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "ky" = (
 /obj/structure/flora/grass,
 /obj/structure/flora/grass/bush,
 /turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "kC" = (
 /obj/effect/mapping_helpers/secret_door_creator{
 	redstone_id = "L10"
 	},
 /obj/effect/decal/cleanable/blood/tracks,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "kD" = (
 /obj/effect/mapping_helpers/secret_door_creator{
 	redstone_id = "L11"
 	},
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "kE" = (
 /obj/structure/lever/hidden{
 	redstone_id = "L13"
@@ -831,453 +800,469 @@
 /turf/closed/wall/mineral/decostone/cand{
 	name = "suspicious stone wall"
 	},
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "kL" = (
-/obj/structure/closet/crate/chest/gold,
-/obj/effect/spawner/map_spawner/loot/medium,
-/obj/item/statue/silver,
-/obj/item/statue/silver,
+/obj/effect/dungeon_loot_spawner/medium/chest,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "kS" = (
 /obj/structure/bookcase,
 /obj/structure/spider/stickyweb,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "lb" = (
 /obj/structure/fluff/railing/border{
 	dir = 5
 	},
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "le" = (
 /obj/effect/mapping_helpers/secret_door_creator{
 	redstone_id = "L1"
 	},
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "lp" = (
 /obj/structure/flora/ausbushes/sparsegrass,
-/obj/structure/closet/dirthole/closed/loot,
-/obj/structure/gravemarker,
-/turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
+/obj/structure/closet/dirthole/closed,
+/obj/effect/mapping_helpers/structure/grave_spawner/t2/psydon,
+/turf/open/floor/dirt,
+/area/under/tomb/wilds)
 "lr" = (
 /obj/structure/flora/ausbushes/sparsegrass,
 /obj/structure/flora/ausbushes/fullgrass,
 /obj/machinery/light/fueled/wallfire/candle/blue/r,
 /turf/open/floor/grass,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "lu" = (
 /obj/structure/bookcase,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "lB" = (
 /obj/structure/chair/wood/alt/chair_noble/red{
 	dir = 1
 	},
 /obj/effect/decal/cleanable/blood,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "lE" = (
 /obj/structure/roguerock,
 /obj/effect/decal/cleanable/blood/splatter,
 /turf/open/floor/naturalstone,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/cave)
 "lG" = (
 /obj/effect/decal/cleanable/blood/gibs/torso,
 /obj/effect/decal/cleanable/blood,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "lK" = (
 /obj/structure/rack/shelf/biggest,
 /obj/item/reagent_containers/glass/cup/glassware/wineglass,
 /obj/item/reagent_containers/glass/cup/glassware/wineglass,
 /obj/item/reagent_containers/glass/cup/glassware/wineglass,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "lS" = (
 /obj/structure/fluff/walldeco/psybanner/red,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "lV" = (
 /obj/structure/stairs/stone/d{
 	dir = 8
 	},
 /turf/open/floor/plasteel/maniac,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "lW" = (
 /obj/structure/fluff/wallclock,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "ma" = (
 /obj/effect/decal/cleanable/blood/puddle,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "mb" = (
 /obj/structure/fluff/railing/border{
 	dir = 8
 	},
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "mf" = (
 /obj/machinery/light/fueled/wallfire/candle/l,
 /turf/closed/mineral/bedrock,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "mh" = (
 /obj/item/natural/rock,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "mi" = (
 /obj/structure/fluff/railing/border{
 	dir = 1
 	},
 /turf/open/floor/cobble,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "ml" = (
 /obj/structure/flora/grass/water/reeds,
 /obj/structure/kneestingers,
 /turf/open/water/bath,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "mp" = (
 /obj/effect/mapping_helpers/secret_door_creator{
 	redstone_id = "L4"
 	},
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "mr" = (
 /obj/item/reagent_containers/glass/bucket/wooden,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
+"mt" = (
+/obj/effect/mapping_helpers/floor_clothing_equipper,
+/obj/item/clothing/gloves/plate/rust,
+/obj/item/clothing/head/helmet/heavy/rust,
+/obj/item/clothing/shoes/boots/armor/light/rust,
+/obj/item/clothing/pants/platelegs/rust,
+/obj/item/weapon/polearm/spear/billhook,
+/obj/item/clothing/neck/chaincoif,
+/obj/item/clothing/armor/plate/rust,
+/obj/item/clothing/armor/chainmail,
+/mob/living/carbon/human/species/skeleton/npc/no_equipment{
+	base_speed = 12;
+	base_strength = 15;
+	base_constitution = 14;
+	base_endurance = 14;
+	candodge = 0
+	},
+/turf/open/floor/churchbrick,
+/area/under/tomb/indoors/church)
 "mx" = (
 /turf/open/water/sewer,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "my" = (
-/obj/item/statue/silver,
-/obj/effect/decal/cleanable/blood,
-/turf/open/floor/naturalstone,
-/area/rogue/under/tomb/cave)
+/obj/effect/dungeon_loot_spawner/low/chest,
+/turf/open/floor/ruinedwood,
+/area/under/tomb)
 "mz" = (
 /obj/structure/closet/crate/coffin,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "mE" = (
 /turf/open/floor/churchbrick,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "mF" = (
 /obj/structure/flora/grass/water,
 /obj/structure/flora/grass/water/reeds,
 /obj/structure/kneestingers,
 /turf/open/water/bath,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "mI" = (
 /obj/structure/trap/fire,
 /obj/effect/decal/cleanable/blood,
 /obj/effect/decal/cleanable/blood/splatter,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "mK" = (
 /obj/structure/fluff/railing/border{
 	dir = 4
 	},
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "mP" = (
 /obj/structure/fluff/walldeco/vinez,
 /turf/closed/mineral/bedrock,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "nc" = (
 /obj/item/reagent_containers/glass/bucket/wooden,
 /turf/open/floor/ruinedwood,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "nh" = (
-/obj/effect/spawner/map_spawner/loot,
+/obj/effect/dungeon_loot_spawner/low,
 /turf/open/floor/tile,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "nj" = (
 /obj/structure/kneestingers,
 /turf/open/water/bath,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "nk" = (
 /obj/item/candle/yellow/lit/infinite{
 	pixel_y = -7;
 	pixel_x = 15
 	},
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "no" = (
 /obj/structure/trap/chill,
 /obj/effect/decal/cleanable/blood/gibs/up,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "nw" = (
 /turf/open/floor/naturalstone,
-/area/rogue/under/tomb/cave/lava)
-"nA" = (
-/obj/effect/spawner/map_spawner/loot/medium,
-/turf/open/floor/naturalstone,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/cave/lava)
 "nC" = (
 /obj/machinery/light/fueled/wallfire/candle/blue/r,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "nG" = (
 /obj/structure/stairs/stone/d{
 	dir = 1
 	},
 /obj/machinery/light/fueled/wallfire/candle/r,
 /turf/open/floor/plasteel/maniac,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "nL" = (
 /obj/structure/pressure_plate{
 	redstone_id = "trap1"
 	},
 /turf/open/floor/dirt,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "nY" = (
 /obj/structure/rack/shelf/biggest,
 /obj/effect/spawner/map_spawner/loot/potion_ingredient,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "ob" = (
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "og" = (
 /obj/structure/table/stone_small,
 /obj/item/reagent_containers/food/snacks/rotten/poultry,
 /turf/open/floor/tile/kitchen,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "oh" = (
 /obj/effect/decal/cleanable/blood/splatter,
 /obj/effect/decal/cleanable/blood,
 /turf/open/floor/naturalstone,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/cave)
 "ol" = (
 /obj/structure/stairs/stone/d{
 	dir = 4
 	},
 /turf/open/floor/cobble,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "ou" = (
 /obj/structure/flora/ausbushes/lavendergrass,
 /obj/structure/flora/ausbushes/sparsegrass,
 /turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "ov" = (
 /obj/structure/flora/ausbushes/fullgrass,
 /obj/structure/flora/ausbushes/fullgrass,
 /obj/structure/flora/ausbushes/sparsegrass,
 /obj/structure/flora/ausbushes/lavendergrass,
 /turf/open/floor/grass,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "oz" = (
 /obj/item/reagent_containers/glass/bucket/wooden,
 /obj/item/natural/cloth,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "oB" = (
 /obj/effect/decal/cleanable/blood/old,
 /obj/item/natural/rock,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "oD" = (
 /obj/machinery/light/fueled/wallfire/candle/l,
 /turf/open/floor/churchmarble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "oM" = (
 /obj/structure/fluff/walldeco/psybanner,
 /turf/closed/wall/mineral/decostone/cand,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
+"oN" = (
+/mob/living/carbon/human/species/skeleton/npc/no_equipment{
+	real_name = "Strange Skeleton"
+	},
+/obj/item/clothing/head/peaceflower,
+/obj/effect/mapping_helpers/floor_clothing_equipper,
+/obj/item/clothing/shoes/boots/leather,
+/obj/item/clothing/shirt/dress/silkdress/colored/silkdressprimary,
+/obj/item/clothing/pants/trou/shadowpants,
+/turf/open/floor/cobblerock,
+/area/under/tomb/wilds)
 "oY" = (
 /obj/effect/decal/cleanable/blood/tracks,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "pl" = (
 /obj/structure/spider/stickyweb,
 /obj/structure/spider/stickyweb/solo,
 /turf/open/floor/ruinedwood/darker,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "pn" = (
 /obj/item/reagent_containers/food/snacks/rotten/meat,
 /turf/open/floor/naturalstone,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "pp" = (
 /obj/structure/fluff/railing/border{
 	dir = 10
 	},
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "pq" = (
 /obj/machinery/light/fueled/wallfire/candle/blue/r,
 /turf/open/floor/carpet,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "pr" = (
 /obj/effect/decal/cleanable/blood/tracks{
 	dir = 6
 	},
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "pu" = (
 /obj/machinery/light/fueled/wallfire/candle/l,
 /obj/structure/door/stone,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "pv" = (
 /obj/structure/trap/spike,
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb/indoors)
-"pw" = (
-/obj/item/statue/iron,
-/turf/open/floor/cobblerock,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/indoors)
 "pA" = (
 /obj/item/weapon/surgery/hammer,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "pE" = (
 /obj/structure/pressure_plate{
 	redstone_id = "trap1"
 	},
 /obj/effect/decal/cleanable/blood,
 /turf/open/floor/dirt,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "pG" = (
 /obj/structure/table/stone_small,
 /obj/item/natural/feather,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "pI" = (
 /obj/structure/flora/ausbushes/fullgrass,
 /obj/structure/flora/ausbushes/lavendergrass,
 /turf/open/floor/grass,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "pL" = (
 /obj/effect/spawner/map_spawner/loot/potion_poisons,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "pO" = (
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "pW" = (
 /obj/effect/mapping_helpers/secret_door_creator{
 	redstone_id = "W2"
 	},
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "pY" = (
 /obj/structure/table/wood/plain,
 /mob/living/carbon/human/species/skeleton/npc/peasant,
 /turf/open/floor/ruinedwood/spiral,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "qc" = (
 /obj/item/book/tales3,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "qf" = (
-/obj/effect/spawner/map_spawner/loot,
+/obj/effect/dungeon_loot_spawner/low,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "qj" = (
 /obj/effect/decal/cleanable/blood/gibs/body,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "qn" = (
 /obj/structure/spider/stickyweb,
 /obj/structure/spider/stickyweb{
 	dir = 1
 	},
 /turf/open/floor/ruinedwood/darker,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "qo" = (
 /mob/living/carbon/human/species/skeleton/npc/ambush,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "qp" = (
 /obj/structure/table/stone_small,
 /obj/item/reagent_containers/food/snacks/rotten/sausage,
 /turf/open/floor/tile/kitchen,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "qx" = (
 /obj/structure/flora/grass/bush/wall/tall,
 /turf/open/floor/grass,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "qz" = (
 /obj/structure/fluff/statue/tdummy,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "qC" = (
 /obj/structure/trap/fire,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "qD" = (
 /obj/effect/dungeon_directional_helper/south,
 /turf/open/floor/churchmarble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "qO" = (
 /obj/effect/decal/cleanable/blood,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "qP" = (
-/obj/structure/door/stone{
-	lockid = "Dungeon1"
-	},
+/obj/structure/door/stone,
 /obj/effect/mapping_helpers/access/locker,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "qR" = (
 /obj/structure/chair/wood/alt/chair_noble/purple{
 	dir = 4
 	},
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "qW" = (
 /obj/effect/decal/cleanable/blood/gibs/core,
 /turf/open/floor/naturalstone,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/cave)
 "qZ" = (
 /obj/machinery/light/fueled/wallfire/candle/blue,
 /turf/open/water/sewer,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "rc" = (
 /obj/machinery/light/fueled/wallfire/candle/l,
 /obj/structure/pressure_plate{
 	redstone_id = "trap1"
 	},
 /turf/open/floor/dirt,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "rm" = (
 /obj/machinery/light/fueled/wallfire/candle/r,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "rp" = (
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/cave)
 "rr" = (
 /obj/machinery/light/fueled/wallfire/candle/r,
 /turf/open/floor/churchmarble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "rw" = (
 /obj/structure/table/stone_small,
 /obj/item/weapon/knife/cleaver,
 /turf/open/floor/tile/kitchen,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "rA" = (
 /obj/structure/table/stone_small,
 /obj/effect/spawner/map_spawner/loot/potion_ingredient,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "rB" = (
 /obj/structure/fluff/walldeco/psybanner,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "rI" = (
 /obj/effect/decal/cleanable/blood/old,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "rN" = (
 /obj/structure/bookcase/random,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "rR" = (
 /obj/structure/bars/grille,
 /obj/structure/fluff/walldeco/vinez,
@@ -1285,19 +1270,19 @@
 /obj/structure/flora/grass/water/reeds,
 /obj/structure/kneestingers,
 /turf/open/water/bath,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "sg" = (
 /obj/item/weapon/surgery/cautery,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "sk" = (
 /obj/machinery/light/fueled/oven,
 /turf/open/floor/tile/kitchen,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "sm" = (
 /obj/machinery/light/fueled/wallfire/candle/l,
 /turf/open/floor/concrete,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "sn" = (
 /obj/structure/lever/hidden{
 	redstone_id = "L3"
@@ -1305,31 +1290,31 @@
 /turf/closed/wall/mineral/decostone/cand{
 	name = "suspicious stone wall"
 	},
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "so" = (
 /obj/structure/table/wood/plain,
 /turf/open/floor/ruinedwood/spiral,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "sp" = (
 /obj/structure/trap/spike,
 /obj/effect/decal/cleanable/blood,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "sr" = (
 /obj/structure/table/optable,
 /obj/structure/curtain,
 /obj/effect/spawner/map_spawner/loot/potion_poisons,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "ss" = (
 /mob/living/carbon/human/species/skeleton/npc/warrior/skilled,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "sv" = (
 /obj/machinery/light/fueled/wallfire/candle/l,
 /obj/structure/table/stone_small,
 /turf/open/floor/tile/kitchen,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "sB" = (
 /obj/structure/table/wood/fine,
 /obj/structure/spider/stickyweb,
@@ -1337,22 +1322,22 @@
 	dir = 8
 	},
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "sD" = (
 /obj/structure/flora/ausbushes/fullgrass,
 /obj/structure/flora/ausbushes/fullgrass,
 /turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "sG" = (
 /obj/structure/floordoor/gatehatch/outer{
 	redstone_id = "trap1"
 	},
-/turf/open/transparent/openspace,
-/area/rogue/under/tomb/indoors)
+/turf/open/openspace,
+/area/under/tomb/indoors)
 "sJ" = (
 /mob/living/carbon/human/species/skeleton/npc/peasant,
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "sO" = (
 /obj/item/candle/yellow/lit/infinite,
 /obj/item/candle/yellow/lit/infinite{
@@ -1360,94 +1345,93 @@
 	pixel_x = -9
 	},
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "sV" = (
 /obj/effect/decal/cleanable/food/pie_smudge,
 /obj/effect/decal/cleanable/blood,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "th" = (
 /obj/structure/fluff/walldeco/psybanner/red,
 /turf/closed/wall/mineral/decostone/cand,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "tk" = (
 /obj/structure/chair/wood/alt/chair_noble/red,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "tm" = (
 /obj/structure/fluff/railing/border{
 	dir = 10
 	},
 /turf/open/floor/cobble,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "to" = (
 /obj/machinery/light/fueled/wallfire/candle/l,
 /obj/structure/door/stone,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "tw" = (
 /obj/structure/flora/ausbushes/lavendergrass,
 /obj/structure/flora/ausbushes/sparsegrass,
 /obj/structure/flora/ausbushes/fullgrass,
 /turf/open/floor/grass,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "tz" = (
 /obj/structure/flora/ausbushes/fullgrass,
 /obj/structure/flora/ausbushes/sparsegrass,
 /turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "tB" = (
 /obj/machinery/light/fueled/wallfire/candle/l,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "tC" = (
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "tF" = (
 /obj/structure/fluff/walldeco/psybanner,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "tG" = (
 /obj/structure/fluff/walldeco/painting/crown,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "tJ" = (
 /obj/item/chair/chair_nobles/red,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "tM" = (
 /obj/structure/chair/wood/alt/chair_noble/purple,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "tT" = (
 /obj/structure/chair/wood{
 	dir = 4
 	},
 /turf/open/floor/ruinedwood/spiral,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "tU" = (
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "tX" = (
 /obj/structure/lever/wall{
 	redstone_id = "Gate320"
 	},
 /obj/structure/fluff/walldeco/vinez,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "ud" = (
 /obj/effect/decal/cleanable/blood,
 /obj/effect/decal/cleanable/blood/old,
 /obj/effect/decal/remains/saiga,
 /turf/open/floor/tile/kitchen,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "uf" = (
 /obj/effect/mapping_helpers/floor_clothing_equipper,
 /obj/item/clothing/gloves/plate/rust,
 /obj/item/clothing/shoes/boots/armor/light/rust,
 /obj/item/clothing/pants/platelegs/rust,
 /obj/item/clothing/neck/chaincoif,
-/obj/item/clothing/ring/gold/rontz,
 /obj/item/clothing/armor/cuirass/iron/rust,
 /mob/living/carbon/human/species/skeleton/npc/no_equipment{
 	base_speed = 15;
@@ -1460,20 +1444,20 @@
 /obj/item/weapon/shield/tower/buckleriron,
 /obj/item/clothing/neck/psycross/silver,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "ul" = (
 /obj/structure/chair/bench/couchablack/r,
 /turf/open/floor/carpet/purple,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "un" = (
 /obj/structure/flora/ausbushes/fullgrass,
 /obj/structure/flora/ausbushes/sparsegrass,
 /turf/open/floor/grass,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "up" = (
 /obj/effect/decal/cleanable/blood/puddle,
 /turf/open/floor/dirt,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "us" = (
 /obj/structure/chair/wood/alt/chair_noble,
 /obj/structure/spider/stickyweb,
@@ -1481,23 +1465,23 @@
 	dir = 8
 	},
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "ux" = (
 /obj/structure/door/stone,
 /obj/effect/decal/cleanable/blood,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "uy" = (
 /obj/structure/floordoor/gatehatch/inner{
 	redstone_id = "trap1"
 	},
-/turf/open/transparent/openspace,
-/area/rogue/under/tomb/indoors)
+/turf/open/openspace,
+/area/under/tomb/indoors)
 "uG" = (
 /obj/effect/decal/cleanable/blood,
 /obj/item/natural/rock,
 /turf/open/water/swamp/deep,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "uL" = (
 /obj/structure/lever/hidden{
 	redstone_id = "L1"
@@ -1505,106 +1489,101 @@
 /turf/closed/wall/mineral/decostone/cand{
 	name = "suspicious stone wall"
 	},
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "uM" = (
 /obj/structure/flora/ausbushes/sparsegrass,
 /obj/structure/flora/ausbushes/lavendergrass,
 /turf/open/floor/grass,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "uN" = (
 /obj/structure/window/stained/silver,
 /obj/structure/bars,
 /obj/structure/fluff/walldeco/vinez,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "uQ" = (
 /obj/structure/flora/grass,
 /obj/structure/flora/ausbushes/grassybush,
 /obj/structure/flora/ausbushes/sparsegrass,
 /turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "uW" = (
 /obj/structure/trap/spike,
 /obj/effect/decal/cleanable/blood/splatter,
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "vb" = (
 /obj/structure/flora/ausbushes/fullgrass,
 /obj/structure/flora/ausbushes/fullgrass,
 /obj/structure/flora/grass/bush,
 /turf/open/floor/grass,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "ve" = (
 /turf/open/floor/churchmarble,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "vh" = (
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "vi" = (
 /obj/structure/floordoor/gatehatch/inner{
 	redstone_id = "trap1"
 	},
 /mob/living/carbon/human/species/rousman/ambush,
-/turf/open/transparent/openspace,
-/area/rogue/under/tomb/indoors)
-"vk" = (
-/obj/structure/closet/crate/chest/gold,
-/obj/item/statue/gold,
-/turf/open/floor/church,
-/area/rogue/under/tomb/indoors/church)
+/turf/open/openspace,
+/area/under/tomb/indoors)
 "vl" = (
 /obj/structure/table/wood/plain,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "vm" = (
 /turf/open/floor/carpet,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "vp" = (
 /obj/structure/spider/stickyweb,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "vs" = (
 /obj/structure/flora/ausbushes/ppflowers,
 /turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "vt" = (
 /obj/structure/fermentation_keg,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "vA" = (
 /obj/effect/decal/cleanable/food/tomato_smudge,
 /obj/effect/decal/cleanable/blood,
 /turf/open/floor/tile/kitchen,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "vF" = (
 /obj/effect/decal/cleanable/blood/gibs/old,
 /turf/open/floor/naturalstone,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/cave)
 "vH" = (
 /obj/structure/table/wood/fancy/blue,
-/obj/item/reagent_containers/glass/carafe/gold/redwine,
+/obj/effect/dungeon_loot_spawner/low,
 /turf/open/floor/carpet/purple,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "vS" = (
 /obj/structure/flora/ausbushes/sparsegrass,
 /obj/structure/flora/ausbushes/ppflowers,
 /turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "vX" = (
 /obj/machinery/light/fueled/wallfire/candle,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "vY" = (
 /obj/item/candle/yellow/lit/infinite,
 /obj/item/candle/yellow/lit/infinite,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "we" = (
 /obj/effect/waterfall/acid{
 	pixel_y = 32
 	},
-/turf/open/transparent/openspace,
-/area/rogue/under/tomb/cave/lava)
+/turf/open/openspace,
+/area/under/tomb/cave/lava)
 "wg" = (
 /obj/structure/floordoor/gatehatch/outer{
 	redstone_id = "trap1"
@@ -1613,63 +1592,62 @@
 	redstone_id = "trap1"
 	},
 /mob/living/carbon/human/species/rousman/ambush,
-/turf/open/transparent/openspace,
-/area/rogue/under/tomb/indoors)
+/turf/open/openspace,
+/area/under/tomb/indoors)
 "wy" = (
 /obj/structure/chair/bench/couchablack,
-/obj/item/reagent_containers/glass/cup/golden,
 /turf/open/floor/carpet/purple,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "wz" = (
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/cave)
 "wA" = (
 /obj/structure/flora/ausbushes/fullgrass,
 /obj/structure/flora/ausbushes/fullgrass,
 /obj/structure/flora/grass,
 /obj/structure/flora/grass,
-/obj/structure/closet/dirthole/closed/loot,
-/obj/structure/gravemarker,
-/turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
+/obj/structure/closet/dirthole/closed,
+/obj/effect/mapping_helpers/structure/grave_spawner/t2/psydon,
+/turf/open/floor/dirt,
+/area/under/tomb/wilds)
 "wT" = (
 /obj/structure/spider/stickyweb,
 /obj/structure/spider/stickyweb{
 	dir = 8
 	},
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "xd" = (
 /obj/structure/fluff/railing/border,
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "xe" = (
 /obj/structure/rack/shelf/biggest,
-/obj/effect/spawner/map_spawner/loot,
+/obj/effect/dungeon_loot_spawner/low,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "xg" = (
 /obj/structure/fluff/walldeco/med,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "xp" = (
 /obj/structure/fluff/statue/knight/r,
 /turf/open/floor/churchmarble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "xs" = (
 /obj/structure/flora/tree/evil,
 /obj/structure/flora/grass,
 /turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "xy" = (
 /obj/item/natural/stone,
 /turf/open/floor/tile,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "xD" = (
 /obj/structure/rack/shelf/biggest,
 /obj/item/reagent_containers/glass/carafe/redwine,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "xG" = (
 /obj/item/candle/yellow/lit/infinite,
 /obj/item/candle/yellow/lit/infinite{
@@ -1677,28 +1655,28 @@
 	pixel_x = -7
 	},
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "xN" = (
 /obj/structure/chair/wood{
 	dir = 8
 	},
 /turf/open/floor/ruinedwood/spiral,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "xO" = (
 /obj/structure/flora/grass,
 /obj/structure/flora/ausbushes/sparsegrass,
 /obj/structure/flora/grass/bush/wall/tall,
 /turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "xU" = (
 /obj/structure/flora/grass,
 /obj/structure/flora/ausbushes/grassybush,
 /turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "xW" = (
 /obj/item/reagent_containers/glass/cup/glassware/shotglass,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "ye" = (
 /obj/structure/table/church{
 	dir = 1
@@ -1706,38 +1684,37 @@
 /obj/item/candle/yellow/lit/infinite{
 	pixel_y = 8
 	},
-/obj/item/statue/silver,
-/obj/item/gem/yellow,
+/obj/effect/dungeon_loot_spawner/medium,
 /turf/open/floor/churchbrick,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "yj" = (
 /obj/structure/flora/ausbushes/fullgrass,
 /turf/open/floor/grass,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "ym" = (
 /obj/structure/well/fountain,
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "ys" = (
 /obj/structure/flora/ausbushes/fullgrass,
 /obj/structure/flora/ausbushes/lavendergrass,
 /obj/structure/flora/grass,
 /obj/structure/flora/grass,
 /turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "yC" = (
 /turf/open/floor/carpet/purple,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "yF" = (
 /obj/structure/table/stone_small,
 /obj/item/pestle,
 /obj/item/reagent_containers/glass/mortar,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "yI" = (
 /obj/item/natural/rock,
 /turf/open/floor/dirt,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "yK" = (
 /obj/structure/lever/hidden{
 	redstone_id = "L6"
@@ -1745,12 +1722,12 @@
 /turf/closed/wall/mineral/decostone/cand{
 	name = "suspicious stone wall"
 	},
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "yO" = (
 /obj/machinery/light/fueled/wallfire/candle/r,
 /obj/effect/decal/cleanable/blood/old,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "yR" = (
 /obj/item/candle/yellow/lit/infinite{
 	pixel_y = 2
@@ -1760,44 +1737,44 @@
 	pixel_x = 8
 	},
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "yS" = (
 /mob/living/carbon/human/species/skeleton/npc/warrior,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "yW" = (
 /obj/structure/chair/bench/church,
 /turf/open/floor/churchbrick,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "yZ" = (
-/obj/item/statue/gold,
 /obj/effect/decal/cleanable/blood,
+/obj/effect/dungeon_loot_spawner/low,
 /turf/open/floor/naturalstone,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/cave)
 "za" = (
 /obj/structure/trap/spike,
 /obj/machinery/light/fueled/wallfire/candle/r,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "zi" = (
 /obj/structure/fermentation_keg/random/beer,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "zs" = (
 /obj/machinery/light/fueled/wallfire/candle/blue,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "zt" = (
 /obj/machinery/light/fueled/wallfire/candle/blue,
 /turf/open/floor/ruinedwood/darker,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "zB" = (
 /obj/structure/fluff/walldeco/vinez,
 /obj/effect/waterfall{
 	pixel_y = 32
 	},
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "zG" = (
 /obj/structure/lever/hidden{
 	redstone_id = "L11"
@@ -1805,25 +1782,25 @@
 /turf/closed/wall/mineral/decostone{
 	name = "suspicious stone wall"
 	},
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "zM" = (
 /obj/structure/closet/crate/crafted_closet/inn/south,
-/obj/item/statue/gold/loot,
+/obj/effect/dungeon_loot_spawner/medium,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "zR" = (
 /obj/structure/flora/ausbushes/sparsegrass,
 /turf/open/floor/grass,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "zU" = (
 /obj/effect/decal/cleanable/blood/gibs/up,
 /turf/open/water/swamp/deep,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Aa" = (
 /obj/structure/rack/shelf/biggest,
 /obj/item/grown/log/tree/stick,
 /turf/open/floor/woodturned/nosmooth,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Ac" = (
 /obj/structure/fluff/railing/border{
 	dir = 1
@@ -1835,585 +1812,557 @@
 	dir = 5
 	},
 /turf/open/floor/cobble,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "Ai" = (
 /obj/item/candle/yellow/lit/infinite{
 	pixel_y = -1;
 	pixel_x = 5
 	},
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "Aj" = (
 /obj/structure/rack/shelf/biggest,
 /obj/item/reagent_containers/glass/carafe/silver/redwine,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "Am" = (
 /obj/structure/window/stained/silver,
 /obj/structure/bars,
 /obj/structure/bars,
 /obj/structure/fluff/walldeco/vinez,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Ao" = (
 /obj/effect/mapping_helpers/secret_door_creator{
 	redstone_id = "L2"
 	},
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
-"Aq" = (
-/obj/structure/table/wood/fancy/blue,
-/obj/effect/spawner/map_spawner/loot/common,
-/turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Ar" = (
 /turf/open/floor/carpet,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "Aw" = (
 /obj/effect/decal/cleanable/blood,
 /obj/item/natural/rock,
 /turf/open/floor/dirt,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Ax" = (
 /obj/effect/decal/cleanable/blood,
 /obj/effect/decal/cleanable/blood/splatter,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "AE" = (
 /obj/structure/trap/fire,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "AF" = (
 /obj/effect/decal/cleanable/blood,
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/cave)
 "AG" = (
 /obj/machinery/light/fueled/wallfire/candle/blue/r,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "AU" = (
 /obj/structure/trap/wall_projectile,
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "AX" = (
 /obj/structure/window/stained/silver,
 /obj/structure/bars,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Bi" = (
 /obj/structure/bed/inn/double,
 /obj/item/bedsheet/fabric_double,
 /turf/open/floor/carpet,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Bq" = (
 /obj/item/chair/fancy,
 /turf/open/floor/ruinedwood/spiral,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Br" = (
 /obj/effect/decal/cleanable/food/pie_smudge,
 /turf/open/floor/tile/kitchen,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Bw" = (
 /obj/structure/pressure_plate{
 	redstone_id = "trap1"
 	},
 /obj/item/natural/stone,
 /turf/open/floor/dirt,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Bz" = (
 /obj/structure/rack/shelf/biggest,
 /obj/item/reagent_containers/glass/bottle/wine,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/church)
-"BA" = (
-/obj/effect/waterfall/acid{
-	pixel_y = 32
-	},
-/turf/open/lava/acid,
-/area/rogue/under/tomb/cave/lava)
+/area/under/tomb/indoors/church)
 "BD" = (
 /obj/structure/spider/stickyweb,
 /obj/structure/spider/stickyweb{
 	dir = 4
 	},
 /turf/open/floor/ruinedwood/darker,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "BH" = (
 /obj/structure/flora/ausbushes/fullgrass,
 /obj/structure/flora/ausbushes/ppflowers,
 /turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "BO" = (
 /obj/structure/roguerock,
 /obj/effect/decal/cleanable/blood/gibs/torso,
 /turf/open/floor/naturalstone,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/cave)
 "BP" = (
 /turf/open/floor/dirt,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/cave)
 "BR" = (
 /obj/machinery/light/fueled/campfire/longlived,
 /turf/open/floor/tile,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "BV" = (
 /obj/effect/mapping_helpers/secret_door_creator{
 	redstone_id = "L13"
 	},
 /obj/machinery/light/fueled/wallfire/candle/r,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "BW" = (
 /obj/effect/decal/cleanable/blood,
 /obj/item/reagent_containers/glass/cup/skull,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "BY" = (
 /obj/item/book/sword,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "BZ" = (
 /obj/structure/flora/grass,
 /obj/structure/fluff/psycross/crafted,
 /turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "Ce" = (
 /obj/structure/table/wood/reinf_long,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "Ch" = (
 /obj/structure/door/stone,
 /obj/effect/decal/cleanable/blood/splatter,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Co" = (
 /obj/structure/stairs/stone/d{
 	dir = 4
 	},
 /turf/open/floor/plasteel/maniac,
-/area/rogue/under/tomb)
-"Ct" = (
-/mob/living/carbon/human/species/skeleton/npc/no_equipment{
-	real_name = "Strange Skeleton"
-	},
-/obj/item/clothing/head/peaceflower,
-/obj/effect/mapping_helpers/floor_clothing_equipper,
-/obj/item/clothing/shoes/boots/leather,
-/obj/item/clothing/shirt/dress/silkdress/silkdressprimary,
-/obj/item/clothing/pants/trou/shadowpants,
-/obj/item/clothing/ring/gold/blortz,
-/obj/item/clothing/neck/psycross/g,
-/turf/open/floor/cobblerock,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb)
 "Cw" = (
 /obj/structure/trap/fire,
 /obj/effect/decal/cleanable/blood/splatter,
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "CD" = (
 /turf/open/floor/concrete,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "CF" = (
 /obj/structure/flora/ausbushes/sparsegrass,
 /obj/structure/flora/grass,
 /obj/structure/flora/grass/bush,
 /turf/open/floor/grass,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "CR" = (
 /obj/structure/fluff/wallclock,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "CT" = (
 /obj/structure/stairs/stone/d,
 /turf/open/floor/plasteel/maniac,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Da" = (
 /obj/structure/stairs/stone/d,
 /turf/open/floor/tile,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Dg" = (
 /obj/item/natural/rock,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Ds" = (
 /obj/item/natural/rock,
 /obj/item/natural/stone,
 /turf/open/floor/dirt,
-/area/rogue/under/tomb/indoors)
-"Dz" = (
-/obj/item/statue/silver,
-/turf/open/floor/naturalstone,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/indoors)
 "DA" = (
 /obj/structure/bed/inn/double,
 /obj/item/bedsheet/fabric_double,
 /turf/open/floor/carpet,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "DB" = (
 /obj/structure/flora/grass,
 /obj/structure/flora/grass,
 /obj/structure/flora/grass/bush,
 /turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "DF" = (
 /obj/structure/fluff/walldeco/painting/skull,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "DO" = (
 /obj/item/reagent_containers/glass/cup/skull,
 /turf/open/floor/churchbrick,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "DS" = (
 /obj/effect/decal/cleanable/blood/splatter,
 /obj/effect/decal/cleanable/blood/old,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "DT" = (
 /obj/structure/flora/ausbushes/fullgrass,
 /turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
-"DU" = (
-/obj/item/alch/bonemeal,
-/obj/item/statue/silver,
-/turf/open/floor/naturalstone,
-/area/rogue/under/tomb/cave/lava)
+/area/under/tomb/wilds)
 "DY" = (
 /obj/structure/floordoor/gatehatch/outer{
 	redstone_id = "trap1"
 	},
 /mob/living/carbon/human/species/rousman/ambush,
-/turf/open/transparent/openspace,
-/area/rogue/under/tomb/indoors)
+/turf/open/openspace,
+/area/under/tomb/indoors)
 "Ea" = (
 /obj/item/reagent_containers/food/snacks/badrecipe,
 /obj/effect/decal/cleanable/blood,
 /turf/open/floor/tile/kitchen,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Ec" = (
 /obj/effect/decal/cleanable/blood/gibs/up,
 /turf/open/floor/naturalstone,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/cave)
 "Eh" = (
-/obj/structure/closet/crate/chest/gold,
-/obj/item/gem/green,
-/obj/effect/spawner/map_spawner/loot/common,
+/obj/effect/dungeon_loot_spawner/low/chest,
 /turf/open/floor/carpet,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Ei" = (
 /obj/structure/flora/ausbushes/fullgrass,
 /obj/structure/flora/grass,
 /obj/structure/flora/grass,
 /obj/structure/flora/ausbushes/sparsegrass,
 /turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "Er" = (
 /obj/effect/decal/cleanable/blood/puddle,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Es" = (
 /obj/structure/flora/grass/water,
 /obj/structure/flora/grass/water/reeds,
 /turf/open/water/bath,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "Et" = (
 /turf/open/floor/naturalstone,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "Ew" = (
 /obj/effect/decal/cleanable/blood,
 /obj/effect/decal/cleanable/blood/splatter,
 /obj/effect/decal/cleanable/blood/old,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "EF" = (
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "EI" = (
 /obj/effect/decal/cleanable/blood/gibs/down,
 /obj/effect/decal/cleanable/blood/gibs,
 /obj/effect/decal/cleanable/blood,
 /obj/effect/decal/cleanable/blood/splatter,
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "EP" = (
 /obj/structure/flora/ausbushes/lavendergrass,
 /turf/open/floor/grass,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "EQ" = (
 /obj/structure/flora/ausbushes/reedbush,
 /turf/open/water/bath,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "ER" = (
 /obj/effect/decal/cleanable/blood/gibs/down,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "ES" = (
 /obj/effect/decal/cleanable/blood/gibs/body,
 /turf/open/floor/dirt,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "EW" = (
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "EY" = (
 /obj/structure/fluff/walldeco/vinez,
 /obj/structure/fluff/walldeco/vinez,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "EZ" = (
 /obj/structure/fluff/nest,
-/obj/effect/spawner/map_spawner/loot,
+/obj/effect/dungeon_loot_spawner/low,
 /turf/open/floor/dirt,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Fa" = (
 /turf/closed/mineral/bedrock,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "Ff" = (
 /obj/structure/trap/fire,
 /obj/effect/decal/cleanable/blood/puddle,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Fg" = (
 /obj/effect/decal/cleanable/food/mess,
 /turf/open/floor/tile,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Fl" = (
 /obj/structure/fluff/railing/border{
 	dir = 5
 	},
 /obj/machinery/light/fueled/wallfire/candle/blue/r,
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "Fp" = (
 /obj/structure/flora/grass/water,
 /obj/structure/kneestingers,
 /turf/open/water/bath,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "Fs" = (
 /obj/item/candle/yellow/lit/infinite{
 	pixel_y = -10
 	},
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "Fz" = (
 /obj/structure/flora/grass,
 /obj/structure/flora/ausbushes/sparsegrass,
 /obj/structure/flora/grass/pyroclasticflowers,
 /turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "FF" = (
 /obj/machinery/light/fueled/wallfire,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "FI" = (
 /obj/structure/fluff/nest,
 /turf/open/floor/tile,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "FR" = (
 /mob/living/carbon/human/species/skeleton/npc/peasant,
 /turf/open/floor/churchbrick,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "FT" = (
 /obj/structure/table/stone_small,
 /obj/structure/fluff/millstone,
 /turf/open/floor/tile/kitchen,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "FV" = (
 /obj/structure/chair/bench{
 	dir = 8
 	},
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "FW" = (
 /obj/structure/fluff/walldeco/painting/seraphina,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "Ga" = (
 /obj/structure/trap/wall_projectile{
 	dir = 8
 	},
 /obj/effect/decal/cleanable/blood,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Gb" = (
 /obj/item/natural/wood/plank,
 /turf/open/floor/woodturned/nosmooth,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Gc" = (
 /obj/structure/fluff/railing/border{
 	dir = 1
 	},
 /obj/machinery/light/fueled/firebowl/standing/blue,
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "Gf" = (
 /turf/open/floor/cobble,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "Gm" = (
 /obj/structure/trap/fire,
 /obj/effect/decal/cleanable/blood,
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Go" = (
 /obj/structure/rack/shelf/biggest,
 /obj/effect/spawner/map_spawner/loot/potion_ingredient/herb,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Gv" = (
 /obj/structure/fluff/walldeco/painting,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "Gx" = (
 /obj/machinery/light/fueled/wallfire/candle/l,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "Gy" = (
 /obj/structure/table/vtable,
-/obj/item/statue/gold,
 /turf/open/floor/churchbrick,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "GA" = (
 /mob/living/carbon/human/species/skeleton/npc/peasant,
 /turf/open/floor/ruinedwood/spiral,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "GB" = (
 /obj/item/reagent_containers/food/snacks/rotten/chickenleg,
 /turf/open/floor/tile/kitchen,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "GD" = (
 /obj/structure/fluff/railing/border{
 	dir = 1
 	},
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "GG" = (
 /obj/machinery/light/fueled/wallfire/candle/r,
 /turf/closed/mineral/bedrock,
-/area/rogue/under/tomb/cave/lava)
+/area/under/tomb/cave/lava)
 "GI" = (
 /obj/structure/fluff/nest,
-/obj/structure/intert_bonepile,
-/obj/item/statue/silver,
-/obj/item/reagent_containers/glass/carafe/silver,
+/obj/structure/inert_bonepile,
+/obj/effect/dungeon_loot_spawner/medium/chest,
 /turf/open/floor/naturalstone,
-/area/rogue/under/tomb/cave/lava)
+/area/under/tomb/cave/lava)
 "GN" = (
 /obj/structure/flora/grass/water/reeds,
 /turf/open/water/bath,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "GU" = (
 /mob/living/simple_animal/hostile/retaliate/troll/axe,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/cave)
 "GX" = (
 /obj/structure/closet/crate/crafted_closet/dark,
-/obj/effect/spawner/map_spawner/loot/armor,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "GY" = (
 /obj/machinery/light/fueled/wallfire/candle/l,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Ha" = (
 /obj/structure/trap/fire,
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "He" = (
 /obj/structure/chair/bench/church/r,
 /turf/open/floor/churchbrick,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "Hf" = (
 /obj/structure/fluff/walldeco/vinez,
 /obj/structure/fluff/walldeco/vinez,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "Hi" = (
 /turf/closed/wall/mineral/decostone/cand,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "Hj" = (
 /obj/item/natural/stone,
 /obj/effect/decal/cleanable/blood/puddle,
 /turf/open/floor/dirt,
-/area/rogue/under/tomb/indoors)
-"Ht" = (
-/obj/effect/decal/cleanable/food/mess,
-/obj/effect/spawner/map_spawner/loot,
-/turf/open/floor/tile,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Hu" = (
 /obj/structure/rack/shelf/biggest,
-/obj/effect/spawner/map_spawner/loot,
+/obj/effect/dungeon_loot_spawner/low,
 /turf/open/floor/woodturned/nosmooth,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Hv" = (
 /obj/effect/decal/cleanable/food/tomato_smudge,
 /turf/open/floor/tile/kitchen,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Hz" = (
 /turf/closed/mineral/bedrock,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "HF" = (
 /obj/effect/decal/cleanable/blood,
 /turf/open/floor/dirt,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/cave)
 "HJ" = (
 /obj/item/alch/bone,
-/obj/item/reagent_containers/glass/cup/silver,
 /turf/open/floor/naturalstone,
-/area/rogue/under/tomb/cave/lava)
+/area/under/tomb/cave/lava)
 "HK" = (
 /obj/item/natural/glass/shard,
 /turf/open/floor/churchbrick,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "HL" = (
 /obj/effect/decal/cleanable/blood/tracks,
 /turf/open/floor/ruinedwood/darker,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "HP" = (
-/obj/structure/closet/crate/chest/gold,
-/obj/effect/spawner/map_spawner/loot/common,
+/obj/effect/dungeon_loot_spawner/low/chest,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "HS" = (
 /obj/structure/fluff/railing/border{
 	dir = 5
 	},
 /turf/open/floor/cobble,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "HT" = (
 /obj/structure/chair/wood/alt/chair_noble/red{
 	dir = 1
 	},
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "HU" = (
 /obj/effect/decal/cleanable/blood/splatter,
 /turf/open/floor/naturalstone,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/cave)
 "HV" = (
-/obj/item/gem/red,
-/obj/structure/closet/crate/chest/gold,
-/obj/effect/spawner/map_spawner/loot,
+/obj/effect/dungeon_loot_spawner/low/chest,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "Ia" = (
 /obj/structure/window/stained/silver,
 /obj/structure/barricade/wooden,
 /obj/structure/barricade/wooden/crude,
 /turf/open/floor/churchmarble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Ic" = (
 /obj/effect/decal/cleanable/blood/gibs/torso,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/cave)
 "Id" = (
 /obj/machinery/light/fueled/wallfire/candle/l,
 /obj/structure/rack/shelf/biggest,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "Ig" = (
 /obj/structure/bars/passage{
 	redstone_id = "Gate320"
 	},
 /turf/open/floor/cobble,
-/area/rogue/under/tomb)
+/area/under/tomb)
+"Ih" = (
+/obj/effect/mapping_helpers/floor_clothing_equipper,
+/obj/item/clothing/neck/gorget/hoplite,
+/obj/item/weapon/polearm/woodstaff/quarterstaff/steel,
+/obj/item/clothing/shoes/shortboots,
+/obj/item/clothing/head/crown/circlet,
+/mob/living/carbon/human/species/skeleton/npc/no_equipment{
+	base_speed = 17;
+	base_strength = 14;
+	base_fortune = 14;
+	base_perception = 14;
+	base_intelligence = 15;
+	base_endurance = 12;
+	base_constitution = 12
+	},
+/obj/item/clothing/shirt/robe/colored/courtmage,
+/obj/item/clothing/neck/psycross/silver,
+/turf/open/floor/carpet/royalblack,
+/area/under/tomb/indoors)
 "Ii" = (
 /obj/structure/fluff/railing/border,
 /obj/structure/fluff/railing/border{
@@ -2423,40 +2372,40 @@
 	dir = 10
 	},
 /turf/open/floor/cobble,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "Iq" = (
 /obj/structure/trap/spike,
 /obj/effect/decal/cleanable/blood,
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Ir" = (
 /turf/open/floor/ruinedwood/darker,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Iv" = (
 /turf/open/water/swamp/deep,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Iw" = (
 /obj/structure/flora/ausbushes/sparsegrass,
 /obj/structure/flora/ausbushes/fullgrass,
 /obj/structure/flora/grass,
 /obj/structure/flora/grass/bush/wall/tall,
 /turf/open/floor/grass,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "IB" = (
 /obj/effect/decal/cleanable/blood/gibs/torso,
 /turf/open/floor/dirt,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "IE" = (
 /obj/machinery/light/fueled/wallfire/candle/r,
 /obj/structure/door/stone,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "IG" = (
 /obj/structure/lever/hidden{
 	redstone_id = "W2"
 	},
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "II" = (
 /obj/machinery/light/fueled/wallfire/candle/blue,
 /obj/structure/spider/stickyweb,
@@ -2464,26 +2413,26 @@
 	dir = 8
 	},
 /turf/open/floor/ruinedwood/darker,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "IK" = (
 /obj/structure/flora/grass,
 /obj/item/book/random_book/legends,
 /turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "IM" = (
 /obj/item/reagent_containers/food/snacks/rotten/bacon,
 /turf/open/floor/tile/kitchen,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "IN" = (
 /obj/structure/bed/inn,
 /obj/item/bedsheet/fabric,
 /obj/item/natural/cloth,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Jc" = (
 /obj/effect/dungeon_directional_helper/west,
 /turf/open/floor/churchmarble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Je" = (
 /obj/structure/lever/hidden{
 	redstone_id = "L4"
@@ -2491,70 +2440,64 @@
 /turf/closed/wall/mineral/decostone/cand{
 	name = "suspicious stone wall"
 	},
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Jh" = (
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Jj" = (
 /obj/structure/trap/wall_projectile,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Jq" = (
 /turf/open/floor/ruinedwood,
-/area/rogue/under/tomb/cave/lava)
+/area/under/tomb/cave/lava)
 "Js" = (
 /obj/structure/table/stone_small,
 /obj/item/reagent_containers/food/snacks/bread/raisin/poison,
 /turf/open/floor/tile/kitchen,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Ju" = (
 /obj/structure/window/stained/silver,
 /obj/structure/bars,
 /obj/structure/fluff/walldeco/vinez,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Jv" = (
 /mob/living/carbon/human/species/skeleton/npc/peasant,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Jx" = (
 /obj/item/candle/yellow/lit/infinite{
 	pixel_y = 10
 	},
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "JB" = (
 /obj/structure/door/stone,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "JG" = (
 /obj/effect/decal/cleanable/blood/gibs/body,
 /turf/open/floor/naturalstone,
-/area/rogue/under/tomb/cave)
-"JN" = (
-/obj/item/reagent_containers/glass/cup/silver,
-/obj/structure/closet/crate/chest/gold,
-/obj/effect/spawner/map_spawner/loot,
-/turf/open/floor/church,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/cave)
 "JO" = (
 /obj/structure/fermentation_keg/random/water,
 /turf/open/floor/tile/kitchen,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "JP" = (
 /obj/item/candle/yellow/lit/infinite{
 	pixel_y = 3
 	},
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "Ka" = (
 /obj/structure/rack/shelf/biggest,
 /obj/item/reagent_containers/glass/cup/glassware/shotglass,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "Kl" = (
 /turf/open/floor/woodturned/nosmooth,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Kn" = (
 /obj/structure/table/church/m,
 /obj/item/candle/yellow/lit/infinite{
@@ -2564,32 +2507,11 @@
 /obj/structure/fluff/walldeco/bigpainting/lake,
 /obj/item/book/psybibleplayerbook,
 /turf/open/floor/churchbrick,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "Ks" = (
 /obj/machinery/light/fueled/wallfire/candle/r,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors)
-"Kv" = (
-/obj/effect/mapping_helpers/floor_clothing_equipper,
-/obj/item/clothing/gloves/plate/rust,
-/obj/item/clothing/head/helmet/heavy/rust,
-/obj/item/clothing/shoes/boots/armor/light/rust,
-/obj/item/clothing/pants/platelegs/rust,
-/obj/item/weapon/polearm/spear/billhook,
-/obj/item/clothing/neck/chaincoif,
-/obj/item/clothing/armor/plate/rust,
-/obj/item/clothing/armor/chainmail,
-/obj/item/clothing/ring/gold/rontz,
-/obj/item/clothing/neck/psycross/g,
-/mob/living/carbon/human/species/skeleton/npc/no_equipment{
-	base_speed = 12;
-	base_strength = 15;
-	base_constitution = 14;
-	base_endurance = 14;
-	candodge = 0
-	},
-/turf/open/floor/churchbrick,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors)
 "Ky" = (
 /obj/structure/lever/hidden{
 	redstone_id = "L9"
@@ -2597,125 +2519,123 @@
 /turf/closed/wall/mineral/decostone/cand{
 	name = "suspicious stone wall"
 	},
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "KB" = (
 /obj/structure/trap/poison,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "KN" = (
 /obj/effect/mapping_helpers/secret_door_creator{
 	redstone_id = "L6"
 	},
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "KS" = (
 /obj/effect/decal/cleanable/blood/tracks,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "KZ" = (
 /mob/living/simple_animal/hostile/retaliate/mole,
 /turf/open/floor/naturalstone,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/cave)
 "La" = (
 /turf/closed/mineral/bedrock,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "Lh" = (
 /obj/effect/mapping_helpers/secret_door_creator{
 	redstone_id = "L3"
 	},
 /obj/machinery/light/fueled/wallfire/candle/blue,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Lk" = (
 /mob/living/carbon/human/species/rousman/ambush,
 /obj/effect/spawner/map_spawner/loot/common,
 /turf/open/floor/dirt,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Ll" = (
 /obj/structure/table/wood/plain,
 /obj/item/natural/stone,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "Lm" = (
 /obj/structure/fluff/railing/border{
 	dir = 9
 	},
 /turf/open/floor/cobble,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "Ln" = (
 /obj/item/natural/stone,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Lr" = (
 /obj/structure/bed/mediocre,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Ls" = (
 /obj/machinery/light/fueled/oven/south{
 	pixel_y = 0
 	},
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Lt" = (
 /obj/structure/fluff/railing/border,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "Lv" = (
 /obj/structure/table/vtable/v2,
-/obj/item/statue/gold,
-/obj/effect/spawner/map_spawner/loot,
 /turf/open/floor/churchbrick,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "Ly" = (
 /obj/item/natural/stone,
 /turf/open/floor/dirt,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "LB" = (
 /turf/open/floor/naturalstone,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/cave)
 "LC" = (
 /obj/effect/decal/cleanable/blood/gibs/limb,
 /obj/effect/decal/cleanable/blood,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "LD" = (
 /obj/effect/mapping_helpers/secret_door_creator{
 	redstone_id = "L12"
 	},
 /obj/machinery/light/fueled/wallfire/candle/blue,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "LL" = (
 /obj/structure/rack/shelf/biggest,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "LS" = (
 /obj/effect/decal/cleanable/blood/splatter,
 /obj/structure/fluff/walldeco/psybanner/red,
 /turf/closed/wall/mineral/decostone/cand,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "LT" = (
 /obj/structure/fluff/walldeco/feldshersign,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "LU" = (
 /obj/structure/fluff/nest,
 /turf/open/floor/dirt,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Mb" = (
 /obj/structure/table/wood/plain,
 /obj/item/reagent_containers/glass/cup/skull,
 /turf/open/floor/ruinedwood/spiral,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Me" = (
 /obj/effect/mapping_helpers/secret_door_creator{
 	redstone_id = "L8"
 	},
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Mi" = (
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Mt" = (
 /obj/structure/fluff/railing/border{
 	dir = 8
@@ -2727,264 +2647,257 @@
 	dir = 9
 	},
 /turf/open/floor/cobble,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "Mv" = (
 /obj/structure/chair/bench/church,
-/obj/effect/spawner/map_spawner/loot/common,
+/obj/effect/dungeon_loot_spawner/low,
 /turf/open/floor/churchbrick,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "Mx" = (
 /obj/item/candle/yellow/lit/infinite{
 	pixel_y = 6
 	},
-/obj/item/weapon/sword/decorated,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "MC" = (
 /obj/structure/door/stone,
 /turf/open/floor/dirt,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "MD" = (
 /obj/structure/spider/stickyweb,
 /turf/open/floor/ruinedwood/darker,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "ME" = (
 /obj/item/natural/rock,
 /obj/effect/decal/cleanable/blood/gibs/core,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "MI" = (
 /obj/item/candle/yellow/lit/infinite,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "ML" = (
 /obj/item/chair/chair_nobles/red,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "MO" = (
 /obj/structure/window/stained/silver,
 /obj/structure/bars,
 /obj/structure/fluff/walldeco/vinez,
 /turf/open/floor/churchmarble,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "MT" = (
 /obj/structure/flora/ausbushes/sparsegrass,
 /obj/structure/fluff/psycross/crafted,
 /turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "Ng" = (
 /obj/structure/chair/wood/alt/chair_noble/purple{
 	dir = 8
 	},
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "Nh" = (
 /obj/structure/trap/fire,
 /obj/effect/decal/cleanable/blood/puddle,
 /obj/effect/decal/cleanable/blood/splatter,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Nk" = (
 /obj/structure/flora/ausbushes/fullgrass,
 /obj/structure/flora/grass,
 /turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "No" = (
 /obj/structure/bars,
 /obj/structure/fluff/walldeco/vinez,
 /obj/structure/fluff/walldeco/vinez,
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "Np" = (
 /obj/structure/flora/ausbushes/fullgrass,
 /obj/structure/flora/ausbushes/fullgrass,
 /turf/open/floor/grass,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "Nr" = (
 /obj/structure/door/stone,
 /obj/structure/fluff/walldeco/feldshersign,
 /obj/structure/fluff/walldeco/vinez,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Nz" = (
 /obj/machinery/light/fueled/wallfire/candle/l,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "NK" = (
 /obj/structure/chair/bench/coucha,
 /turf/open/floor/carpet,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "NN" = (
 /obj/item/candle/yellow/lit/infinite{
 	pixel_y = 3;
 	pixel_x = 9
 	},
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "NQ" = (
 /obj/structure/table/stone_small,
 /obj/effect/decal/cleanable/blood,
 /turf/open/floor/tile/kitchen,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "NU" = (
 /obj/machinery/light/fueled/wallfire/candle/blue,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "NZ" = (
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "Oi" = (
 /obj/effect/decal/cleanable/blood/gibs,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Oq" = (
 /obj/structure/chair/wood/alt/chair_noble/purple{
 	dir = 8
 	},
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Ou" = (
 /obj/structure/table/wood/fancy/blue,
-/obj/effect/spawner/map_spawner/loot,
+/obj/effect/dungeon_loot_spawner/low,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Ov" = (
 /obj/item/natural/cloth,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Oz" = (
 /obj/structure/rack/shelf/biggest,
 /obj/item/reagent_containers/glass/bottle/wine/sourwine,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "OA" = (
 /obj/structure/fluff/railing/border{
 	dir = 8
 	},
 /obj/machinery/light/fueled/firebowl/standing/blue,
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "OB" = (
 /obj/structure/bars/grille,
 /obj/structure/fluff/walldeco/vinez,
 /obj/structure/flora/grass/water,
 /obj/structure/kneestingers,
 /turf/open/water/bath,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "OE" = (
 /obj/structure/bookcase/random/thesis,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "OI" = (
 /obj/item/natural/rock,
 /obj/effect/decal/cleanable/blood,
 /turf/open/floor/dirt,
-/area/rogue/under/tomb/indoors/royal)
-"OK" = (
-/obj/effect/spawner/map_spawner/loot/potion_vitals,
-/turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors/royal)
 "OP" = (
 /obj/structure/fluff/big_chain,
 /turf/open/floor/ruinedwood,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "OS" = (
 /obj/structure/fluff/statue/knight,
 /turf/open/floor/churchmarble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Ph" = (
 /obj/effect/landmark/chest_or_mimic,
 /turf/open/floor/carpet,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Po" = (
 /turf/open/water/bath,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "Pp" = (
 /obj/structure/fluff/walldeco/vinez,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Pw" = (
 /obj/effect/decal/cleanable/blood,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "PC" = (
 /obj/effect/decal/cleanable/blood/old,
 /obj/structure/roguerock,
 /turf/open/floor/naturalstone,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/cave)
 "PR" = (
 /turf/open/floor/tile,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "PU" = (
 /obj/structure/fluff/walldeco/med6,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "PW" = (
 /obj/structure/table/stone_small,
 /obj/effect/spawner/map_spawner/loot/potion_ingredient/herb,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Qi" = (
 /obj/structure/flora/grass/bush/wall/tall,
 /turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "Qk" = (
 /obj/structure/lever/hidden{
 	redstone_id = "W1"
 	},
 /obj/structure/fluff/walldeco/vinez,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Qn" = (
 /obj/structure/lever/hidden{
 	redstone_id = "L10"
 	},
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Qp" = (
 /obj/structure/door/stone,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Qr" = (
 /turf/closed/mineral/bedrock,
-/area/rogue/under/tomb/cave/lava)
+/area/under/tomb/cave/lava)
 "Qs" = (
 /obj/structure/rack/shelf/biggest,
 /obj/item/reagent_containers/glass/bottle/redwine,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "Qu" = (
 /obj/effect/decal/cleanable/blood,
 /turf/open/floor/tile/kitchen,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Qx" = (
-/obj/structure/door/stone{
-	lockid = "Dungeon1"
-	},
+/obj/structure/door/stone,
 /obj/effect/mapping_helpers/access/locker,
 /turf/open/floor/churchmarble,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "QD" = (
 /obj/structure/flora/ausbushes/fullgrass,
 /obj/structure/flora/grass,
 /turf/open/floor/grass,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "QE" = (
 /obj/structure/bars/passage{
 	redstone_id = "trollgate1"
 	},
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "QF" = (
 /obj/structure/table/wood/fancy,
 /obj/item/reagent_containers/glass/bottle,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "QO" = (
 /obj/effect/decal/cleanable/food/tomato_smudge,
 /obj/item/natural/stone,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "Rb" = (
 /obj/structure/lever/hidden{
 	redstone_id = "L7"
@@ -2992,47 +2905,45 @@
 /turf/closed/wall/mineral/decostone{
 	name = "suspicious stone wall"
 	},
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Re" = (
 /obj/machinery/light/fueled/wallfire/candle/l,
 /turf/open/floor/ruinedwood/spiral,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Rf" = (
 /obj/structure/fluff/railing/border{
 	dir = 8
 	},
 /turf/open/floor/cobble,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "Rm" = (
 /obj/structure/roguetent/preopen,
 /turf/open/floor/tile,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Rn" = (
 /obj/structure/table/stone_small,
-/obj/item/reagent_containers/food/snacks/pie/cooked/poison,
+/obj/item/reagent_containers/food/snacks/pie/cooked/berry/poison,
 /turf/open/floor/tile/kitchen,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Rr" = (
 /obj/effect/decal/cleanable/blood,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/cave)
 "RA" = (
 /mob/living/carbon/human/species/skeleton/npc/warrior/skilled,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "RC" = (
 /obj/machinery/light/fueled/wallfire/candle/blue/r,
 /obj/structure/bed/inn,
 /obj/item/bedsheet/fabric,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "RE" = (
-/obj/structure/door/stone{
-	lockid = "Dungeon1"
-	},
+/obj/structure/door/stone,
 /obj/effect/mapping_helpers/access/locker,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "RH" = (
 /obj/structure/lever/hidden{
 	redstone_id = "L12"
@@ -3040,19 +2951,18 @@
 /turf/closed/wall/mineral/decostone{
 	name = "suspicious stone wall"
 	},
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "RK" = (
 /obj/structure/flora/grass,
 /obj/structure/flora/grass/bush,
 /turf/open/floor/grass,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "RM" = (
 /obj/effect/mapping_helpers/floor_clothing_equipper,
 /obj/item/clothing/gloves/plate/rust,
 /obj/item/clothing/shoes/boots/armor/light/rust,
 /obj/item/clothing/pants/platelegs/rust,
 /obj/item/clothing/neck/chaincoif,
-/obj/item/clothing/ring/gold/rontz,
 /obj/item/clothing/armor/cuirass/iron/rust,
 /mob/living/carbon/human/species/skeleton/npc/no_equipment{
 	base_strength = 15;
@@ -3063,101 +2973,95 @@
 	},
 /obj/item/weapon/sword/rapier,
 /obj/item/weapon/shield/tower/buckleriron,
-/obj/item/clothing/neck/psycross/silver,
 /turf/open/floor/churchbrick,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "RO" = (
 /obj/structure/table/wood/fancy,
 /obj/effect/spawner/map_spawner/loot/food,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "RP" = (
 /obj/structure/flora/grass,
 /obj/structure/flora/ausbushes/sparsegrass,
-/obj/structure/closet/dirthole/closed/loot,
-/obj/structure/gravemarker,
-/turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
+/obj/structure/closet/dirthole/closed,
+/obj/effect/mapping_helpers/structure/grave_spawner/t2/psydon,
+/turf/open/floor/dirt,
+/area/under/tomb/wilds)
 "RQ" = (
 /obj/structure/bars,
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "RY" = (
 /mob/living/carbon/human/species/rousman/ambush,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Sb" = (
 /obj/structure/stairs/stone/d{
 	dir = 1
 	},
 /turf/open/floor/plasteel/maniac,
-/area/rogue/under/tomb/indoors)
-"Sc" = (
-/obj/effect/spawner/map_spawner/loot/weapon,
-/turf/open/floor/carpet,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Sd" = (
 /obj/structure/fermentation_keg/random/beer,
 /turf/open/floor/tile/kitchen,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Sh" = (
 /obj/structure/table/church,
 /obj/item/candle/yellow/lit/infinite{
 	pixel_y = 9
 	},
-/obj/effect/spawner/map_spawner/loot/rare,
-/obj/item/gem/green,
+/obj/effect/dungeon_loot_spawner/high,
 /turf/open/floor/churchbrick,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "Sn" = (
 /obj/effect/decal/cleanable/blood/gibs/down,
 /obj/effect/decal/cleanable/blood/gibs,
 /obj/effect/decal/cleanable/blood,
 /obj/effect/spawner/map_spawner/loot,
 /turf/open/water/swamp/deep,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "So" = (
 /obj/machinery/light/fueled/wallfire/candle/l,
 /obj/structure/bookcase,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Sr" = (
 /obj/structure/fluff/nest,
 /obj/item/natural/stone,
 /obj/item/natural/stone,
 /turf/open/floor/dirt,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "St" = (
 /obj/effect/mapping_helpers/secret_door_creator{
 	redstone_id = "L9"
 	},
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Su" = (
 /obj/structure/closet/crate/coffin,
 /obj/structure/fluff/wallclock,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Sv" = (
 /obj/structure/fluff/walldeco/painting/crown,
 /turf/closed/wall/mineral/decostone/cand,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "SF" = (
 /obj/structure/fluff/statue/knightalt/r,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "SH" = (
 /mob/living/simple_animal/hostile/retaliate/troll/axe,
 /turf/open/floor/naturalstone,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/cave)
 "SJ" = (
 /obj/effect/decal/cleanable/blood/puddle,
 /turf/closed/wall/mineral/decostone/cand,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "SK" = (
-/obj/item/reagent_containers/glass/cup/golden,
-/turf/open/floor/carpet/purple,
-/area/rogue/under/tomb/indoors)
+/obj/effect/dungeon_loot_spawner/medium/chest,
+/turf/open/floor/cobblerock,
+/area/under/tomb/cave)
 "SP" = (
 /obj/effect/mapping_helpers/floor_clothing_equipper,
 /obj/item/clothing/gloves/plate/rust,
@@ -3165,7 +3069,6 @@
 /obj/item/clothing/shoes/boots/armor/light/rust,
 /obj/item/clothing/pants/platelegs/rust,
 /obj/item/clothing/neck/chaincoif,
-/obj/item/clothing/ring/gold/rontz,
 /obj/item/clothing/armor/cuirass/iron/rust,
 /obj/item/weapon/sword/long/greatsword/flamberge,
 /mob/living/carbon/human/species/skeleton/npc/no_equipment{
@@ -3177,132 +3080,125 @@
 	},
 /obj/item/clothing/neck/psycross/silver,
 /turf/open/floor/churchbrick,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "ST" = (
 /obj/structure/flora/ausbushes/fullgrass,
 /obj/structure/flora/grass/bush,
 /turf/open/floor/grass,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "Td" = (
 /obj/structure/trap/fire,
 /obj/effect/decal/cleanable/blood/gibs/old,
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Th" = (
 /obj/structure/fluff/railing/border{
 	dir = 5
 	},
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Tj" = (
 /obj/structure/flora/grass,
 /obj/structure/flora/grass,
 /obj/structure/flora/ausbushes/sparsegrass,
 /turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "Tn" = (
 /obj/structure/fluff/walldeco/psybanner,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "To" = (
 /obj/effect/decal/cleanable/blood/splatter,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Ts" = (
 /obj/structure/chair/bench,
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb/wilds)
-"Ty" = (
-/obj/effect/spawner/map_spawner/loot,
-/turf/open/floor/ruinedwood,
-/area/rogue/under/tomb)
+/area/under/tomb/wilds)
 "TA" = (
 /obj/item/reagent_containers/glass/cup/skull,
 /turf/open/floor/ruinedwood/spiral,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "TD" = (
 /mob/living/carbon/human/species/skeleton/npc/peasant,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "TF" = (
 /obj/machinery/light/fueled/wallfire/candle,
 /turf/open/floor/churchmarble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "TS" = (
 /obj/structure/bed/inn,
 /obj/item/bedsheet/fabric,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "TV" = (
 /obj/structure/flora/ausbushes/fullgrass,
 /obj/structure/flora/grass,
 /obj/structure/flora/ausbushes/sparsegrass,
 /obj/structure/flora/grass/pyroclasticflowers,
 /turf/open/floor/grass,
-/area/rogue/under/tomb/wilds)
+/area/under/tomb/wilds)
 "Ux" = (
 /obj/structure/well/fountain,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "Uy" = (
 /obj/effect/mapping_helpers/secret_door_creator{
 	redstone_id = "W1"
 	},
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "UB" = (
 /obj/machinery/light/fueled/wallfire/candle/l,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "UD" = (
 /obj/structure/flora/grass/water,
 /turf/open/water/bath,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "UE" = (
 /obj/structure/rack/shelf/biggest,
 /obj/item/reagent_containers/glass/bucket/wooden,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "UF" = (
 /obj/effect/decal/cleanable/blood/old,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "UI" = (
 /obj/structure/trap/wall_projectile{
 	dir = 8
 	},
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "UL" = (
-/obj/structure/door/stone{
-	lockid = "Dungeon1"
-	},
+/obj/structure/door/stone,
 /obj/effect/mapping_helpers/access/locker,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "UN" = (
 /obj/structure/closet/dirthole,
-/obj/effect/spawner/map_spawner/loot/common,
 /obj/effect/decal/cleanable/blood/gibs/down,
+/obj/effect/dungeon_loot_spawner/medium,
 /turf/open/floor/dirt,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "UQ" = (
 /obj/structure/fluff/statue/psy,
 /turf/open/water/bath,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "UR" = (
 /obj/structure/flora/ausbushes/fullgrass,
 /obj/structure/flora/grass,
 /obj/structure/flora/grass/bush,
 /turf/open/floor/grass,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "UU" = (
 /obj/effect/mapping_helpers/floor_clothing_equipper,
 /obj/item/clothing/gloves/plate/rust,
 /obj/item/clothing/shoes/boots/armor/light/rust,
 /obj/item/clothing/pants/platelegs/rust,
 /obj/item/clothing/neck/chaincoif,
-/obj/item/clothing/ring/gold/rontz,
 /obj/item/clothing/armor/cuirass/iron/rust,
 /mob/living/carbon/human/species/skeleton/npc/no_equipment{
 	base_speed = 15;
@@ -3314,58 +3210,58 @@
 /obj/item/weapon/sword/rapier,
 /obj/item/clothing/neck/psycross/silver,
 /turf/open/floor/carpet,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "UV" = (
 /obj/machinery/light/fueled/wallfire/candle/l,
 /obj/item/natural/rock,
 /turf/open/floor/dirt,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Vc" = (
 /obj/item/chair/chair_nobles,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Vg" = (
 /obj/structure/stairs/stone/d{
 	dir = 4
 	},
 /turf/open/floor/plasteel/maniac,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Vl" = (
 /obj/structure/rack/shelf/biggest,
 /obj/item/weapon/mace/woodclub/train_sword,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Vn" = (
 /obj/effect/decal/remains/bigrat,
 /turf/open/floor/concrete,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Vo" = (
 /obj/effect/decal/cleanable/blood/gibs/up,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "Vr" = (
 /obj/structure/flora/ausbushes/sparsegrass,
 /obj/structure/flora/grass/bush/wall/tall,
 /turf/open/floor/grass,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "Vs" = (
 /turf/open/water/swamp,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/cave)
 "Vz" = (
 /obj/structure/table/stone_small,
 /obj/item/reagent_containers/food/snacks/badrecipe,
 /turf/open/floor/tile/kitchen,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "VD" = (
 /obj/structure/fluff/nest,
 /mob/living/carbon/human/species/rousman/ambush,
 /obj/effect/decal/cleanable/food/pie_smudge,
 /turf/open/floor/tile,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "VF" = (
 /obj/effect/decal/cleanable/blood/gibs,
 /turf/open/water/swamp/deep,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "VG" = (
 /obj/item/candle/yellow/lit/infinite{
 	pixel_y = 6
@@ -3375,47 +3271,43 @@
 	pixel_x = -9
 	},
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/church)
-"VI" = (
-/obj/effect/spawner/map_spawner/loot/medium,
-/turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors/church)
 "VJ" = (
 /obj/structure/window/stained/silver,
 /obj/structure/fluff/walldeco/vinez,
 /turf/open/floor/churchmarble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "VK" = (
 /obj/structure/table/optable,
 /obj/structure/curtain,
 /obj/item/weapon/surgery/hemostat,
 /obj/item/natural/cloth,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "VN" = (
 /obj/structure/chair/bench{
 	dir = 8
 	},
 /turf/open/floor/cobble,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "VS" = (
 /obj/structure/table/stone_small,
 /obj/item/paper,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "VV" = (
 /obj/structure/table/stone_small,
 /obj/item/reagent_containers/food/snacks/rotten/bacon,
 /turf/open/floor/tile/kitchen,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Wd" = (
 /obj/structure/bookcase,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Wo" = (
 /obj/effect/decal/cleanable/blood,
 /turf/open/floor/naturalstone,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/cave)
 "Wp" = (
 /obj/effect/mapping_helpers/floor_clothing_equipper,
 /obj/item/clothing/gloves/plate/rust,
@@ -3427,7 +3319,6 @@
 /obj/item/clothing/armor/chainmail,
 /obj/item/weapon/shield/tower/metal,
 /obj/item/weapon/mace/steel,
-/obj/item/clothing/ring/silver/toper,
 /mob/living/carbon/human/species/skeleton/npc/no_equipment{
 	base_speed = 15;
 	base_constitution = 18;
@@ -3437,52 +3328,56 @@
 	},
 /obj/item/clothing/neck/psycross/silver,
 /turf/open/floor/churchbrick,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "Ws" = (
 /obj/effect/mapping_helpers/secret_door_creator{
 	redstone_id = "W4"
 	},
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Wt" = (
 /obj/structure/window/stained/silver,
 /turf/open/floor/churchmarble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Ww" = (
 /obj/structure/fluff/railing/border{
 	dir = 9
 	},
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
+"WF" = (
+/obj/item/fertilizer/bone_meal,
+/turf/open/floor/naturalstone,
+/area/under/tomb/cave/lava)
 "WG" = (
-/obj/effect/spawner/map_spawner/loot/common,
+/obj/effect/dungeon_loot_spawner/low,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "WP" = (
 /obj/structure/lever/hidden{
 	redstone_id = "W4"
 	},
 /obj/structure/mirror,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "WU" = (
 /turf/closed/wall/mineral/decostone/cand,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "WW" = (
 /obj/item/reagent_containers/food/snacks/rotten/meat,
 /turf/open/floor/ruinedwood,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "WZ" = (
 /obj/structure/fluff/psycross/crafted,
 /turf/open/floor/churchbrick,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "Xf" = (
 /turf/open/floor/carpet/royalblack,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Xi" = (
 /obj/structure/fluff/walldeco/vinez,
 /turf/open/floor/ruinedwood/darker,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Xj" = (
 /obj/effect/mapping_helpers/floor_clothing_equipper,
 /obj/item/clothing/gloves/plate/rust,
@@ -3490,7 +3385,6 @@
 /obj/item/clothing/shoes/boots/armor/light/rust,
 /obj/item/clothing/pants/platelegs/rust,
 /obj/item/clothing/neck/chaincoif,
-/obj/item/clothing/ring/gold/rontz,
 /obj/item/clothing/armor/cuirass/iron/rust,
 /obj/item/weapon/polearm/halberd,
 /mob/living/carbon/human/species/skeleton/npc/no_equipment{
@@ -3502,190 +3396,180 @@
 	},
 /obj/item/clothing/neck/psycross/silver,
 /turf/open/floor/churchbrick,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "Xk" = (
 /obj/structure/closet/crate/drawer/random,
-/obj/effect/spawner/map_spawner/loot/medium,
+/obj/effect/dungeon_loot_spawner/medium,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "Xm" = (
-/obj/effect/spawner/map_spawner/loot,
+/obj/effect/dungeon_loot_spawner/low,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/cave)
 "Xy" = (
 /obj/structure/trap/spike,
 /turf/open/floor/cobble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Xz" = (
-/turf/open/transparent/openspace,
-/area/rogue/under/tomb/cave/lava)
+/turf/open/openspace,
+/area/under/tomb/cave/lava)
 "XA" = (
 /turf/closed/wall/mineral/tent,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "XE" = (
 /obj/machinery/light/fueled/wallfire/candle/l,
 /obj/structure/table/stone_small,
 /obj/item/reagent_containers/food/snacks/rotten/mince,
 /turf/open/floor/tile/kitchen,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "XJ" = (
 /obj/effect/decal/cleanable/food/tomato_smudge,
 /obj/effect/decal/cleanable/blood,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "XK" = (
 /obj/structure/fluff/railing/border{
 	dir = 10
 	},
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "XO" = (
 /obj/effect/decal/cleanable/blood/gibs/limb,
 /turf/open/water/swamp/deep,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "XS" = (
 /obj/structure/bookcase/random,
 /obj/structure/spider/stickyweb/solo,
 /obj/structure/spider/stickyweb,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "XX" = (
 /obj/machinery/light/fueled/wallfire/candle/r,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors/royal)
-"Yd" = (
-/obj/item/reagent_containers/glass/cup/golden,
-/obj/structure/closet/crate/chest/gold,
-/obj/effect/spawner/map_spawner/loot,
-/turf/open/floor/church,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/royal)
 "Yg" = (
 /mob/living/carbon/human/species/rousman/ambush,
 /turf/open/floor/dirt,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Yi" = (
 /obj/structure/rack/shelf/biggest,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Yj" = (
 /obj/structure/fluff/psycross/crafted,
+/obj/effect/dungeon_loot_spawner/low,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "Yp" = (
 /obj/structure/flora/ausbushes/fullgrass,
 /obj/structure/flora/ausbushes/fullgrass,
 /obj/structure/flora/grass/bush/wall/tall,
 /turf/open/floor/grass,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "Yx" = (
 /obj/structure/fluff/walldeco/med3,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Yy" = (
 /obj/structure/table/stone_small,
 /obj/item/weapon/surgery/retractor,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Yz" = (
 /obj/structure/fluff/statue/knightalt,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "YB" = (
 /obj/machinery/light/fueled/wallfire/candle/l,
 /turf/open/floor/dirt,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "YD" = (
 /obj/effect/mapping_helpers/secret_door_creator{
 	redstone_id = "W3"
 	},
 /obj/structure/fluff/walldeco/psybanner,
 /turf/closed/wall/mineral/decostone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "YE" = (
 /obj/machinery/light/fueled/wallfire/candle/l,
 /obj/structure/spider/stickyweb{
 	dir = 4
 	},
 /turf/open/floor/ruinedwood/darker,
-/area/rogue/under/tomb/indoors)
-"YH" = (
-/obj/structure/table/stone_small,
-/obj/effect/spawner/map_spawner/loot/food,
-/turf/open/floor/tile/kitchen,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "YI" = (
 /obj/effect/dungeon_directional_helper/north,
 /turf/open/floor/churchmarble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "YM" = (
 /obj/item/chair/chair_nobles/red,
 /obj/effect/decal/cleanable/blood/gibs,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "YN" = (
 /obj/effect/spawner/map_spawner/loot/potion_ingredient/herb,
 /turf/open/floor/hexstone,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "YR" = (
 /obj/machinery/light/fueled/wallfire/candle/l,
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "Zc" = (
 /obj/structure/fluff/railing/border{
 	dir = 6
 	},
 /turf/open/floor/cobble,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "Zd" = (
 /obj/structure/table/wood/nice/decorated_alt,
-/obj/effect/spawner/map_spawner/loot,
+/obj/effect/dungeon_loot_spawner/low,
 /turf/open/floor/church,
-/area/rogue/under/tomb/indoors/royal)
+/area/under/tomb/indoors/royal)
 "Zg" = (
 /obj/structure/spider/stickyweb,
 /obj/structure/spider/stickyweb{
 	dir = 4
 	},
 /turf/open/floor/tile/masonic/spiral,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Zh" = (
 /obj/effect/decal/cleanable/food/pie_smudge,
 /turf/open/floor/tile,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Zj" = (
 /obj/structure/fluff/walldeco/chains,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Zn" = (
 /obj/effect/decal/cleanable/blood/splatter,
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/cave)
 "Zq" = (
 /turf/open/floor/churchmarble,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "Zv" = (
 /obj/effect/decal/cleanable/food/salt,
 /obj/effect/decal/cleanable/blood,
 /turf/open/floor/tile/kitchen,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "ZJ" = (
 /obj/structure/chair/bench/church/mid,
 /turf/open/floor/churchbrick,
-/area/rogue/under/tomb/indoors/church)
+/area/under/tomb/indoors/church)
 "ZM" = (
 /obj/structure/fluff/railing/border{
 	dir = 8
 	},
 /turf/open/floor/cobblerock,
-/area/rogue/under/tomb)
+/area/under/tomb)
 "ZO" = (
 /obj/effect/decal/cleanable/blood,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/indoors)
+/area/under/tomb/indoors)
 "ZQ" = (
 /obj/structure/roguerock,
 /turf/open/floor/blocks,
-/area/rogue/under/tomb/cave)
+/area/under/tomb/cave)
 
 (1,1,1) = {"
 hr
@@ -3766,10 +3650,10 @@ Qr
 Qr
 Qr
 Qr
-hW
+aa
 Qr
 Qr
-hW
+aa
 Qr
 Qr
 Qr
@@ -3813,16 +3697,16 @@ Qr
 Qr
 Qr
 Qr
-hW
-hW
-hW
-hW
-hW
-hW
-hW
-hW
-hW
-hW
+aa
+aa
+aa
+aa
+aa
+aa
+aa
+aa
+aa
+aa
 Qr
 Qr
 Qr
@@ -3858,21 +3742,21 @@ WU
 hr
 Qr
 Qr
-hW
-hW
-hW
-hW
-hW
-hW
+aa
+aa
+aa
+aa
+aa
+aa
 Qr
 Qr
-hW
-hW
-hW
-hW
-hW
-hW
-hW
+aa
+aa
+aa
+aa
+aa
+aa
+aa
 Qr
 "}
 (5,1,1) = {"
@@ -3905,20 +3789,20 @@ CT
 hr
 Qr
 Qr
-hW
-hW
-hW
-hW
-BA
+aa
+aa
+aa
+aa
+ab
 Qr
 Qr
-hW
-hW
-hW
-BA
-hW
-hW
-hW
+aa
+aa
+aa
+ab
+aa
+aa
+aa
 Qr
 Qr
 "}
@@ -3951,21 +3835,21 @@ Zq
 CT
 hr
 Qr
-hW
-hW
-hW
-hW
-hW
-hW
-hW
-hW
-hW
-hW
-hW
-hW
+aa
+aa
+aa
+aa
+aa
+aa
+aa
+aa
+aa
+aa
+aa
+aa
 Qr
-hW
-hW
+aa
+aa
 Qr
 Qr
 "}
@@ -4003,16 +3887,16 @@ aF
 aF
 aF
 hr
-hW
-hW
-hW
-hW
-hW
-hW
-hW
-hW
-hW
-hW
+aa
+aa
+aa
+aa
+aa
+aa
+aa
+aa
+aa
+aa
 Qr
 Qr
 "}
@@ -4048,17 +3932,17 @@ gR
 Wd
 cE
 tM
-Aq
+Ou
 jk
-hW
-hW
-hW
-hW
+aa
+aa
+aa
+aa
 Qr
-hW
-hW
-hW
-hW
+aa
+aa
+aa
+aa
 Qr
 Qr
 Qr
@@ -4097,15 +3981,15 @@ cE
 cE
 Oq
 aF
-hW
-hW
-hW
+aa
+aa
+aa
 Qr
 Qr
-hW
-hW
-hW
-hW
+aa
+aa
+aa
+aa
 Qr
 Qr
 Qr
@@ -4144,15 +4028,15 @@ cE
 ss
 cE
 aF
-hW
-hW
-hW
+aa
+aa
+aa
 Qr
 Qr
 Qr
-hW
-hW
-hW
+aa
+aa
+aa
 Qr
 Qr
 Qr
@@ -4191,16 +4075,16 @@ Wd
 cE
 cE
 hr
-hW
-hW
-hW
-hW
-hW
-hW
-hW
-hW
-hW
-hW
+aa
+aa
+aa
+aa
+aa
+aa
+aa
+aa
+aa
+aa
 Qr
 Qr
 "}
@@ -4212,7 +4096,7 @@ eo
 ba
 ba
 XE
-YH
+eI
 og
 ba
 hr
@@ -4238,16 +4122,16 @@ Wd
 cE
 qR
 jk
-hW
-hW
-hW
-hW
-hW
-hW
-hW
-hW
-hW
-hW
+aa
+aa
+aa
+aa
+aa
+aa
+aa
+aa
+aa
+aa
 Qr
 Qr
 "}
@@ -4278,22 +4162,22 @@ MC
 hr
 WU
 Wd
-gW
+Ih
 Xf
 Xf
 rN
-bx
+cE
 Ou
 aF
-hW
-hW
-hW
-BA
-hW
-hW
-hW
-hW
-hW
+aa
+aa
+aa
+ab
+aa
+aa
+aa
+aa
+aa
 Qr
 Qr
 Qr
@@ -4332,15 +4216,15 @@ Wd
 cE
 Oq
 aF
-hW
+aa
 Qr
-hW
-hW
-hW
-hW
-hW
-hW
-hW
+aa
+aa
+aa
+aa
+aa
+aa
+aa
 Qr
 Qr
 Qr
@@ -4350,7 +4234,7 @@ GY
 Mi
 Mi
 GY
-YH
+eI
 jm
 FT
 VV
@@ -4362,7 +4246,7 @@ WU
 Yg
 Ly
 Jh
-VI
+Jh
 WU
 Ir
 hr
@@ -4379,12 +4263,12 @@ cE
 yS
 cE
 hr
-hW
-hW
-hW
-hW
+aa
+aa
+aa
+aa
 Qr
-hW
+aa
 Qr
 Qr
 Qr
@@ -4426,8 +4310,8 @@ rN
 rN
 Wd
 WU
-hW
-hW
+aa
+aa
 Qr
 Qr
 Qr
@@ -4473,7 +4357,7 @@ hr
 hr
 WU
 GY
-hW
+aa
 Qr
 Qr
 Qr
@@ -4494,8 +4378,8 @@ hr
 bX
 JO
 Sd
-YH
-YH
+eI
+eI
 Rn
 GY
 Ir
@@ -4617,7 +4501,7 @@ Gx
 GX
 am
 am
-ix
+am
 am
 hr
 dJ
@@ -5295,7 +5179,7 @@ Vs
 wz
 AF
 rp
-my
+Wo
 AF
 Vs
 Vs
@@ -5387,7 +5271,7 @@ jo
 Rr
 BO
 LB
-nA
+LB
 HU
 Xm
 LB
@@ -5478,12 +5362,12 @@ jo
 jo
 wz
 rp
-Dz
+LB
 rp
 wz
 SH
 Vs
-wz
+SK
 rp
 Rr
 LB
@@ -5527,14 +5411,14 @@ jo
 wz
 rp
 qW
-kc
+HU
 LB
 LB
-nA
+LB
 LB
 vF
 LB
-pw
+wz
 Vs
 Vs
 Vs
@@ -5890,7 +5774,7 @@ Qr
 Qr
 Qr
 Qr
-DU
+WF
 HJ
 GI
 Qr
@@ -6140,7 +6024,7 @@ Qi
 gF
 Ts
 aT
-Ct
+oN
 ym
 tU
 aT
@@ -6256,7 +6140,7 @@ hr
 Aa
 fp
 gl
-Hu
+gl
 Aa
 Kl
 VJ
@@ -6349,7 +6233,7 @@ Ir
 Pp
 PR
 PR
-nh
+PR
 PR
 Fg
 PR
@@ -6610,7 +6494,7 @@ Zq
 Zq
 Zq
 NZ
-Yd
+ob
 Mx
 ob
 ob
@@ -6630,7 +6514,7 @@ hr
 hr
 hr
 PR
-Ht
+Fg
 FI
 PR
 PR
@@ -6670,7 +6554,7 @@ mE
 mE
 ob
 ob
-qf
+ob
 Yj
 NZ
 hr
@@ -6709,7 +6593,7 @@ mE
 eH
 mE
 mE
-JN
+ob
 ef
 bF
 it
@@ -6848,7 +6732,7 @@ NZ
 Kn
 mE
 WZ
-Kv
+mt
 mE
 mE
 mE
@@ -6939,7 +6823,7 @@ Zq
 hr
 hr
 lS
-vk
+kL
 mE
 mE
 mE
@@ -7082,7 +6966,7 @@ Zq
 ef
 MI
 Jx
-JN
+ob
 HV
 xG
 VG
@@ -7210,7 +7094,7 @@ Ph
 vm
 aw
 vm
-Sc
+vm
 hr
 "}
 (31,1,2) = {"
@@ -7394,7 +7278,7 @@ ed
 WG
 ed
 fT
-pL
+ed
 ed
 ed
 ed
@@ -7443,7 +7327,7 @@ ed
 fT
 ed
 rA
-OK
+ed
 ed
 jY
 hr
@@ -7504,7 +7388,7 @@ jI
 jI
 jI
 jI
-Ty
+ep
 WW
 OP
 jI
@@ -7532,7 +7416,7 @@ dG
 ed
 vH
 yC
-SK
+yC
 ed
 fT
 YN
@@ -7552,7 +7436,7 @@ jI
 jI
 WW
 nc
-Ty
+ep
 WW
 jI
 jI
@@ -7598,7 +7482,7 @@ jI
 jI
 OP
 WW
-ep
+my
 ep
 jI
 jI
@@ -7645,7 +7529,7 @@ jI
 jI
 jI
 WW
-Ty
+ep
 WW
 jI
 jI
@@ -7813,7 +7697,7 @@ ed
 Qp
 ed
 ed
-pL
+ed
 ed
 UL
 ed

@@ -16,14 +16,17 @@
 	var/cooldown_time
 	/// Tracks time between shots
 	COOLDOWN_DECLARE(fire_cooldown)
+	/// Visible message when firing
+	var/ranged_message
 
 /datum/component/ranged_attacks/Initialize(
 	casing_type,
 	projectile_type,
-	projectile_sound = 'sound/blank.ogg',
+	projectile_sound = null,
 	burst_shots,
 	burst_intervals = 0.2 SECONDS,
 	cooldown_time = 3 SECONDS,
+	ranged_message,
 )
 	. = ..()
 	if(!istype(parent, /mob/living/simple_animal))
@@ -33,6 +36,7 @@
 	src.projectile_sound = projectile_sound
 	src.projectile_type = projectile_type
 	src.cooldown_time = cooldown_time
+	src.ranged_message = ranged_message
 
 	if (casing_type && projectile_type)
 		CRASH("Set both casing type and projectile type in [parent]'s ranged attacks component! uhoh! stinky!")
@@ -51,11 +55,12 @@
 	. = ..()
 	UnregisterSignal(parent, COMSIG_MOB_ATTACK_RANGED)
 
-/datum/component/ranged_attacks/proc/fire_ranged_attack(mob/living/simple_animal/firer, atom/target, modifiers)
+/datum/component/ranged_attacks/proc/fire_ranged_attack(mob/living/simple_animal/firer, atom/target, list/modifiers)
 	SIGNAL_HANDLER
 	if(!COOLDOWN_FINISHED(src, fire_cooldown))
 		return
 	COOLDOWN_START(src, fire_cooldown, cooldown_time)
+	firer.visible_message(span_danger("<b>[firer]</b> [ranged_message] at [target]!</span>"))
 	INVOKE_ASYNC(src, PROC_REF(async_fire_ranged_attack), firer, target, modifiers)
 	if(isnull(burst_shots))
 		return
@@ -63,7 +68,7 @@
 		addtimer(CALLBACK(src, PROC_REF(async_fire_ranged_attack), firer, target, modifiers), i * burst_intervals)
 
 /// Actually fire the damn thing
-/datum/component/ranged_attacks/proc/async_fire_ranged_attack(mob/living/simple_animal/firer, atom/target, modifiers)
+/datum/component/ranged_attacks/proc/async_fire_ranged_attack(mob/living/simple_animal/firer, atom/target, list/modifiers)
 	firer.face_atom(target)
 	if(projectile_type)
 		firer.fire_projectile(projectile_type, target, projectile_sound)

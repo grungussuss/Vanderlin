@@ -17,7 +17,7 @@ GLOBAL_LIST_EMPTY_TYPED(all_leylines, /datum/mana_pool/leyline)
 		"12" = 5000,
 		"16" = 500,
 		"20" = 200,
-		"24" = 10
+		"24" = 20
 	)
 	var/leyline_amount = text2num(pickweight(leyline_amount_list))
 	return leyline_amount
@@ -30,7 +30,6 @@ GLOBAL_LIST_EMPTY_TYPED(all_leylines, /datum/mana_pool/leyline)
 /// The lines of latent energy that run under the universe. Available to all people in the game. Should be high capacity, but slow to recharge.
 /datum/mana_pool/leyline
 	var/datum/leyline_variable/leyline_intensity/intensity
-	var/list/datum/leyline_variable/attunement_theme/themes
 
 	maximum_mana_capacity = LEYLINE_BASE_CAPACITY
 
@@ -42,15 +41,21 @@ GLOBAL_LIST_EMPTY_TYPED(all_leylines, /datum/mana_pool/leyline)
 	discharge_destinations = NONE
 	intrinsic_recharge_sources = NONE //we don't pull from leylines
 
+	var/datum/beam/current_beam
 
-/datum/mana_pool/leyline/New(atom/parent = null, z_level = SSmapping.levels_by_trait(ZTRAIT_STATION)[1])
+/datum/mana_pool/leyline/Destroy(force)
+	QDEL_NULL(intensity)
+	if(current_beam)
+		QDEL_NULL(current_beam)
+
+	GLOB.all_leylines -= src
+
+	return ..()
+
+/datum/mana_pool/leyline/New(atom/parent = null, z_level = SSmapping.levels_by_trait(ZTRAIT_TOWN)[1])
 	GLOB.all_leylines += src
 
 	intensity = generate_initial_intensity()
-	themes = generate_initial_themes()
-
-	for (var/datum/leyline_variable/attunement_theme/theme as anything in themes)
-		theme.adjust_attunements(attunements_to_generate)
 
 	maximum_mana_capacity *= (intensity.overall_mult)
 	softcap = maximum_mana_capacity
@@ -64,25 +69,9 @@ GLOBAL_LIST_EMPTY_TYPED(all_leylines, /datum/mana_pool/leyline)
 
 	return ..()
 
-/datum/mana_pool/leyline/generate_initial_attunements()
-	return attunements_to_generate.Copy()
-
 /datum/mana_pool/leyline/proc/generate_initial_intensity()
 	var/picked_intensity = pickweight(GLOB.leyline_intensities)
 	return new picked_intensity
-
-/datum/mana_pool/leyline/proc/generate_initial_themes()
-	var/list/datum/leyline_variable/attunement_theme/themes = get_random_attunement_themes()
-
-	return themes
-
-/datum/mana_pool/leyline/Destroy(force, ...)
-	QDEL_NULL(intensity)
-	QDEL_LIST(themes)
-
-	GLOB.all_leylines -= src
-
-	return ..()
 
 /// GETTERS / SETTERS
 
@@ -153,8 +142,22 @@ GLOBAL_LIST_EMPTY_TYPED(all_leylines, /datum/mana_pool/leyline)
 /datum/mana_pool/leyline/proc/create_leyline_objects(z_level)
 	var/list/data = generate_start_and_end(z_level)
 	var/turf/starting = data[1]
-	var/datum/leyline_variable/attunement_theme/theme
-	if(length(themes))
-		theme = themes[1]
+	var/turf/ending = data[2]
 
-	starting.LeyBeam(data[2], icon_state = "blood", maxdistance = world.maxx, time = INFINITY, beam_color = theme?.beam_color, mana_pool = src, redraws = FALSE)
+	var/form = pick(GLOB.all_forms)
+
+	current_beam = starting.Beam(
+		ending,
+		icon_state = "blood",
+		time = INFINITY,
+		beam_type = /obj/effect/ebeam/leyline,
+		max_distance = world.maxx,
+		beam_color = GLOB.form_colors[form],
+		beam_layer = UPPER_LEYLINE_LAYER,
+		beam_plane = LEYLINE_PLANE,
+		invisibility = INVISIBILITY_LEYLINES,
+		mana_pool = src,
+	)
+
+/obj/effect/ebeam/leyline
+	vis_flags = VIS_HIDE

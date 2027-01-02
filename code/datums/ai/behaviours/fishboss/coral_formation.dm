@@ -22,8 +22,8 @@
 /obj/structure/coral_formation
 	name = "living coral"
 	desc = "A sharp formation of living coral that pulses with an eerie light."
-	icon = 'icons/obj/coral.dmi'  // Replace with appropriate icon
-	icon_state = "coral"  // Replace with appropriate icon_state
+	icon = 'icons/obj/coral.dmi'  // !TODO Replace with a better icon
+	icon_state = "coral"
 	density = TRUE
 	anchored = TRUE
 	var/health = 150
@@ -35,7 +35,7 @@
 
 /obj/structure/coral_formation/Initialize()
 	. = ..()
-	add_filter("coral_glow", 2, list("type" = "outline", "color" = "#3366FF", "size" = 1))
+	add_filter("coral_glow", 2, outline_filter(1, "#3366FF"))
 	START_PROCESSING(SSobj, src)
 
 /obj/structure/coral_formation/Destroy()
@@ -56,12 +56,12 @@
 /obj/structure/coral_formation/Bumped(atom/movable/AM)
 	. = ..()
 	if(isliving(AM) && !("deepone" in AM:faction))
-		playsound(src, pick('sound/combat/hits/bladed/smallslash (1).ogg', 'sound/combat/hits/bladed/smallslash (2).ogg', 'sound/combat/hits/bladed/smallslash (3).ogg'), 50, FALSE)
+		playsound(src, /datum/sound_effect/smallslash, 50, FALSE)
 		for(var/mob/living/mob in range(range, src))
-			mob.apply_damage(damage_on_contact, BRUTE)
+			mob.apply_damage(damage_on_contact, BRUTE, damage_type = BCLASS_CUT)
 			to_chat(mob, "<span class='danger'>Coral shard fly into you!</span>")
 
-/obj/structure/coral_formation/attackby(obj/item/W, mob/user, params)
+/obj/structure/coral_formation/attackby(obj/item/W, mob/user, list/modifiers)
 	. = ..()
 	health -= W.force
 	if(health <= 0)
@@ -71,7 +71,7 @@
 /obj/structure/coral_formation/small
 	name = "small coral growth"
 	desc = "A small formation of sharp coral."
-	icon_state = "coral_small"  // Would need a new sprite
+	icon_state = "coral_small"  //! TODO Replace with a better icon
 	health = 50
 	max_health = 50
 	damage_on_contact = 5

@@ -304,6 +304,16 @@
 	plane = LIGHTING_PLANE
 	blend_mode = BLEND_ADD
 
+/atom/movable/screen/fullscreen/see_through_darkness/Initialize()
+	. = ..()
+	SSoutdoor_effects.ambient_overlays |= src
+	if(istype(SSoutdoor_effects.current_step_datum, /datum/time_of_day/midnight))
+		alpha = 0
+
+/atom/movable/screen/fullscreen/see_through_darkness/Destroy()
+	SSoutdoor_effects.ambient_overlays -= src
+	return ..()
+
 /// Our sunlight planemaster mashes all of our sunlight overlays together into one
 /// The fullscreen then grabs the plane_master with a layer filter, and colours it
 /// We do this so the sunlight fullscreen acts as a big lighting object, in our lighting plane
@@ -317,8 +327,10 @@
 	. = ..()
 	add_filter("sunlight", 1, layering_filter(render_source = SUNLIGHTING_RENDER_TARGET))
 	SSoutdoor_effects.sunlighting_planes |= src
-	SSoutdoor_effects.transition_sunlight_color(src)
-	//color = SSoutdoor_effects.last_color
+	// Late joins should start at the current light level instead of fading from white.
+	if(!SSoutdoor_effects.picked_color)
+		SSoutdoor_effects.get_time_of_day()
+	color = SSoutdoor_effects.picked_color
 
 /atom/movable/screen/fullscreen/lighting_backdrop/sunlight/Destroy()
 	. = ..()

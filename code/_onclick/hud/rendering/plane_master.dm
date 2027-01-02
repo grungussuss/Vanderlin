@@ -119,8 +119,11 @@
  * A color matrix filter is applied to the emissive plane to mask out anything that isn't whatever the emissive color is.
  * This is then used to alpha mask the lighting plane.
  */
+#define LIGHT_SATURATION 1.3
+
 /atom/movable/screen/plane_master/lighting/Initialize()
 	. = ..()
+	add_filter("light_saturation", 0, color_matrix_filter(color_matrix_saturation(LIGHT_SATURATION)))
 	add_filter("emissives", 1, alpha_mask_filter(render_source = EMISSIVE_RENDER_TARGET, flags = MASK_INVERSE))
 	add_filter("object_lighting", 2, alpha_mask_filter(render_source = O_LIGHTING_VISUAL_RENDER_TARGET, flags = MASK_INVERSE))
 
@@ -193,6 +196,12 @@
 	blend_mode = BLEND_MULTIPLY
 	blend_mode_override = BLEND_MULTIPLY
 	render_relay_plane = RENDER_PLANE_GAME
+
+/atom/movable/screen/plane_master/o_light_visual/Initialize()
+	. = ..()
+	add_filter("light_saturation", 0, color_matrix_filter(color_matrix_saturation(LIGHT_SATURATION)))
+
+#undef LIGHT_SATURATION
 
 /// Contains object permanence images for FoV
 /atom/movable/screen/plane_master/game_world_object_permanence

@@ -56,6 +56,8 @@
 
 	///Overlay effect to cut into the darkness and provide light.
 	var/obj/effect/overlay/light_visible/visible_mask
+	var/atom/movable/light_bloom/bloom
+	var/datum/area_light_sample/ambient_sample = new
 	///Lazy list to track the turfs being affected by our light, to determine their visibility.
 	var/list/turf/affected_turfs
 	///Movable atom currently holding the light. Parent might be a flashlight, for example, but that might be held by a mob or something else.
@@ -76,6 +78,9 @@
 	. = ..()
 
 	visible_mask = new()
+	if(movable_parent.bloom_size != 0 && CONFIG_GET(flag/enable_light_bloom))
+		bloom = new()
+		visible_mask.vis_contents += bloom
 	if(!isnull(_range))
 		movable_parent.set_light_range(_range, _range)
 	set_range(parent, movable_parent.light_inner_range, movable_parent.light_outer_range)
@@ -97,6 +102,7 @@
 	RegisterSignal(parent, COMSIG_ATOM_SET_LIGHT_COLOR, PROC_REF(set_color))
 	RegisterSignal(parent, COMSIG_ATOM_SET_LIGHT_ON, PROC_REF(on_toggle))
 	RegisterSignal(parent, COMSIG_ATOM_SET_LIGHT_FLAGS, PROC_REF(on_light_flags_change))
+	RegisterSignal(parent, list(COMSIG_ATOM_UPDATE_LIGHT_COLOR, COMSIG_ATOM_UPDATE_LIGHT_POWER, COMSIG_ATOM_UPDATE_LIGHT_RANGE), PROC_REF(refresh_ambient_light))
 	var/atom/movable/movable_parent = parent
 	if(movable_parent.light_flags & LIGHT_ATTACHED)
 		overlay_lighting_flags |= LIGHTING_ATTACHED
@@ -117,6 +123,9 @@
 		COMSIG_ATOM_SET_LIGHT_COLOR,
 		COMSIG_ATOM_SET_LIGHT_ON,
 		COMSIG_ATOM_SET_LIGHT_FLAGS,
+		COMSIG_ATOM_UPDATE_LIGHT_COLOR,
+		COMSIG_ATOM_UPDATE_LIGHT_POWER,
+		COMSIG_ATOM_UPDATE_LIGHT_RANGE,
 		))
 	if(overlay_lighting_flags & LIGHTING_ON)
 		turn_off()
@@ -127,6 +136,8 @@
 	set_parent_attached_to(null)
 	set_holder(null)
 	clean_old_turfs()
+	QDEL_NULL(bloom)
+	QDEL_NULL(ambient_sample)
 	QDEL_NULL(visible_mask)
 	return ..()
 
@@ -140,6 +151,7 @@
 
 ///Populates the affected_turfs lazylist, adding to its contents the effects of being near the light.
 /datum/component/overlay_lighting/proc/get_new_turfs()
+	refresh_ambient_light()
 	if(!current_holder)
 		return
 	for(var/turf/lit_turf in view(lumcount_range, get_turf(current_holder)))
@@ -151,8 +163,16 @@
 /datum/component/overlay_lighting/proc/make_luminosity_update()
 	clean_old_turfs()
 	if(!isturf(current_holder?.loc))
+		refresh_ambient_light()
 		return
 	get_new_turfs()
+
+/datum/component/overlay_lighting/proc/refresh_ambient_light()
+	SIGNAL_HANDLER
+	var/area/destination
+	if((overlay_lighting_flags & LIGHTING_ON) && isturf(current_holder?.loc))
+		destination = get_area(current_holder)
+	ambient_sample.update(destination, parent)
 
 
 ///Adds the luminosity and source for the afected movable atoms to keep track of their visibility.
@@ -201,6 +221,7 @@
 	current_holder = new_holder
 	if(new_holder == null)
 		clean_old_turfs()
+		refresh_ambient_light()
 		return
 	if(overlay_lighting_flags & LIGHTING_ON)
 		add_dynamic_lumi(new_holder)
@@ -273,6 +294,7 @@
 ///Changes the range which the light reaches. 0 means no light, 9 is the maximum value.
 /datum/component/overlay_lighting/proc/set_range(atom/source, new_inner_range, new_outer_range)
 	SIGNAL_HANDLER
+	bloom?.configure(source, new_outer_range, source.light_power)
 	if(range == new_outer_range)
 		return
 	if(range == 0)
@@ -295,6 +317,7 @@
 ///Changes the intensity/brightness of the light by altering the visual object's alpha.
 /datum/component/overlay_lighting/proc/set_power(atom/source, new_power)
 	SIGNAL_HANDLER
+	bloom?.configure(source, source.light_outer_range, new_power)
 	set_lum_power(new_power >= 0 ? 0.5 : -0.5)
 	//set_alpha = min(230, (abs(new_power) * 120) + 30)
 	visible_mask.alpha = 255
@@ -304,6 +327,8 @@
 /datum/component/overlay_lighting/proc/set_color(atom/source, new_color)
 	SIGNAL_HANDLER
 	visible_mask.color = new_color
+	if(bloom)
+		bloom.color = new_color
 
 
 ///Toggles the light on and off.
@@ -346,6 +371,7 @@
 	if(current_holder)
 		remove_dynamic_lumi(current_holder)
 	overlay_lighting_flags &= ~LIGHTING_ON
+	refresh_ambient_light()
 	clean_old_turfs()
 
 

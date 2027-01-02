@@ -31,7 +31,8 @@
 /atom/proc/create_over_text(mob/user, list/modifiers)
 	if(!user)
 		return
-	var/used_content = get_over_text_content(user)
+	var/obscured = user.obscured_by_darkness(src)
+	var/used_content = obscured ? "Something" : get_over_text_content(user)
 	if(!length(used_content))
 		return
 	var/atom/movable/mouse_over = user.hud_used?.mouse_over_text
@@ -49,7 +50,8 @@
 		var/world_x = LAZYACCESS(splittext(screen_loc_params[1], ":"), 1)
 		var/world_y = LAZYACCESS(splittext(screen_loc_params[2], ":"), 1)
 		mouse_over.screen_loc = "[world_x]:0,[world_y]:0"
-	mouse_over.maptext = MAPTEXT_CENTER("<span style='color:[hover_color]'>[used_content]</span>")
+	var/text_color = obscured ? "#aaaaaa" : hover_color
+	mouse_over.maptext = MAPTEXT_CENTER("<span style='color:[text_color]'>[used_content]</span>")
 	mouse_over.maptext_y = maptext_height
 	mouse_over.maptext_x = (HOVER_TEXT_WIDTH - world.icon_size) * -0.5 - base_pixel_x
 	WXH_TO_HEIGHT(user.client.MeasureText(used_content, null, HOVER_TEXT_WIDTH), mouse_over.maptext_height)

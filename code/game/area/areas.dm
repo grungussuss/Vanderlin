@@ -254,6 +254,10 @@ GLOBAL_LIST_EMPTY(teleportlocs)
 
 //	blend_mode = BLEND_MULTIPLY // Putting this in the constructor so that it stops the icons being screwed up in the map editor.
 
+	// Area overlays repeat once per visible tile, independent of terrain sprite offsets.
+	var/static/mutable_appearance/visible_tile = mutable_appearance('icons/effects/alphacolors.dmi', "white", plane = VISIBLE_TILES_PLANE, appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM)
+	add_overlay(visible_tile)
+
 	if(!IS_DYNAMIC_LIGHTING(src))
 		add_overlay(/obj/effect/fullbright)
 

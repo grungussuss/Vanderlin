@@ -13,6 +13,8 @@
 /datum/light_source
 	var/atom/top_atom        // The atom we're emitting light from (for example a mob if we're from a flashlight that's being held).
 	var/atom/source_atom     // The atom that we belong to.
+	var/atom/movable/light_bloom/bloom
+	var/datum/area_light_sample/ambient_sample = new
 
 	var/turf/source_turf     // The turf under the above.
 	var/turf/pixel_turf      // The turf the top_atom appears to over.
@@ -66,6 +68,8 @@
 	update()
 
 /datum/light_source/Destroy(force)
+	QDEL_NULL(ambient_sample)
+	QDEL_NULL(bloom)
 	remove_lum()
 	if (source_atom)
 		LAZYREMOVE(source_atom.light_sources, src)
@@ -119,6 +123,7 @@
 /datum/light_source/proc/update(atom/new_top_atom)
 	// This top atom is different.
 	if (new_top_atom && new_top_atom != top_atom)
+		QDEL_NULL(bloom)
 		if(top_atom != source_atom && top_atom.light_sources) // Remove ourselves from the light sources of that top atom.
 			LAZYREMOVE(top_atom.light_sources, src)
 
@@ -127,6 +132,15 @@
 		if (top_atom != source_atom)
 			LAZYADD(top_atom.light_sources, src) // Add ourselves to the light sources of our new top atom.
 
+	// A light fixture draws its own halo. Its contained fuel must not add another one.
+	if(source_atom.bloom_size == 0 || (top_atom != source_atom && istype(top_atom, /obj/machinery/light)))
+		QDEL_NULL(bloom)
+	else if(!bloom && !isarea(top_atom) && CONFIG_GET(flag/enable_light_bloom))
+		// Both turfs and movables support vis_contents.
+		var/atom/movable/host = top_atom
+		bloom = new()
+		host.vis_contents += bloom
+	bloom?.configure(source_atom, source_atom.light_outer_range, source_atom.light_power)
 	EFFECT_UPDATE(LIGHTING_CHECK_UPDATE)
 
 // Will force an update without checking if it's actually needed.
@@ -261,6 +275,7 @@
 			pixel_turf = P
 			update = TRUE
 
+	ambient_sample.update(isturf(source_turf) ? get_area(source_turf) : null, source_atom)
 	if (!isturf(source_turf))
 		if (applied)
 			remove_lum()

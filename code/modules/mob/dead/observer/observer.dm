@@ -6,6 +6,7 @@ GLOBAL_VAR_INIT(observer_default_invisibility, INVISIBILITY_OBSERVER)
 GLOBAL_LIST_INIT(ghost_verbs, list(
 	/mob/dead/observer/verb/ghost_upward,
 	/mob/dead/observer/verb/ghost_downward,
+	/mob/dead/observer/verb/toggle_night_vision,
 	/mob/dead/observer/proc/reenter_corpse
 ))
 
@@ -711,6 +712,16 @@ This is the proc mobs get to turn into a ghost. Forked from ghostize due to comp
 	ghostvision = !(ghostvision)
 	update_sight()
 	to_chat(usr, "<span class='boldnotice'>I [(ghostvision?"now":"no longer")] have ghost vision.</span>")
+
+/mob/dead/observer/verb/toggle_night_vision()
+	set name = "Toggle Night Vision"
+	set category = "Spirit"
+	set desc = "Switch between natural lighting and ghost night vision."
+
+	var/enable = lighting_alpha == LIGHTING_PLANE_ALPHA_VISIBLE
+	lighting_alpha = enable ? initial(lighting_alpha) : LIGHTING_PLANE_ALPHA_VISIBLE
+	sync_lighting_plane_alpha()
+	to_chat(src, span_notice("Ghost night vision is now [enable ? "on" : "off"]."))
 
 /mob/dead/observer/verb/toggle_darkness()
 	set name = "Toggle Darkness"

@@ -1,5 +1,6 @@
 /obj/machinery/light/fueled/lanternpost
 	name = "lantern post"
+	bloom_size = 0
 	icon = 'icons/roguetown/misc/tallstructure.dmi'
 	icon_state = "streetlantern1"
 	base_state = "streetlantern"

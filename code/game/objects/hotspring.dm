@@ -152,6 +152,7 @@
 
 /obj/machinery/light/fueled/torchholder/hotspring
 	name = "stone lantern"
+	bloom_size = 0
 	icon = 'icons/obj/structures/hotspring.dmi'
 	icon_state = "stonelantern1"
 	base_state = "stonelantern"

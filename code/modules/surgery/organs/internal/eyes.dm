@@ -469,16 +469,12 @@
 /obj/item/organ/eyes/elf
 	name = "elf eye"
 	desc = ""
-	see_in_dark = SEE_IN_DARK_ELVEN_EYES
-	lighting_alpha = LIGHTING_PLANE_ALPHA_ELVEN_EYES
 
 /obj/item/organ/eyes/elf/left
 	zone = BODY_ZONE_PRECISE_L_EYE
 	side = LEFT_SIDE
 
 /obj/item/organ/eyes/elf/less
-	see_in_dark = SEE_IN_DARK_HALF_ELVEN_EYES
-	lighting_alpha = LIGHTING_PLANE_ALPHA_HALF_ELVEN_EYES
 
 /obj/item/organ/eyes/elf/less/left
 	zone = BODY_ZONE_PRECISE_L_EYE
@@ -487,8 +483,6 @@
 /obj/item/organ/eyes/kobold
 	name = "slitted eye"
 	accessory_type = /datum/sprite_accessory/eyes/humanoid/kobold
-	see_in_dark = SEE_IN_DARK_DARKVISION
-	lighting_alpha = LIGHTING_PLANE_ALPHA_DARKVISION
 
 /obj/item/organ/eyes/kobold/left
 	zone = BODY_ZONE_PRECISE_L_EYE

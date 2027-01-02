@@ -6,3 +6,5 @@
 #define COMSIG_ENTER_AREA "enter_area"
 /// from base of area/Exited(): (/area)
 #define COMSIG_EXIT_AREA "exit_area"
+/// The area's cached lighting tint changed.
+#define COMSIG_AREA_LIGHT_TINT "area_light_tint"

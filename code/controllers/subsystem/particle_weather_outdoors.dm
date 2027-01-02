@@ -30,7 +30,7 @@
 
 /datum/time_of_day/midnight
 	name = "Midnight"
-	color = list("#100a18", "#0c0412", "#0f0012")
+	color = list("#000000")
 	start = 16 HOURS //4:00:00 PM
 
 GLOBAL_LIST_EMPTY(SUNLIGHT_QUEUE_WORK)   /* turfs to be stateChecked */
@@ -45,11 +45,11 @@ SUBSYSTEM_DEF(outdoor_effects)
 	var/list/atom/movable/screen/plane_master/weather_effect/weather_planes_need_vis = list()
 
 	var/list/atom/movable/screen/fullscreen/lighting_backdrop/sunlight/sunlighting_planes = list()
+	var/list/atom/movable/screen/fullscreen/see_through_darkness/ambient_overlays = list()
 	var/datum/time_of_day/current_step_datum
 	var/datum/time_of_day/next_step_datum
 	var/list/mutable_appearance/sunlight_overlays
 
-	var/last_color = null
 	var/picked_color
 	//Ensure midnight is the liast step
 	var/list/datum/time_of_day/time_cycle_steps = list(
@@ -111,10 +111,6 @@ SUBSYSTEM_DEF(outdoor_effects)
 	return FALSE
 
 /datum/controller/subsystem/outdoor_effects/proc/get_time_of_day()
-	//Set our current color as last_color so newly initialized sunlight screens have a color
-	if(current_step_datum)
-		last_color = picked_color
-
 	//Get the next time step (first time where NOW > START_TIME)
 	//If we don't find one - grab the LAST time step (which should be midnight)
 	var/time = station_time()
@@ -136,10 +132,6 @@ SUBSYSTEM_DEF(outdoor_effects)
 	// If the next start time is less than the current start time (i.e 10 PM vs 5 AM) then set our NextDay value
 	if(next_step_datum.start <= current_step_datum.start)
 		next_day = TRUE
-
-	//If it is round-start, we wouldn't have had a current_step_datum, so set our last_color to the current one
-	if(!last_color)
-		last_color = picked_color
 
 /* set sunlight color + add weather effect to clients */
 /datum/controller/subsystem/outdoor_effects/fire(resumed, init_tick_checks)
@@ -234,16 +226,13 @@ SUBSYSTEM_DEF(outdoor_effects)
 		i = 0
 
 	if(check_cycle())
+		// Fade both sources of ambient light together over at most one game hour.
+		var/duration = min(1 HOURS / SSticker.station_time_rate_multiplier, daytimeDiff(station_time(), next_step_datum.start))
+		var/ambient_alpha = istype(current_step_datum, /datum/time_of_day/midnight) ? 0 : 255
+		for(var/atom/movable/screen/fullscreen/see_through_darkness/overlay in ambient_overlays)
+			animate(overlay, alpha = ambient_alpha, time = duration)
 		for (var/atom/movable/screen/fullscreen/lighting_backdrop/sunlight/SP in sunlighting_planes)
-			transition_sunlight_color(SP)
-
-//Transition from our last color to our current color (i.e if it is going from daylight (white) to sunset (red), we transition to red in the first hour of sunset)
-/datum/controller/subsystem/outdoor_effects/proc/transition_sunlight_color(atom/movable/screen/fullscreen/lighting_backdrop/sunlight/SP)
-	/* transistion in an hour or time diff from now to our next step, whichever is smaller */
-	if(!next_step_datum)
-		get_time_of_day()
-	var/timeDiff = min((1 HOURS / SSticker.station_time_rate_multiplier), daytimeDiff(station_time(), next_step_datum.start))
-	animate(SP, color = picked_color, time = timeDiff)
+			animate(SP, color = picked_color, time = duration)
 
 // Updates overlays and vis_contents for outdoor effects
 /datum/controller/subsystem/outdoor_effects/proc/update_outdoor_effect_overlays(atom/movable/outdoor_effect/OE)

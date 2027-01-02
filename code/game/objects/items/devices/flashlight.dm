@@ -29,6 +29,8 @@
 	else
 		icon_state = initial(icon_state)
 	set_light_on(on)
+	if(light_system == STATIC_LIGHT)
+		update_light()
 
 /obj/item/flashlight/attack_self(mob/user, list/modifiers)
 	on = !on
@@ -119,7 +121,15 @@
 	name = "torch"
 	desc = ""
 	w_class = WEIGHT_CLASS_NORMAL
-	light_outer_range = 5
+	// Use the corner lighting system so walls and closed doors clip the entire light footprint.
+	light_system = STATIC_LIGHT
+	light_on = FALSE
+	light_inner_range = 1
+	light_falloff_curve = 4
+	bloom_size = 24
+	bloom_offset_x = 3
+	bloom_offset_y = 7
+	light_outer_range = 8
 	force = 1
 	icon = 'icons/roguetown/items/lighting.dmi'
 	icon_state = "torch"
@@ -142,6 +152,31 @@
 	grid_width = 32
 	grid_height = 32
 	var/extinguish_prob = 100
+	var/pulse_amplitude = 0.3
+	var/pulse_phase
+
+/obj/item/flashlight/flare/torch/update_brightness(mob/user = null)
+	. = ..()
+	if(!pulse_amplitude)
+		return
+	if(!on)
+		set_light_range(light_inner_range, initial(light_outer_range))
+		set_light_color(initial(light_color))
+		return
+	if(isnull(pulse_phase))
+		pulse_phase = rand(0, 359)
+	addtimer(CALLBACK(src, PROC_REF(pulse_flame)), rand(1, 4), TIMER_UNIQUE)
+
+/obj/item/flashlight/flare/torch/proc/pulse_flame()
+	if(!on || !light_on || QDELETED(light))
+		return
+	pulse_phase = (pulse_phase + 30) % 360
+	var/pulse = sin(pulse_phase)
+	// Both endpoints preserve the flame's hue and peak brightness while saturation changes.
+	set_light_range(light_inner_range, initial(light_outer_range) + pulse_amplitude * pulse)
+	set_light_color(BlendRGB("#ffbf83", "#ffaf63", (pulse + 1) / 2))
+	light.update()
+	addtimer(CALLBACK(src, PROC_REF(pulse_flame)), 0.3 SECONDS, TIMER_UNIQUE)
 
 /obj/item/flashlight/flare/torch/getonmobprop(tag)
 	. = ..()
@@ -246,7 +281,9 @@
 	name = "torch"
 	force = 1
 	icon_state = "mtorch"
-	light_outer_range = 6
+	bloom_offset_x = 4
+	bloom_offset_y = 8
+	light_outer_range = 9
 	fuel = 120 MINUTES
 	should_self_destruct = TRUE
 	max_uses = 60
@@ -260,6 +297,9 @@
 
 /obj/item/flashlight/flare/torch/lantern
 	name = "iron lamptern"
+	bloom_size = 0
+	light_falloff_curve = 2
+	pulse_amplitude = 0
 	icon_state = "lamp"
 	desc = "A light to guide the way."
 	light_outer_range = 7

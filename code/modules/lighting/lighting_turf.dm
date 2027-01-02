@@ -38,7 +38,7 @@
 			C.active = TRUE
 
 // Used to get a scaled lumcount.
-/turf/proc/get_lumcount(minlum = 0, maxlum = 1)
+/turf/proc/get_lumcount(minlum = 0, maxlum = 1, include_sunlight = TRUE)
 	if (!lighting_object)
 		return 1
 
@@ -51,9 +51,10 @@
 			continue
 		L = thing
 		totallums += L.lum_r + L.lum_b + L.lum_g
-		totalSunFalloff += L.sunFalloff
+		if(include_sunlight)
+			totalSunFalloff += L.sunFalloff
 
-	if(outdoor_effect && outdoor_effect.state)
+	if(include_sunlight && outdoor_effect && outdoor_effect.state)
 		totalSunFalloff = 4
 
 	totallums += totalSunFalloff / 4
